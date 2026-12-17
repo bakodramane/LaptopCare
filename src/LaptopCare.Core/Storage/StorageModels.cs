@@ -23,6 +23,7 @@ public enum FolderScopeRejectionReason
     ReparsePoint,
     OfflinePlaceholder,
     Inaccessible,
+    TraversalNotVerified,
     InvalidExclusion,
 }
 
@@ -32,7 +33,8 @@ public sealed record StorageRootProbe(
     StorageLocationKind LocationKind,
     bool IsReparsePoint,
     bool IsOfflinePlaceholder,
-    bool IsProtectedLocation);
+    bool IsProtectedLocation,
+    bool IsTraversalVerified = true);
 
 public sealed record FolderScopeValidation(
     bool IsValid,

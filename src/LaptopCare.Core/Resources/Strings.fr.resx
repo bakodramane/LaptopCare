@@ -223,6 +223,7 @@
   <data name="Folder.Reject.ReparsePoint" xml:space="preserve"><value>Ce dossier est une jonction, un lien symbolique ou un autre point d’analyse. Choisissez son vrai dossier.</value></data>
   <data name="Folder.Reject.OfflinePlaceholder" xml:space="preserve"><value>Ce dossier est un espace réservé hors ligne ou uniquement cloud. LaptopCare ne télécharge pas de contenu cloud pour l’analyser.</value></data>
   <data name="Folder.Reject.Inaccessible" xml:space="preserve"><value>Le dossier sélectionné n’a pas pu être ouvert. L’accès est peut-être refusé.</value></data>
+  <data name="Folder.Reject.TraversalNotVerified" xml:space="preserve"><value>Le chemin du dossier n’a pas pu être vérifié de façon sûre. Un dossier du chemin est peut-être un lien ou a changé pendant la vérification. Choisissez le vrai dossier.</value></data>
   <data name="Folder.Reject.InvalidExclusion" xml:space="preserve"><value>Une exclusion n’est pas valide. Utilisez un nom ou un chemin dans le dossier sélectionné.</value></data>
   <data name="Folder.Skip.Excluded" xml:space="preserve"><value>Exclu par vous</value></data>
   <data name="Folder.Skip.ReparsePoint" xml:space="preserve"><value>Jonction, lien symbolique ou autre point d’analyse</value></data>

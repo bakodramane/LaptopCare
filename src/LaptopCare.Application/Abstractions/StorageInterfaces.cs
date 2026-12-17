@@ -29,6 +29,27 @@ public sealed class StorageFileChangedException : IOException
     }
 }
 
+/// <summary>
+/// A queued directory could not be opened safely because its type, attributes
+/// or resolved path changed after discovery.
+/// </summary>
+public sealed class StorageDirectoryRejectedException : IOException
+{
+    public StorageDirectoryRejectedException(
+        StorageSkipReason skipReason,
+        FolderScopeRejectionReason rootReason,
+        string message)
+        : base(message)
+    {
+        SkipReason = skipReason;
+        RootReason = rootReason;
+    }
+
+    public StorageSkipReason SkipReason { get; }
+
+    public FolderScopeRejectionReason RootReason { get; }
+}
+
 public interface IFolderPicker
 {
     string? PickFolder(string title);

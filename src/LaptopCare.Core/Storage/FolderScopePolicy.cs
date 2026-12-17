@@ -34,6 +34,11 @@ public static class FolderScopePolicy
             return FolderScopeValidation.Invalid(normalized, FolderScopeRejectionReason.NotFixedDrive);
         }
 
+        if (!probe.IsTraversalVerified)
+        {
+            return FolderScopeValidation.Invalid(normalized, FolderScopeRejectionReason.TraversalNotVerified);
+        }
+
         if (!probe.Exists)
         {
             return FolderScopeValidation.Invalid(normalized, FolderScopeRejectionReason.NotFound);
