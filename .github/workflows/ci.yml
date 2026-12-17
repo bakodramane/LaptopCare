@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - freebuff/phase2-storage-analysis
   pull_request:
 
 permissions:
