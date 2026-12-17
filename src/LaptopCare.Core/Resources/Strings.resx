@@ -153,4 +153,86 @@
   <data name="Outcome.Failed" xml:space="preserve"><value>Failed to open</value></data>
   <data name="Outcome.Unavailable" xml:space="preserve"><value>Tool not available</value></data>
   <data name="Outcome.Blocked" xml:space="preserve"><value>Blocked</value></data>
+  <data name="Folder.Heading" xml:space="preserve"><value>Folder storage analysis</value></data>
+  <data name="Folder.Intro" xml:space="preserve"><value>Choose a folder on a local fixed drive to measure its files. Analysis is read-only and never starts automatically. LaptopCare does not delete files.</value></data>
+  <data name="Folder.PickFolder" xml:space="preserve"><value>Choose folder…</value></data>
+  <data name="Folder.NoFolderSelected" xml:space="preserve"><value>No folder selected. Choose a folder on a local fixed drive.</value></data>
+  <data name="Folder.SelectedScopeFormat" xml:space="preserve"><value>Selected scope: {0}</value></data>
+  <data name="Folder.ExclusionsLabel" xml:space="preserve"><value>Exclusions (optional)</value></data>
+  <data name="Folder.ExclusionsHelp" xml:space="preserve"><value>Enter one file or folder name per line to exclude it anywhere in the scope, or a relative path under the selected folder. Absolute paths must be inside the selected folder.</value></data>
+  <data name="Folder.ExclusionsSummaryFormat" xml:space="preserve"><value>Exclusions: {0}</value></data>
+  <data name="Folder.ExclusionsNone" xml:space="preserve"><value>None</value></data>
+  <data name="Folder.ScopeReady" xml:space="preserve"><value>Scope is ready. Review the scope and exclusions, then choose Start scan.</value></data>
+  <data name="Folder.InvalidExclusionFormat" xml:space="preserve"><value>This exclusion is not valid: {0}</value></data>
+  <data name="Folder.StartScan" xml:space="preserve"><value>Start scan</value></data>
+  <data name="Folder.CancelScan" xml:space="preserve"><value>Cancel scan</value></data>
+  <data name="Folder.ScanProgressFormat" xml:space="preserve"><value>Scanning… {0} file(s), {1} folder(s), {2} logical so far.</value></data>
+  <data name="Folder.ScanAlreadyRunning" xml:space="preserve"><value>A folder scan is already running.</value></data>
+  <data name="Folder.NotScanned" xml:space="preserve"><value>Choose a folder and select Start scan. LaptopCare does not scan automatically.</value></data>
+  <data name="Folder.OutcomeHeading" xml:space="preserve"><value>Scan result</value></data>
+  <data name="Folder.OutcomeComplete" xml:space="preserve"><value>Complete — the scan finished without read errors.</value></data>
+  <data name="Folder.OutcomePartial" xml:space="preserve"><value>Partial — some items could not be read or changed during the scan.</value></data>
+  <data name="Folder.OutcomeCancelled" xml:space="preserve"><value>Cancelled — results are incomplete.</value></data>
+  <data name="Folder.OutcomeInaccessible" xml:space="preserve"><value>Inaccessible — the selected folder could not be scanned.</value></data>
+  <data name="Folder.TotalsHeading" xml:space="preserve"><value>Folder totals</value></data>
+  <data name="Folder.TotalFilesFormat" xml:space="preserve"><value>Included files: {0} (duplicate identities skipped: {1})</value></data>
+  <data name="Folder.TotalFoldersFormat" xml:space="preserve"><value>Folders scanned: {0}</value></data>
+  <data name="Folder.LogicalTotalFormat" xml:space="preserve"><value>Logical size: {0}</value></data>
+  <data name="Folder.AllocatedTotalFormat" xml:space="preserve"><value>Allocated size: {0}</value></data>
+  <data name="Folder.AllocatedUnknownNote" xml:space="preserve"><value>Allocated size is unknown for at least one included file, so the allocated total is shown as Unknown.</value></data>
+  <data name="Folder.TotalsExplanation" xml:space="preserve"><value>Totals count each unique file once by volume and file ID within this scan. Logical size is the file length. Allocated size is the space on disk and can be unknown. Filters do not change folder totals. These are file sizes, not guaranteed reclaimable space.</value></data>
+  <data name="Folder.IdentityUnknownNoteFormat" xml:space="preserve"><value>File identity was not available for {0} file(s), so hard links may be counted for those files.</value></data>
+  <data name="Folder.AgeNote" xml:space="preserve"><value>Last modification time is information only. It is not proof that a file is safe to remove. LaptopCare does not delete files.</value></data>
+  <data name="Folder.SkippedHeading" xml:space="preserve"><value>Skipped items</value></data>
+  <data name="Folder.SkippedNone" xml:space="preserve"><value>No items were skipped.</value></data>
+  <data name="Folder.SkippedCountFormat" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="Folder.SkippedItemFormat" xml:space="preserve"><value>{0} — {1}</value></data>
+  <data name="Folder.SkippedTruncatedFormat" xml:space="preserve"><value>Only the first {0} of {1} skipped items are listed.</value></data>
+  <data name="Folder.FiltersHeading" xml:space="preserve"><value>Filter results</value></data>
+  <data name="Folder.FilterMinMiB" xml:space="preserve"><value>Minimum size (MiB)</value></data>
+  <data name="Folder.FilterMaxMiB" xml:space="preserve"><value>Maximum size (MiB)</value></data>
+  <data name="Folder.FilterExtensions" xml:space="preserve"><value>Extensions (for example .jpg, .zip)</value></data>
+  <data name="Folder.FilterModifiedFrom" xml:space="preserve"><value>Modified from</value></data>
+  <data name="Folder.FilterModifiedTo" xml:space="preserve"><value>Modified to (inclusive)</value></data>
+  <data name="Folder.FilterClear" xml:space="preserve"><value>Clear filters</value></data>
+  <data name="Folder.FilterInvalidSize" xml:space="preserve"><value>Size limits must be non-negative numbers in MiB.</value></data>
+  <data name="Folder.FilterInvalidRange" xml:space="preserve"><value>Minimum size cannot be larger than maximum size.</value></data>
+  <data name="Folder.FilterInvalidExtension" xml:space="preserve"><value>Extensions must be short names such as .jpg or zip, separated by commas or spaces.</value></data>
+  <data name="Folder.FilterInvalidDate" xml:space="preserve"><value>The modification date range is invalid: the start date must not be after the end date.</value></data>
+  <data name="Folder.ResultsHeading" xml:space="preserve"><value>File results</value></data>
+  <data name="Folder.ResultsSummaryFormat" xml:space="preserve"><value>{0} of {1} included file(s) match the filters.</value></data>
+  <data name="Folder.NoResults" xml:space="preserve"><value>No files match the current filters.</value></data>
+  <data name="Folder.ColumnName" xml:space="preserve"><value>Name</value></data>
+  <data name="Folder.ColumnFolder" xml:space="preserve"><value>Folder</value></data>
+  <data name="Folder.ColumnExtension" xml:space="preserve"><value>Extension</value></data>
+  <data name="Folder.ColumnLogical" xml:space="preserve"><value>Logical size</value></data>
+  <data name="Folder.ColumnAllocated" xml:space="preserve"><value>Allocated size</value></data>
+  <data name="Folder.ColumnModified" xml:space="preserve"><value>Modified</value></data>
+  <data name="Folder.ShowInExplorer" xml:space="preserve"><value>Show in Explorer</value></data>
+  <data name="Folder.ExplorerSuccess" xml:space="preserve"><value>Asked Windows Explorer to show the selected file.</value></data>
+  <data name="Folder.ExplorerFailureFormat" xml:space="preserve"><value>Could not show the file in Explorer: {0}</value></data>
+  <data name="Folder.SelectFileHint" xml:space="preserve"><value>Select a file in the results to use Show in Explorer.</value></data>
+  <data name="Folder.Reject.EmptyPath" xml:space="preserve"><value>No folder was selected.</value></data>
+  <data name="Folder.Reject.RelativePath" xml:space="preserve"><value>Enter a full path on a local fixed drive.</value></data>
+  <data name="Folder.Reject.NetworkOrDevicePath" xml:space="preserve"><value>Network and device paths are not scanned. Choose a folder on a local fixed drive.</value></data>
+  <data name="Folder.Reject.InvalidPath" xml:space="preserve"><value>This path is not valid for a local folder.</value></data>
+  <data name="Folder.Reject.NotFixedDrive" xml:space="preserve"><value>Only local fixed drives can be scanned. Removable and network drives are rejected.</value></data>
+  <data name="Folder.Reject.NotFound" xml:space="preserve"><value>The selected folder does not exist or is not available.</value></data>
+  <data name="Folder.Reject.NotDirectory" xml:space="preserve"><value>The selected path is not a folder.</value></data>
+  <data name="Folder.Reject.ProtectedLocation" xml:space="preserve"><value>This is a protected system location and cannot be scanned. Choose a folder in your own files.</value></data>
+  <data name="Folder.Reject.ReparsePoint" xml:space="preserve"><value>This folder is a junction, symbolic link or other reparse point. Choose its real folder instead.</value></data>
+  <data name="Folder.Reject.OfflinePlaceholder" xml:space="preserve"><value>This folder is an offline or cloud-only placeholder. LaptopCare does not download cloud content to scan it.</value></data>
+  <data name="Folder.Reject.Inaccessible" xml:space="preserve"><value>The selected folder could not be opened. Access may be denied.</value></data>
+  <data name="Folder.Reject.InvalidExclusion" xml:space="preserve"><value>An exclusion is invalid. Use a name or a path inside the selected folder.</value></data>
+  <data name="Folder.Skip.Excluded" xml:space="preserve"><value>Excluded by you</value></data>
+  <data name="Folder.Skip.ReparsePoint" xml:space="preserve"><value>Junction, symbolic link or other reparse point</value></data>
+  <data name="Folder.Skip.OfflinePlaceholder" xml:space="preserve"><value>Offline or cloud-only placeholder (not downloaded)</value></data>
+  <data name="Folder.Skip.ProtectedLocation" xml:space="preserve"><value>Protected system location</value></data>
+  <data name="Folder.Skip.PermissionDenied" xml:space="preserve"><value>Access denied</value></data>
+  <data name="Folder.Skip.FileAccessFailed" xml:space="preserve"><value>Item could not be read</value></data>
+  <data name="Folder.Skip.Disappeared" xml:space="preserve"><value>Item disappeared during the scan</value></data>
+  <data name="Folder.Skip.ChangedDuringScan" xml:space="preserve"><value>File changed during the scan</value></data>
+  <data name="Folder.Skip.DuplicateIdentity" xml:space="preserve"><value>Duplicate file identity (hard link or overlapping path)</value></data>
+  <data name="Folder.Skip.InvalidEntry" xml:space="preserve"><value>Invalid entry</value></data>
+  <data name="Folder.Skip.Unknown" xml:space="preserve"><value>Item skipped for an unknown reason</value></data>
 </root>

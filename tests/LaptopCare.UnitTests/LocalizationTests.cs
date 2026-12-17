@@ -6,6 +6,7 @@ using LaptopCare.Core.Actions;
 using LaptopCare.Core.Browsers;
 using LaptopCare.Core.Diagnostics;
 using LaptopCare.Core.Localization;
+using LaptopCare.Core.Storage;
 using Xunit;
 
 namespace LaptopCare.UnitTests;
@@ -17,7 +18,7 @@ public sealed class LocalizationTests
 
     private static readonly string[] KeyPrefixes =
     [
-        "App.", "Nav.", "Common.", "Home.", "Error.", "Action.", "Storage.",
+        "App.", "Nav.", "Common.", "Home.", "Error.", "Action.", "Storage.", "Folder.",
         "AppsMemory.", "Browsers.", "Activity.", "Outcome.",
     ];
 
@@ -107,6 +108,28 @@ public sealed class LocalizationTests
             foreach (var category in Enum.GetValues<ErrorCategory>())
             {
                 AssertLocalized(catalog.ErrorText(category), category);
+            }
+        }
+    }
+
+    [Fact]
+    public void FolderScanEnums_AreLocalizedInBothLanguages()
+    {
+        foreach (var catalog in new[] { new StringsCatalog(English), new StringsCatalog(French) })
+        {
+            foreach (var reason in Enum.GetValues<FolderScopeRejectionReason>())
+            {
+                AssertLocalized(catalog.FolderScopeRejectionText(reason), reason);
+            }
+
+            foreach (var reason in Enum.GetValues<StorageSkipReason>())
+            {
+                AssertLocalized(catalog.FolderSkipReasonText(reason), reason);
+            }
+
+            foreach (var outcome in Enum.GetValues<StorageScanOutcome>())
+            {
+                AssertLocalized(catalog.FolderOutcomeText(outcome), outcome);
             }
         }
     }

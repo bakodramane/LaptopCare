@@ -153,4 +153,86 @@
   <data name="Outcome.Failed" xml:space="preserve"><value>Échec de l’ouverture</value></data>
   <data name="Outcome.Unavailable" xml:space="preserve"><value>Outil non disponible</value></data>
   <data name="Outcome.Blocked" xml:space="preserve"><value>Bloqué</value></data>
+  <data name="Folder.Heading" xml:space="preserve"><value>Analyse du stockage d’un dossier</value></data>
+  <data name="Folder.Intro" xml:space="preserve"><value>Choisissez un dossier sur un lecteur fixe local pour mesurer ses fichiers. L’analyse est en lecture seule et ne démarre jamais automatiquement. LaptopCare ne supprime aucun fichier.</value></data>
+  <data name="Folder.PickFolder" xml:space="preserve"><value>Choisir un dossier…</value></data>
+  <data name="Folder.NoFolderSelected" xml:space="preserve"><value>Aucun dossier sélectionné. Choisissez un dossier sur un lecteur fixe local.</value></data>
+  <data name="Folder.SelectedScopeFormat" xml:space="preserve"><value>Portée sélectionnée : {0}</value></data>
+  <data name="Folder.ExclusionsLabel" xml:space="preserve"><value>Exclusions (facultatif)</value></data>
+  <data name="Folder.ExclusionsHelp" xml:space="preserve"><value>Saisissez un nom de fichier ou de dossier par ligne pour l’exclure partout dans la portée, ou un chemin relatif sous le dossier sélectionné. Les chemins absolus doivent être dans le dossier sélectionné.</value></data>
+  <data name="Folder.ExclusionsSummaryFormat" xml:space="preserve"><value>Exclusions : {0}</value></data>
+  <data name="Folder.ExclusionsNone" xml:space="preserve"><value>Aucune</value></data>
+  <data name="Folder.ScopeReady" xml:space="preserve"><value>La portée est prête. Vérifiez la portée et les exclusions, puis choisissez Lancer l’analyse.</value></data>
+  <data name="Folder.InvalidExclusionFormat" xml:space="preserve"><value>Cette exclusion n’est pas valide : {0}</value></data>
+  <data name="Folder.StartScan" xml:space="preserve"><value>Lancer l’analyse</value></data>
+  <data name="Folder.CancelScan" xml:space="preserve"><value>Annuler l’analyse</value></data>
+  <data name="Folder.ScanProgressFormat" xml:space="preserve"><value>Analyse… {0} fichier(s), {1} dossier(s), {2} logiques jusqu’à présent.</value></data>
+  <data name="Folder.ScanAlreadyRunning" xml:space="preserve"><value>Une analyse de dossier est déjà en cours.</value></data>
+  <data name="Folder.NotScanned" xml:space="preserve"><value>Choisissez un dossier et sélectionnez Lancer l’analyse. LaptopCare n’analyse pas automatiquement.</value></data>
+  <data name="Folder.OutcomeHeading" xml:space="preserve"><value>Résultat de l’analyse</value></data>
+  <data name="Folder.OutcomeComplete" xml:space="preserve"><value>Terminée — l’analyse s’est achevée sans erreur de lecture.</value></data>
+  <data name="Folder.OutcomePartial" xml:space="preserve"><value>Partielle — certains éléments n’ont pas pu être lus ou ont changé pendant l’analyse.</value></data>
+  <data name="Folder.OutcomeCancelled" xml:space="preserve"><value>Annulée — les résultats sont incomplets.</value></data>
+  <data name="Folder.OutcomeInaccessible" xml:space="preserve"><value>Inaccessible — le dossier sélectionné n’a pas pu être analysé.</value></data>
+  <data name="Folder.TotalsHeading" xml:space="preserve"><value>Totaux du dossier</value></data>
+  <data name="Folder.TotalFilesFormat" xml:space="preserve"><value>Fichiers inclus : {0} (identités en double ignorées : {1})</value></data>
+  <data name="Folder.TotalFoldersFormat" xml:space="preserve"><value>Dossiers analysés : {0}</value></data>
+  <data name="Folder.LogicalTotalFormat" xml:space="preserve"><value>Taille logique : {0}</value></data>
+  <data name="Folder.AllocatedTotalFormat" xml:space="preserve"><value>Taille allouée : {0}</value></data>
+  <data name="Folder.AllocatedUnknownNote" xml:space="preserve"><value>La taille allouée est inconnue pour au moins un fichier inclus ; le total alloué est donc affiché comme Inconnu.</value></data>
+  <data name="Folder.TotalsExplanation" xml:space="preserve"><value>Les totaux comptent chaque fichier unique une seule fois, d’après le volume et l’identifiant de fichier, dans cette analyse. La taille logique est la longueur du fichier. La taille allouée est l’espace occupé sur le disque et peut être inconnue. Les filtres ne modifient pas les totaux du dossier. Ces tailles ne sont pas de l’espace garanti récupérable.</value></data>
+  <data name="Folder.IdentityUnknownNoteFormat" xml:space="preserve"><value>L’identité du fichier n’était pas disponible pour {0} fichier(s) ; les liens physiques peuvent donc être comptés pour ces fichiers.</value></data>
+  <data name="Folder.AgeNote" xml:space="preserve"><value>La date de dernière modification est une information seulement. Elle ne prouve pas qu’un fichier peut être supprimé sans risque. LaptopCare ne supprime aucun fichier.</value></data>
+  <data name="Folder.SkippedHeading" xml:space="preserve"><value>Éléments ignorés</value></data>
+  <data name="Folder.SkippedNone" xml:space="preserve"><value>Aucun élément n’a été ignoré.</value></data>
+  <data name="Folder.SkippedCountFormat" xml:space="preserve"><value>{0} : {1}</value></data>
+  <data name="Folder.SkippedItemFormat" xml:space="preserve"><value>{0} — {1}</value></data>
+  <data name="Folder.SkippedTruncatedFormat" xml:space="preserve"><value>Seuls les {0} premiers éléments ignorés sur {1} sont listés.</value></data>
+  <data name="Folder.FiltersHeading" xml:space="preserve"><value>Filtrer les résultats</value></data>
+  <data name="Folder.FilterMinMiB" xml:space="preserve"><value>Taille minimale (Mio)</value></data>
+  <data name="Folder.FilterMaxMiB" xml:space="preserve"><value>Taille maximale (Mio)</value></data>
+  <data name="Folder.FilterExtensions" xml:space="preserve"><value>Extensions (par exemple .jpg, .zip)</value></data>
+  <data name="Folder.FilterModifiedFrom" xml:space="preserve"><value>Modifié à partir du</value></data>
+  <data name="Folder.FilterModifiedTo" xml:space="preserve"><value>Modifié jusqu’au (inclus)</value></data>
+  <data name="Folder.FilterClear" xml:space="preserve"><value>Effacer les filtres</value></data>
+  <data name="Folder.FilterInvalidSize" xml:space="preserve"><value>Les limites de taille doivent être des nombres positifs ou nuls en Mio.</value></data>
+  <data name="Folder.FilterInvalidRange" xml:space="preserve"><value>La taille minimale ne peut pas être supérieure à la taille maximale.</value></data>
+  <data name="Folder.FilterInvalidExtension" xml:space="preserve"><value>Les extensions doivent être de courts noms comme .jpg ou zip, séparés par des virgules ou des espaces.</value></data>
+  <data name="Folder.FilterInvalidDate" xml:space="preserve"><value>La plage de dates de modification n’est pas valide : la date de début ne doit pas être après la date de fin.</value></data>
+  <data name="Folder.ResultsHeading" xml:space="preserve"><value>Résultats des fichiers</value></data>
+  <data name="Folder.ResultsSummaryFormat" xml:space="preserve"><value>{0} fichier(s) inclus sur {1} correspondent aux filtres.</value></data>
+  <data name="Folder.NoResults" xml:space="preserve"><value>Aucun fichier ne correspond aux filtres actuels.</value></data>
+  <data name="Folder.ColumnName" xml:space="preserve"><value>Nom</value></data>
+  <data name="Folder.ColumnFolder" xml:space="preserve"><value>Dossier</value></data>
+  <data name="Folder.ColumnExtension" xml:space="preserve"><value>Extension</value></data>
+  <data name="Folder.ColumnLogical" xml:space="preserve"><value>Taille logique</value></data>
+  <data name="Folder.ColumnAllocated" xml:space="preserve"><value>Taille allouée</value></data>
+  <data name="Folder.ColumnModified" xml:space="preserve"><value>Modifié le</value></data>
+  <data name="Folder.ShowInExplorer" xml:space="preserve"><value>Afficher dans l’Explorateur</value></data>
+  <data name="Folder.ExplorerSuccess" xml:space="preserve"><value>L’Explorateur Windows a été invité à afficher le fichier sélectionné.</value></data>
+  <data name="Folder.ExplorerFailureFormat" xml:space="preserve"><value>Impossible d’afficher le fichier dans l’Explorateur : {0}</value></data>
+  <data name="Folder.SelectFileHint" xml:space="preserve"><value>Sélectionnez un fichier dans les résultats pour utiliser Afficher dans l’Explorateur.</value></data>
+  <data name="Folder.Reject.EmptyPath" xml:space="preserve"><value>Aucun dossier n’a été sélectionné.</value></data>
+  <data name="Folder.Reject.RelativePath" xml:space="preserve"><value>Saisissez un chemin complet sur un lecteur fixe local.</value></data>
+  <data name="Folder.Reject.NetworkOrDevicePath" xml:space="preserve"><value>Les chemins réseau et de périphérique ne sont pas analysés. Choisissez un dossier sur un lecteur fixe local.</value></data>
+  <data name="Folder.Reject.InvalidPath" xml:space="preserve"><value>Ce chemin n’est pas valide pour un dossier local.</value></data>
+  <data name="Folder.Reject.NotFixedDrive" xml:space="preserve"><value>Seuls les lecteurs fixes locaux peuvent être analysés. Les lecteurs amovibles et réseau sont refusés.</value></data>
+  <data name="Folder.Reject.NotFound" xml:space="preserve"><value>Le dossier sélectionné n’existe pas ou n’est pas disponible.</value></data>
+  <data name="Folder.Reject.NotDirectory" xml:space="preserve"><value>Le chemin sélectionné n’est pas un dossier.</value></data>
+  <data name="Folder.Reject.ProtectedLocation" xml:space="preserve"><value>Il s’agit d’un emplacement système protégé qui ne peut pas être analysé. Choisissez un dossier dans vos propres fichiers.</value></data>
+  <data name="Folder.Reject.ReparsePoint" xml:space="preserve"><value>Ce dossier est une jonction, un lien symbolique ou un autre point d’analyse. Choisissez son vrai dossier.</value></data>
+  <data name="Folder.Reject.OfflinePlaceholder" xml:space="preserve"><value>Ce dossier est un espace réservé hors ligne ou uniquement cloud. LaptopCare ne télécharge pas de contenu cloud pour l’analyser.</value></data>
+  <data name="Folder.Reject.Inaccessible" xml:space="preserve"><value>Le dossier sélectionné n’a pas pu être ouvert. L’accès est peut-être refusé.</value></data>
+  <data name="Folder.Reject.InvalidExclusion" xml:space="preserve"><value>Une exclusion n’est pas valide. Utilisez un nom ou un chemin dans le dossier sélectionné.</value></data>
+  <data name="Folder.Skip.Excluded" xml:space="preserve"><value>Exclu par vous</value></data>
+  <data name="Folder.Skip.ReparsePoint" xml:space="preserve"><value>Jonction, lien symbolique ou autre point d’analyse</value></data>
+  <data name="Folder.Skip.OfflinePlaceholder" xml:space="preserve"><value>Espace réservé hors ligne ou uniquement cloud (non téléchargé)</value></data>
+  <data name="Folder.Skip.ProtectedLocation" xml:space="preserve"><value>Emplacement système protégé</value></data>
+  <data name="Folder.Skip.PermissionDenied" xml:space="preserve"><value>Accès refusé</value></data>
+  <data name="Folder.Skip.FileAccessFailed" xml:space="preserve"><value>Élément illisible</value></data>
+  <data name="Folder.Skip.Disappeared" xml:space="preserve"><value>Élément disparu pendant l’analyse</value></data>
+  <data name="Folder.Skip.ChangedDuringScan" xml:space="preserve"><value>Fichier modifié pendant l’analyse</value></data>
+  <data name="Folder.Skip.DuplicateIdentity" xml:space="preserve"><value>Identité de fichier en double (lien physique ou chemin qui se chevauche)</value></data>
+  <data name="Folder.Skip.InvalidEntry" xml:space="preserve"><value>Entrée non valide</value></data>
+  <data name="Folder.Skip.Unknown" xml:space="preserve"><value>Élément ignoré pour une raison inconnue</value></data>
 </root>

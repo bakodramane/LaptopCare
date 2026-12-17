@@ -2,14 +2,15 @@
 
 A free, lightweight, offline-first Windows maintenance dashboard for ordinary laptop owners and standard (non-administrator) accounts.
 
-LaptopCare answers three questions: what is consuming resources, what can I safely change, and what changed afterwards. In this first increment it measures fixed-drive capacity and physical memory, and opens built-in Windows tools for storage, apps, startup and the Recycle Bin. It never deletes files, changes settings or requests elevation.
+LaptopCare answers three questions: what is consuming resources, what can I safely change, and what changed afterwards. It measures fixed-drive capacity and physical memory, opens built-in Windows tools for storage, apps, startup and the Recycle Bin, and analyses a chosen folder in read-only mode. It never deletes files, changes settings or requests elevation.
 
-> **Status: early development build (version 0.1.0).** Phases 0 and 1 are implemented. There is no installer and no signed release yet. See [docs/STATUS.md](docs/STATUS.md).
+> **Status: early development build (version 0.1.0).** Phases 0 and 1 are implemented. The first read-only increment of Phase 2 (folder storage analysis) is implemented. Duplicate hashing and byte comparison are not implemented yet. There is no installer and no signed release yet. See [docs/STATUS.md](docs/STATUS.md).
 
 ## What works now
 
 - **Home**: real fixed-drive usage and physical memory (binary units, used = total − free/available, unknown values shown as unknown), Quick Scan with progress, cancellation, per-provider errors and retry, and direct primary actions.
 - **Storage and cleanup**: opens Storage Sense, Storage Sense settings, Disk Cleanup (from the trusted Windows system folder) and the Recycle Bin, with offline manual steps and safety notes.
+- **Folder storage analysis (read-only)**: choose one folder on a local fixed drive, review the scope and exclusions, then start the scan explicitly. The scan streams off the UI thread with bounded concurrency, skips network/removable paths, protected system locations, junctions, symbolic links, other reparse points and offline/cloud placeholders, reports skipped items and reasons, isolates access errors, supports cancellation and exclusions, and shows sortable file results with size, extension and modification filters, folder totals (logical and allocated size separately, with unknown values labelled), and Show in Explorer. It never deletes files and never starts a drive-wide scan automatically.
 - **Apps, startup and memory**: opens Installed apps, Startup apps and Task Manager, shows a bounded available-memory trend while the page is open, and lists top processes by working set (clearly labelled as not additive).
 - **Browsers**: offline guides for Edge, Chrome and Firefox, plus copy buttons for `edge://extensions`, `chrome://extensions` and `about:addons`.
 - **Activity and settings**: redacted local activity history with outcomes such as “Opened Windows Settings” (never “cleanup verified”), clear-history, and an English/French language switch saved to the current user's local app data folder.
@@ -42,7 +43,7 @@ dotnet build --configuration Release --no-restore
 dotnet test tests/LaptopCare.UnitTests/LaptopCare.UnitTests.csproj --configuration Release --no-build
 ```
 
-`dotnet test` on Windows runs both `tests/LaptopCare.UnitTests` (portable) and `tests/LaptopCare.WindowsTests` (Windows adapters and a WPF STA smoke test). The smoke tests use fake services and never open Settings or touch the host machine.
+`dotnet test` on Windows runs both `tests/LaptopCare.UnitTests` (portable) and `tests/LaptopCare.WindowsTests` (Windows adapters, disposable filesystem fixtures and a WPF STA smoke test). The smoke tests use fake services and never open Settings or touch personal user files. The Windows fixtures create and remove their own temporary junctions, hard links, sparse files, Unicode names and long paths.
 
 The portable publish produces `artifacts/portable/LaptopCare.exe` (unsigned, self-contained, win-x64). Extract the ZIP to any folder, including a path with spaces, and start `LaptopCare.exe`. No .NET runtime installation is needed.
 
@@ -50,6 +51,8 @@ The portable publish produces `artifacts/portable/LaptopCare.exe` (unsigned, sel
 
 - Runs as `asInvoker`; never requests elevation, bypasses policy or changes ownership or permissions.
 - Scans are read-only. Actions only hand off to fixed, allow-listed Windows destinations: four documented `ms-settings:` URIs, `cleanmgr.exe` and `Taskmgr.exe` from the Windows system directory, and `explorer.exe` with the fixed Recycle Bin shell argument. No user-supplied path, URI, executable or argument is accepted; no command interpreter is invoked.
+- Folder analysis rejects network/device paths, non-fixed drives, protected system locations, reparse points and offline/cloud placeholders at the selected root, and applies the protected/reparse/placeholder rules to descendants without opening or hydrating skipped entries. Access errors are isolated and reported as skipped items. File identity (volume + file ID) prevents counting hard links twice where supported. Logical and allocated sizes are labelled separately; unknown allocated totals are shown as unknown, and file sizes are not described as guaranteed reclaimable space. Modification dates are information only.
+- Show in Explorer validates a single discovered local file path in a narrow Windows adapter and uses the Shell API (`ILCreateFromPathW` / `SHOpenFolderAndSelectItems`); it never interpolates the path into a shell command or command line. Scanned paths are not written to activity history.
 - No global cleaning, forced uninstalls, RAM flushing, automatic process killing, page-file changes or deletion from Windows servicing directories.
 - No network calls, accounts, telemetry, background service or launch at sign-in. Settings and history are stored as small JSON files under `%LOCALAPPDATA%\LaptopCare` with atomic writes and recovery from corrupt files.
 - No invented health scores or savings. Opening a tool records that the handoff was attempted or accepted, not that cleanup happened.
@@ -62,20 +65,21 @@ The portable publish produces `artifacts/portable/LaptopCare.exe` (unsigned, sel
 
 ## Known gaps (next phases)
 
-- Not yet implemented: scoped storage analysis and duplicate discovery (Phase 2), installed software inventory (Phase 3), supervised uninstall/recycling (Phase 4), leftovers and cache controls (Phase 5), refinement, installer and signing (Phase 6).
-- The GUI has not been executed on Windows in this environment; only the cross-build, publish and portable tests ran. See [docs/STATUS.md](docs/STATUS.md) and [docs/MANUAL_CHECKS.md](docs/MANUAL_CHECKS.md).
+- Not yet implemented: duplicate discovery in Phase 2 (grouping by size, incremental SHA-256 hashing, byte-for-byte comparison, and decisions that keep at least one copy), installed software inventory (Phase 3), supervised uninstall/recycling (Phase 4), leftovers and cache controls (Phase 5), refinement, installer and signing (Phase 6).
+- Folder analysis is strictly read-only: no deletion, recycling, uninstall, registry change, automatic selection or maintenance queue exists in this increment. Duplicate hashing and byte comparison are outstanding and all of Phase 2 is not complete.
+- Interactive Windows GUI checks in [docs/MANUAL_CHECKS.md](docs/MANUAL_CHECKS.md) still need a Windows desktop/VM. CI runs automated Windows tests, including disposable filesystem fixtures and a WPF STA smoke test, but that is not a substitute for interactive GUI validation. A Linux cross-build is not evidence that the GUI runs.
 - The portable ZIP is an unsigned development build produced by CI or locally; it is not a release.
 
 ## Repository layout
 
 | Path | Purpose |
 |---|---|
-| `src/LaptopCare.Core` | Portable domain records, units, launch catalog/policy, outcome enums, memory trend, localisation resources |
-| `src/LaptopCare.Application` | Use cases (`DashboardService`, `MaintenanceActionService`), interfaces, JSON settings and activity stores |
-| `src/LaptopCare.Windows` | Windows adapters: drive/memory/process providers and the trusted platform launcher |
-| `src/LaptopCare.Desktop` | WPF views, view models, resources and composition root |
-| `tests/LaptopCare.UnitTests` | Portable tests with fakes and deterministic clocks |
-| `tests/LaptopCare.WindowsTests` | Windows adapter tests and STA view smoke test |
+| `src/LaptopCare.Core` | Portable domain records, units, launch catalog/policy, folder scope/exclusion/filter rules, Windows path normalisation, outcome enums, memory trend, localisation resources |
+| `src/LaptopCare.Application` | Use cases (`DashboardService`, `MaintenanceActionService`, `FolderScopeService`, `StorageAnalysisService`), interfaces, JSON settings and activity stores |
+| `src/LaptopCare.Windows` | Windows adapters: drive/memory/process providers, read-only folder filesystem adapter, shell presenter and the trusted platform launcher |
+| `src/LaptopCare.Desktop` | WPF views, view models, folder picker, resources and composition root |
+| `tests/LaptopCare.UnitTests` | Portable tests with filesystem fakes and deterministic clocks |
+| `tests/LaptopCare.WindowsTests` | Windows adapter and disposable filesystem fixture tests plus STA view smoke test |
 | `docs` | Status, decisions, manual checks |
 | `.github/workflows/ci.yml` | Linux portable job and Windows build, test, publish and artefact job |
 

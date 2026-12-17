@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <Compile Include="..\LaptopCare.UnitTests\Fakes\Fakes.cs" Link="Fakes\Fakes.cs" />
+    <Compile Include="..\LaptopCare.UnitTests\Fakes\StorageFakes.cs" Link="Fakes\StorageFakes.cs" />
   </ItemGroup>
 
 </Project>

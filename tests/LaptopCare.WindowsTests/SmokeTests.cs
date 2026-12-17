@@ -1,11 +1,14 @@
 using System.IO;
 using System.Threading;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Threading;
 using LaptopCare.Application.Models;
 using LaptopCare.Application.Services;
 using LaptopCare.Core.Actions;
 using LaptopCare.Core.Diagnostics;
+using LaptopCare.Core.Storage;
 using LaptopCare.Desktop;
 using LaptopCare.Desktop.ViewModels;
 using LaptopCare.UnitTests.Fakes;
@@ -44,6 +47,7 @@ public sealed class SmokeTests
 
     private static void RunMainWindowSmoke()
     {
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
         if (System.Windows.Application.Current is null)
         {
             // App.InitializeComponent uses the explicit "/LaptopCare;component/app.xaml"
@@ -67,6 +71,20 @@ public sealed class SmokeTests
         var dashboard = new DashboardService(clock, new FakeDriveInfoProvider(), memory);
         var launcher = new FakePlatformLauncher();
         var actions = new MaintenanceActionService(launcher, activityStore, clock);
+
+        var storageFileSystem = new FakeStorageFileSystem
+        {
+            RootProbe = new StorageRootProbe(true, true, StorageLocationKind.FixedDrive, false, false, false),
+        };
+        var documentRoot = "C:\\Users\\Test\\Documents";
+        var reportPath = WindowsPath.Combine(documentRoot, "report.txt");
+        storageFileSystem.AddFolder(documentRoot);
+        storageFileSystem.AddFile(reportPath, 1234, 4096, identity: new FileIdentity(1, 0, 1));
+        var folderPicker = new FakeFolderPicker { NextFolder = documentRoot };
+        var folderPresenter = new FakeFolderPresenter();
+        var folderScope = new FolderScopeService(storageFileSystem);
+        var storageAnalysis = new StorageAnalysisService(storageFileSystem, clock);
+
         var viewModel = new MainViewModel(
             localization,
             settingsStore,
@@ -75,6 +93,10 @@ public sealed class SmokeTests
             actions,
             memory,
             new FakeProcessUsageProvider(),
+            folderScope,
+            storageAnalysis,
+            folderPicker,
+            folderPresenter,
             clock);
 
         var window = new MainWindow { DataContext = viewModel };
@@ -93,13 +115,64 @@ public sealed class SmokeTests
             PumpDispatcher();
         }
 
+        // Exercise the folder analysis screen with fake services. No scan starts automatically.
+        viewModel.SelectedPage = viewModel.Storage;
+        PumpDispatcher();
+        Assert.False(viewModel.Storage.HasResult);
+        Assert.False(viewModel.Storage.CanStartScan);
+        Assert.False(viewModel.Storage.StartScanCommand.CanExecute(null));
+        Assert.Equal(0, storageFileSystem.MetadataReadCount);
+
+        WaitWithDispatcher(viewModel.Storage.PickFolderAsync(), "folder pick");
+        Assert.Equal(documentRoot, folderPicker.NextFolder);
+        Assert.True(viewModel.Storage.HasSelectedFolder);
+        Assert.True(viewModel.Storage.CanStartScan);
+        Assert.Contains(documentRoot, viewModel.Storage.SelectedScopeText);
+        Assert.Contains("None", viewModel.Storage.ExclusionsSummaryText);
+        Assert.False(viewModel.Storage.HasResult);
+        Assert.Equal(0, storageFileSystem.MetadataReadCount);
+
+        WaitWithDispatcher(viewModel.Storage.StartScanAsync(), "folder scan");
+        Assert.True(viewModel.Storage.HasResult);
+        Assert.StartsWith("Complete", viewModel.Storage.OutcomeText);
+        Assert.Equal("Complete", viewModel.Storage.OutcomeText.Split(' ')[0]);
+        var row = Assert.Single(viewModel.Storage.FileRows);
+        Assert.Equal("report.txt", row.Name);
+        Assert.Equal("1.2 KiB", row.LogicalSizeText);
+        Assert.Equal("4 KiB", row.AllocatedSizeText);
+        Assert.Equal("1.2 KiB", viewModel.Storage.TotalsLogicalText.Replace("Logical size: ", string.Empty));
+
+        viewModel.Storage.FilterExtensions = ".jpg";
+        Assert.Empty(viewModel.Storage.FileRows);
+        Assert.True(viewModel.Storage.ShowNoResults);
+        viewModel.Storage.FilterExtensions = "bad*.txt";
+        Assert.True(viewModel.Storage.HasFilterError);
+        Assert.Single(viewModel.Storage.FileRows);
+        viewModel.Storage.ClearFiltersCommand.Execute(null);
+        Assert.Empty(viewModel.Storage.FilterExtensions);
+        Assert.False(viewModel.Storage.HasFilterError);
+        Assert.Single(viewModel.Storage.FileRows);
+
+        viewModel.Storage.SelectedFile = viewModel.Storage.FileRows[0];
+        Assert.True(viewModel.Storage.ShowInExplorerCommand.CanExecute(null));
+        WaitWithDispatcher(viewModel.Storage.ShowInExplorerAsync(), "Show in Explorer");
+        Assert.Equal(reportPath, Assert.Single(folderPresenter.Calls));
+        Assert.Equal(localization.Current.FolderExplorerSuccess, viewModel.Storage.ExplorerStatusText);
+
         // Switching language re-renders visible strings without throwing.
         localization.SetLanguagePreference("fr");
         PumpDispatcher();
         Assert.Equal("LaptopCare — Maintenance de l’ordinateur portable", window.Title);
+        Assert.StartsWith("Terminée", viewModel.Storage.OutcomeText);
+        Assert.Equal(localization.Current.FolderExplorerSuccess, viewModel.Storage.ExplorerStatusText);
+        var grid = FindVisualChild<DataGrid>(window);
+        Assert.NotNull(grid);
+        Assert.Equal(localization.Current.FolderColumnName, grid!.Columns[0].Header?.ToString());
+        Assert.Single(viewModel.Storage.FileRows);
 
-        // No action was invoked during navigation or refresh.
+        // No maintenance action was invoked during navigation, scan or Explorer handoff.
         Assert.Empty(launcher.Calls);
+        Assert.Empty(activityStore.Records);
         Assert.True(viewModel.Home.Drives.Count > 0);
 
         window.Close();
@@ -196,6 +269,40 @@ public sealed class SmokeTests
                 Assert.InRange(drive.FreeBytes!.Value, 0, total);
             }
         });
+    }
+
+    private static void WaitWithDispatcher(Task task, string description)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(60);
+        while (!task.IsCompleted && DateTime.UtcNow < deadline)
+        {
+            PumpDispatcher();
+            Thread.Sleep(5);
+        }
+
+        Assert.True(task.IsCompleted, $"{description} timed out.");
+        task.GetAwaiter().GetResult();
+    }
+
+    private static T? FindVisualChild<T>(DependencyObject parent)
+        where T : DependencyObject
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child is T match)
+            {
+                return match;
+            }
+
+            var nested = FindVisualChild<T>(child);
+            if (nested is not null)
+            {
+                return nested;
+            }
+        }
+
+        return null;
     }
 
     private static void PumpDispatcher()

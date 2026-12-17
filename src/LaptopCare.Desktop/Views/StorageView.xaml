@@ -38,6 +38,265 @@
 
     <Border Style="{StaticResource Card}">
       <StackPanel>
+        <TextBlock Text="{Binding T.FolderHeading}" Style="{StaticResource SectionHeading}" />
+        <TextBlock Text="{Binding T.FolderIntro}" Style="{StaticResource BodyText}" Margin="0,0,0,8" />
+
+        <StackPanel Orientation="Horizontal">
+          <Button Content="{Binding T.FolderPickFolder}"
+                  Command="{Binding PickFolderCommand}"
+                  Style="{StaticResource ActionButton}" />
+        </StackPanel>
+
+        <StackPanel Visibility="{Binding HasSelectedFolder, Converter={StaticResource BoolToVisibility}}"
+                    Margin="0,4,0,0">
+          <TextBlock Text="{Binding SelectedScopeText}" Style="{StaticResource BodyText}" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding ExclusionsSummaryText}" Style="{StaticResource BodyText}" />
+        </StackPanel>
+
+        <TextBlock Text="{Binding T.FolderExclusionsLabel}"
+                   Style="{StaticResource SmallText}"
+                   FontWeight="SemiBold"
+                   Margin="0,8,0,2" />
+        <TextBox Text="{Binding ExclusionsText, UpdateSourceTrigger=PropertyChanged}"
+                 AcceptsReturn="True"
+                 TextWrapping="Wrap"
+                 MinHeight="56"
+                 MaxHeight="120"
+                 VerticalScrollBarVisibility="Auto"
+                 IsEnabled="{Binding IsScopeEditable}"
+                 AutomationProperties.Name="{Binding T.FolderExclusionsLabel}" />
+        <TextBlock Text="{Binding T.FolderExclusionsHelp}" Style="{StaticResource SmallText}" Margin="0,4,0,0" />
+
+        <TextBlock Text="{Binding ScopeStatusText}" Style="{StaticResource BodyText}" Margin="0,8,0,0" />
+
+        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+          <Button Content="{Binding T.FolderStartScan}"
+                  Command="{Binding StartScanCommand}"
+                  Style="{StaticResource ActionButton}" />
+          <Button Content="{Binding T.FolderCancelScan}"
+                  Command="{Binding CancelScanCommand}"
+                  Style="{StaticResource ActionButton}"
+                  Visibility="{Binding IsScanning, Converter={StaticResource BoolToVisibility}}" />
+        </StackPanel>
+
+        <StackPanel Visibility="{Binding IsScanning, Converter={StaticResource BoolToVisibility}}"
+                    Margin="0,6,0,0">
+          <ProgressBar IsIndeterminate="True" Height="6" />
+          <TextBlock Text="{Binding ScanStatusText}" Style="{StaticResource SmallText}" Margin="0,4,0,0" />
+        </StackPanel>
+
+        <TextBlock Text="{Binding T.FolderNotScanned}"
+                   Style="{StaticResource BodyText}"
+                   Margin="0,8,0,0"
+                   Visibility="{Binding ShowNotScanned, Converter={StaticResource BoolToVisibility}}" />
+        <TextBlock Text="{Binding T.FolderAgeNote}"
+                   Style="{StaticResource SmallText}"
+                   Margin="0,8,0,0" />
+      </StackPanel>
+    </Border>
+
+    <Border Style="{StaticResource Card}"
+            Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
+      <StackPanel>
+        <TextBlock Text="{Binding T.FolderOutcomeHeading}" Style="{StaticResource SectionHeading}" />
+        <TextBlock Text="{Binding OutcomeText}" Style="{StaticResource BodyText}" FontWeight="SemiBold" />
+
+        <StackPanel Visibility="{Binding ShowResultDetails, Converter={StaticResource BoolToVisibility}}"
+                    Margin="0,8,0,0">
+          <TextBlock Text="{Binding T.FolderTotalsHeading}" Style="{StaticResource SectionHeading}" />
+          <TextBlock Text="{Binding TotalsFilesText}" Style="{StaticResource BodyText}" />
+          <TextBlock Text="{Binding TotalsFoldersText}" Style="{StaticResource BodyText}" />
+          <TextBlock Text="{Binding TotalsLogicalText}" Style="{StaticResource BodyText}" />
+          <TextBlock Text="{Binding TotalsAllocatedText}" Style="{StaticResource BodyText}" />
+          <TextBlock Text="{Binding T.FolderAllocatedUnknownNote}"
+                     Style="{StaticResource SmallText}"
+                     Margin="0,4,0,0"
+                     Visibility="{Binding ShowAllocatedUnknownNote, Converter={StaticResource BoolToVisibility}}" />
+          <TextBlock Text="{Binding IdentityUnknownNote}"
+                     Style="{StaticResource SmallText}"
+                     Margin="0,4,0,0"
+                     Visibility="{Binding HasIdentityUnknownNote, Converter={StaticResource BoolToVisibility}}" />
+          <TextBlock Text="{Binding TotalsExplanation}" Style="{StaticResource SmallText}" Margin="0,6,0,0" />
+        </StackPanel>
+
+        <TextBlock Text="{Binding T.FolderSkippedHeading}" Style="{StaticResource SectionHeading}" Margin="0,12,0,0" />
+        <TextBlock Text="{Binding T.FolderSkippedNone}"
+                   Style="{StaticResource BodyText}"
+                   Visibility="{Binding ShowSkippedNone, Converter={StaticResource BoolToVisibility}}" />
+        <ItemsControl ItemsSource="{Binding SkippedSummaryRows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding}" Style="{StaticResource BodyText}" Margin="0,2" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ItemsControl ItemsSource="{Binding SkippedItemRows}" Margin="0,4,0,0">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding}" Style="{StaticResource SmallText}" Margin="0,1" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Text="{Binding SkippedTruncatedText}"
+                   Style="{StaticResource SmallText}"
+                   Margin="0,4,0,0"
+                   Visibility="{Binding HasSkippedListTruncated, Converter={StaticResource BoolToVisibility}}" />
+      </StackPanel>
+    </Border>
+
+    <Border Style="{StaticResource Card}"
+            Visibility="{Binding ShowResultDetails, Converter={StaticResource BoolToVisibility}}">
+      <StackPanel>
+        <TextBlock Text="{Binding T.FolderFiltersHeading}" Style="{StaticResource SectionHeading}" />
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
+
+          <TextBlock Grid.Row="0" Grid.Column="0"
+                     Text="{Binding T.FolderFilterMinMiB}"
+                     Style="{StaticResource SmallText}"
+                     VerticalAlignment="Center"
+                     Margin="0,0,8,6" />
+          <TextBox Grid.Row="0" Grid.Column="1"
+                   Text="{Binding FilterMinMiB, UpdateSourceTrigger=PropertyChanged}"
+                   Width="90"
+                   MinHeight="30"
+                   Margin="0,0,16,6"
+                   AutomationProperties.Name="{Binding T.FolderFilterMinMiB}" />
+          <TextBlock Grid.Row="0" Grid.Column="2"
+                     Text="{Binding T.FolderFilterMaxMiB}"
+                     Style="{StaticResource SmallText}"
+                     VerticalAlignment="Center"
+                     Margin="0,0,8,6" />
+          <TextBox Grid.Row="0" Grid.Column="3"
+                   Text="{Binding FilterMaxMiB, UpdateSourceTrigger=PropertyChanged}"
+                   Width="90"
+                   MinHeight="30"
+                   Margin="0,0,0,6"
+                   AutomationProperties.Name="{Binding T.FolderFilterMaxMiB}" />
+
+          <TextBlock Grid.Row="1" Grid.Column="0"
+                     Text="{Binding T.FolderFilterExtensions}"
+                     Style="{StaticResource SmallText}"
+                     VerticalAlignment="Center"
+                     Margin="0,0,8,6" />
+          <TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3"
+                   Text="{Binding FilterExtensions, UpdateSourceTrigger=PropertyChanged}"
+                   MinHeight="30"
+                   Margin="0,0,0,6"
+                   AutomationProperties.Name="{Binding T.FolderFilterExtensions}" />
+
+          <TextBlock Grid.Row="2" Grid.Column="0"
+                     Text="{Binding T.FolderFilterModifiedFrom}"
+                     Style="{StaticResource SmallText}"
+                     VerticalAlignment="Center"
+                     Margin="0,0,8,0" />
+          <DatePicker Grid.Row="2" Grid.Column="1"
+                      SelectedDate="{Binding FilterModifiedFrom, Mode=TwoWay}"
+                      Width="130"
+                      Margin="0,0,16,0"
+                      AutomationProperties.Name="{Binding T.FolderFilterModifiedFrom}" />
+          <TextBlock Grid.Row="2" Grid.Column="2"
+                     Text="{Binding T.FolderFilterModifiedTo}"
+                     Style="{StaticResource SmallText}"
+                     VerticalAlignment="Center"
+                     Margin="0,0,8,0" />
+          <DatePicker Grid.Row="2" Grid.Column="3"
+                      SelectedDate="{Binding FilterModifiedTo, Mode=TwoWay}"
+                      Width="130"
+                      AutomationProperties.Name="{Binding T.FolderFilterModifiedTo}" />
+        </Grid>
+
+        <TextBlock Text="{Binding FilterErrorText}"
+                   Style="{StaticResource ErrorText}"
+                   Visibility="{Binding HasFilterError, Converter={StaticResource BoolToVisibility}}" />
+
+        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+          <Button Content="{Binding T.FolderFilterClear}"
+                  Command="{Binding ClearFiltersCommand}"
+                  Style="{StaticResource ActionButton}" />
+        </StackPanel>
+
+        <TextBlock Text="{Binding T.FolderResultsHeading}" Style="{StaticResource SectionHeading}" Margin="0,8,0,0" />
+        <TextBlock Text="{Binding FilterSummaryText}" Style="{StaticResource BodyText}" />
+
+        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+          <Button Content="{Binding T.FolderShowInExplorer}"
+                  Command="{Binding ShowInExplorerCommand}"
+                  Style="{StaticResource ActionButton}" />
+        </StackPanel>
+        <TextBlock Text="{Binding T.FolderSelectFileHint}"
+                   Style="{StaticResource SmallText}"
+                   Visibility="{Binding ShowSelectFileHint, Converter={StaticResource BoolToVisibility}}" />
+        <TextBlock Text="{Binding ExplorerStatusText}"
+                   Style="{StaticResource BodyText}"
+                   FontWeight="SemiBold"
+                   Visibility="{Binding HasExplorerStatus, Converter={StaticResource BoolToVisibility}}" />
+
+        <TextBlock Text="{Binding T.FolderNoResults}"
+                   Style="{StaticResource BodyText}"
+                   Margin="0,6,0,0"
+                   Visibility="{Binding ShowNoResults, Converter={StaticResource BoolToVisibility}}" />
+
+        <DataGrid x:Name="ResultsGrid"
+                  ItemsSource="{Binding FileRows}"
+                  SelectedItem="{Binding SelectedFile, Mode=TwoWay}"
+                  AutoGenerateColumns="False"
+                  IsReadOnly="True"
+                  CanUserSortColumns="True"
+                  CanUserAddRows="False"
+                  CanUserDeleteRows="False"
+                  CanUserReorderColumns="True"
+                  CanUserResizeColumns="True"
+                  SelectionMode="Single"
+                  SelectionUnit="FullRow"
+                  HeadersVisibility="Column"
+                  GridLinesVisibility="Horizontal"
+                  MinHeight="160"
+                  MaxHeight="340"
+                  Margin="0,8,0,0"
+                  AutomationProperties.Name="{Binding T.FolderResultsHeading}">
+          <DataGrid.Columns>
+            <DataGridTextColumn x:Name="NameColumn"
+                                Binding="{Binding Name}"
+                                SortMemberPath="Name"
+                                Width="2*" />
+            <DataGridTextColumn x:Name="FolderColumn"
+                                Binding="{Binding RelativeFolder}"
+                                SortMemberPath="RelativeFolder"
+                                Width="2*" />
+            <DataGridTextColumn x:Name="ExtensionColumn"
+                                Binding="{Binding ExtensionText}"
+                                SortMemberPath="ExtensionKey"
+                                Width="90" />
+            <DataGridTextColumn x:Name="LogicalColumn"
+                                Binding="{Binding LogicalSizeText}"
+                                SortMemberPath="LogicalBytes"
+                                Width="110" />
+            <DataGridTextColumn x:Name="AllocatedColumn"
+                                Binding="{Binding AllocatedSizeText}"
+                                SortMemberPath="AllocatedSortValue"
+                                Width="110" />
+            <DataGridTextColumn x:Name="ModifiedColumn"
+                                Binding="{Binding ModifiedText}"
+                                SortMemberPath="ModifiedSortValue"
+                                Width="160" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </StackPanel>
+    </Border>
+
+    <Border Style="{StaticResource Card}">
+      <StackPanel>
         <TextBlock Text="{Binding T.StorageNotesHeading}" Style="{StaticResource SectionHeading}" />
         <TextBlock Text="{Binding T.StorageNoteRollback}" Style="{StaticResource BodyText}" Margin="0,2,0,4" />
         <TextBlock Text="{Binding T.StorageCleanupNote}" Style="{StaticResource BodyText}" Margin="0,2,0,4" />
