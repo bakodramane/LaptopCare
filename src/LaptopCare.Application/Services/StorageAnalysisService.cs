@@ -238,6 +238,15 @@ public sealed class StorageAnalysisService
                     {
                         break;
                     }
+                    catch (StorageDirectoryRejectedException ex)
+                    {
+                        if (isRoot)
+                        {
+                            accumulator.MarkRootInaccessible(ex.RootReason);
+                        }
+
+                        accumulator.AddSkipped(directory, ex.SkipReason, isDirectory: true);
+                    }
                     catch (UnauthorizedAccessException)
                     {
                         if (isRoot)

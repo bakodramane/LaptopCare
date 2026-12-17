@@ -1,6 +1,6 @@
 using System.ComponentModel;
-using System.IO.Enumeration;
 using System.Runtime.InteropServices;
+using System.Text;
 using LaptopCare.Application.Abstractions;
 using LaptopCare.Core.Storage;
 using Microsoft.Win32.SafeHandles;
@@ -8,23 +8,28 @@ using Microsoft.Win32.SafeHandles;
 namespace LaptopCare.Windows;
 
 /// <summary>
-/// Read-only Windows file-system adapter. Enumeration uses cached find data only,
-/// so reparse points and offline/cloud placeholders are classified without being
-/// opened or hydrated. File identity and allocation come from the opened handle.
+/// Read-only Windows file-system adapter. Validation opens each path component
+/// without following reparse points, enumeration runs on a validated directory
+/// handle, and metadata comes from a validated file handle. Reparse points and
+/// offline/cloud placeholders are classified without opening or hydrating them.
 /// </summary>
 public sealed class WindowsStorageFileSystem : IStorageFileSystem
 {
     private const int FileAttributeRecallOnOpen = 0x00040000;
     private const int FileAttributeRecallOnDataAccess = 0x00400000;
-    private const uint InvalidFileAttributes = 0xFFFFFFFF;
+    private const int FileIdBothDirectoryInfoHeaderSize = 104;
+    private const uint FileListDirectory = 0x1;
     private const uint FileReadAttributes = 0x80;
+    private const uint FileShareReadWrite = 0x3;
     private const uint FileShareReadWriteDelete = 0x7;
     private const uint OpenExisting = 3;
     private const uint FileFlagBackupSemantics = 0x02000000;
     private const uint FileFlagOpenReparsePoint = 0x00200000;
+    private const uint FileFlagOpenNoRecall = 0x00100000;
     private const int ErrorFileNotFound = 2;
     private const int ErrorPathNotFound = 3;
     private const int ErrorAccessDenied = 5;
+    private const int ErrorNoMoreFiles = 18;
 
     public StorageRootProbe InspectRoot(string normalizedPath, CancellationToken cancellationToken)
     {
@@ -34,57 +39,66 @@ public sealed class WindowsStorageFileSystem : IStorageFileSystem
             return new StorageRootProbe(false, false, StorageLocationKind.Missing, false, false, true);
         }
 
-        StorageLocationKind kind;
-        try
+        var kind = GetLocationKind(normalized);
+        var isProtected = WindowsStoragePaths.IsProtectedLocation(normalized);
+        if (kind != StorageLocationKind.FixedDrive)
         {
-            var drive = new DriveInfo(WindowsPath.GetDriveRoot(normalized));
-            kind = drive.DriveType switch
-            {
-                DriveType.Fixed => StorageLocationKind.FixedDrive,
-                DriveType.Network => StorageLocationKind.Network,
-                DriveType.Removable => StorageLocationKind.Removable,
-                _ => StorageLocationKind.Other,
-            };
-        }
-        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
-        {
-            kind = StorageLocationKind.Missing;
+            return new StorageRootProbe(false, false, kind, false, false, isProtected);
         }
 
-        uint rawAttributes;
-        try
-        {
-            rawAttributes = GetFileAttributesW(WindowsPath.ToExtendedPath(normalized));
-        }
-        catch (Exception ex) when (ex is EntryPointNotFoundException or DllNotFoundException)
-        {
-            return new StorageRootProbe(false, false, StorageLocationKind.Missing, false, false, true);
-        }
+        var segments = normalized[3..].Split('\\', StringSplitOptions.RemoveEmptyEntries);
+        var current = WindowsPath.GetDriveRoot(normalized);
 
-        if (rawAttributes == InvalidFileAttributes)
+        for (var index = -1; index < segments.Length; index++)
         {
-            var error = Marshal.GetLastWin32Error();
-            if (error == ErrorAccessDenied)
+            cancellationToken.ThrowIfCancellationRequested();
+            if (index >= 0)
             {
-                throw new UnauthorizedAccessException();
+                current = WindowsPath.Combine(current, segments[index]);
             }
 
-            if (error is ErrorFileNotFound or ErrorPathNotFound)
+            using var handle = TryOpenPathHandle(current, FileReadAttributes, FileShareReadWriteDelete, out var error);
+            if (handle is null)
             {
-                return new StorageRootProbe(false, false, kind, false, false, WindowsStoragePaths.IsProtectedLocation(normalized));
+                if (error == ErrorAccessDenied)
+                {
+                    throw new UnauthorizedAccessException();
+                }
+
+                if (error is ErrorFileNotFound or ErrorPathNotFound)
+                {
+                    return new StorageRootProbe(false, false, kind, false, false, isProtected);
+                }
+
+                throw new IOException("The folder path could not be opened safely.", new Win32Exception(error));
             }
 
-            throw new IOException("The folder attributes could not be read.", new Win32Exception(error));
+            if (!TryGetHandleAttributes(handle, out var attributes))
+            {
+                return new StorageRootProbe(true, false, kind, false, false, isProtected, IsTraversalVerified: false);
+            }
+
+            var isDirectory = (attributes & FileAttributes.Directory) != 0;
+            var isReparsePoint = IsReparsePointAttributes(attributes);
+            var isOfflinePlaceholder = IsOfflinePlaceholderAttributes(attributes);
+            if (!isDirectory || isReparsePoint || isOfflinePlaceholder)
+            {
+                return new StorageRootProbe(
+                    true,
+                    isDirectory,
+                    kind,
+                    isReparsePoint,
+                    isOfflinePlaceholder,
+                    isProtected);
+            }
+
+            if (!FinalPathMatches(current, handle))
+            {
+                return new StorageRootProbe(true, true, kind, false, false, isProtected, IsTraversalVerified: false);
+            }
         }
 
-        var attributes = (FileAttributes)rawAttributes;
-        return new StorageRootProbe(
-            Exists: true,
-            IsDirectory: (rawAttributes & (uint)FileAttributes.Directory) != 0,
-            LocationKind: kind,
-            IsReparsePoint: (rawAttributes & (uint)FileAttributes.ReparsePoint) != 0,
-            IsOfflinePlaceholder: IsOfflinePlaceholderAttributes(attributes),
-            IsProtectedLocation: WindowsStoragePaths.IsProtectedLocation(normalized));
+        return new StorageRootProbe(true, true, kind, false, false, isProtected);
     }
 
     public IEnumerable<StorageEntry> Enumerate(string normalizedDirectory, CancellationToken cancellationToken)
@@ -94,39 +108,82 @@ public sealed class WindowsStorageFileSystem : IStorageFileSystem
             throw new IOException("The directory path is not valid.");
         }
 
-        var extended = WindowsPath.ToExtendedPath(normalized);
-        var options = new EnumerationOptions
-        {
-            RecurseSubdirectories = false,
-            IgnoreInaccessible = false,
-            AttributesToSkip = 0,
-            ReturnSpecialDirectories = false,
-            MatchType = MatchType.Simple,
-        };
+        using var handle = OpenDirectoryForEnumeration(normalized, cancellationToken);
+        var buffer = new byte[64 * 1024];
+        var restart = true;
 
-        var enumerable = new FileSystemEnumerable<StorageEntry>(
-            extended,
-            (ref FileSystemEntry entry) =>
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var fullPath = WindowsPath.StripExtendedPrefix(entry.ToFullPath());
-                var attributes = entry.Attributes;
-                var isDirectory = (attributes & FileAttributes.Directory) != 0;
-                return new StorageEntry(
-                    fullPath,
-                    entry.FileName.ToString(),
-                    isDirectory ? StorageEntryKind.Directory : StorageEntryKind.File,
-                    IsReparsePointAttributes(attributes),
-                    IsOfflinePlaceholderAttributes(attributes),
-                    isDirectory ? null : entry.Length,
-                    isDirectory ? null : entry.LastWriteTimeUtc);
-            },
-            options);
-
-        foreach (var entry in enumerable)
+        while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            yield return entry;
+            var ok = GetFileInformationByHandleExDirectory(
+                handle,
+                restart
+                    ? FileInfoByHandleClass.FileIdBothDirectoryRestartInfo
+                    : FileInfoByHandleClass.FileIdBothDirectoryInfo,
+                buffer,
+                (uint)buffer.Length);
+
+            if (!ok)
+            {
+                var error = Marshal.GetLastWin32Error();
+                if (error == ErrorNoMoreFiles)
+                {
+                    break;
+                }
+
+                throw new IOException("The directory could not be enumerated.", new Win32Exception(error));
+            }
+
+            var offset = 0;
+            while (offset <= buffer.Length - FileIdBothDirectoryInfoHeaderSize)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var fileNameLength = ReadUInt32(buffer, offset + 60);
+                var fileNameOffset = offset + FileIdBothDirectoryInfoHeaderSize;
+                if (fileNameLength > (uint)(buffer.Length - fileNameOffset))
+                {
+                    break;
+                }
+
+                var name = Encoding.Unicode.GetString(buffer, fileNameOffset, (int)fileNameLength);
+                var nextOffset = ReadUInt32(buffer, offset);
+                if (name.Length > 0 && name is not ("." or ".."))
+                {
+                    var attributes = (FileAttributes)ReadUInt32(buffer, offset + 56);
+                    var isDirectory = (attributes & FileAttributes.Directory) != 0;
+                    var lastWriteFileTime = ReadInt64(buffer, offset + 24);
+                    var endOfFile = ReadInt64(buffer, offset + 40);
+                    DateTimeOffset? lastWrite = null;
+                    if (!isDirectory && lastWriteFileTime >= 0)
+                    {
+                        lastWrite = new DateTimeOffset(DateTime.FromFileTimeUtc(lastWriteFileTime), TimeSpan.Zero);
+                    }
+
+                    yield return new StorageEntry(
+                        WindowsPath.Combine(normalized, name),
+                        name,
+                        isDirectory ? StorageEntryKind.Directory : StorageEntryKind.File,
+                        IsReparsePointAttributes(attributes),
+                        IsOfflinePlaceholderAttributes(attributes),
+                        isDirectory ? null : endOfFile,
+                        lastWrite);
+                }
+
+                if (nextOffset == 0)
+                {
+                    break;
+                }
+
+                if (nextOffset < FileIdBothDirectoryInfoHeaderSize ||
+                    nextOffset > (uint)(buffer.Length - offset))
+                {
+                    break;
+                }
+
+                offset += (int)nextOffset;
+            }
+
+            restart = false;
         }
     }
 
@@ -138,71 +195,75 @@ public sealed class WindowsStorageFileSystem : IStorageFileSystem
             throw new IOException("The file path is not valid.");
         }
 
-        var extended = WindowsPath.ToExtendedPath(normalized);
-        using var handle = CreateFileW(
-            extended,
-            FileReadAttributes,
-            FileShareReadWriteDelete,
-            IntPtr.Zero,
-            OpenExisting,
-            FileFlagBackupSemantics | FileFlagOpenReparsePoint,
-            IntPtr.Zero);
-        if (handle.IsInvalid)
+        var handle = TryOpenPathHandle(normalized, FileReadAttributes, FileShareReadWriteDelete, out var openError);
+        if (handle is null)
         {
-            ThrowForLastError();
+            throw CreateFileError(openError);
         }
 
-        cancellationToken.ThrowIfCancellationRequested();
-        if (!GetFileInformationByHandleExStandard(
-                handle,
-                FileInfoByHandleClass.FileStandardInfo,
-                out var standardInfo,
-                (uint)Marshal.SizeOf<FileStandardInfo>()))
+        using (handle)
         {
-            ThrowForLastError();
-        }
+            if (!GetFileInformationByHandle(handle, out var basicInfo))
+            {
+                throw CreateFileError(Marshal.GetLastWin32Error());
+            }
 
-        if (!GetFileInformationByHandle(handle, out var basicInfo))
-        {
-            ThrowForLastError();
-        }
+            var attributes = (FileAttributes)basicInfo.FileAttributes;
+            if ((attributes & FileAttributes.Directory) != 0 ||
+                IsReparsePointAttributes(attributes) ||
+                IsOfflinePlaceholderAttributes(attributes) ||
+                !FinalPathMatches(normalized, handle))
+            {
+                throw new StorageFileChangedException();
+            }
 
-        var logicalBytes = standardInfo.EndOfFile;
-        var allocatedBytes = standardInfo.AllocationSize >= 0 ? standardInfo.AllocationSize : (long?)null;
-        var fileTime = ((long)basicInfo.LastWriteTime.HighDateTime << 32) | basicInfo.LastWriteTime.LowDateTime;
-        if (fileTime < 0)
-        {
-            throw new IOException("The file timestamp is not valid.");
-        }
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!GetFileInformationByHandleExStandard(
+                    handle,
+                    FileInfoByHandleClass.FileStandardInfo,
+                    out var standardInfo,
+                    (uint)Marshal.SizeOf<FileStandardInfo>()))
+            {
+                ThrowForLastError();
+            }
 
-        var lastModifiedUtc = new DateTimeOffset(DateTime.FromFileTimeUtc(fileTime), TimeSpan.Zero);
+            var logicalBytes = standardInfo.EndOfFile;
+            var allocatedBytes = standardInfo.AllocationSize >= 0 ? standardInfo.AllocationSize : (long?)null;
+            var fileTime = ((long)basicInfo.LastWriteTime.HighDateTime << 32) | basicInfo.LastWriteTime.LowDateTime;
+            if (fileTime < 0)
+            {
+                throw new IOException("The file timestamp is not valid.");
+            }
 
-        if (entry.SizeHint is { } sizeHint && sizeHint != logicalBytes)
-        {
-            throw new StorageFileChangedException();
-        }
+            var lastModifiedUtc = new DateTimeOffset(DateTime.FromFileTimeUtc(fileTime), TimeSpan.Zero);
 
-        if (entry.LastWriteTimeHintUtc is { } timeHint && timeHint != lastModifiedUtc)
-        {
-            throw new StorageFileChangedException();
-        }
+            if (entry.SizeHint is { } sizeHint && sizeHint != logicalBytes)
+            {
+                throw new StorageFileChangedException();
+            }
 
-        FileIdentity? identity = null;
-        if (GetFileInformationByHandleExIdInfo(
-                handle,
-                FileInfoByHandleClass.FileIdInfo,
-                out var idInfo,
-                (uint)Marshal.SizeOf<FileIdInfo>()))
-        {
-            identity = new FileIdentity(idInfo.VolumeSerialNumber, idInfo.FileIdHigh, idInfo.FileIdLow);
-        }
-        else
-        {
-            var fileIndex = ((ulong)basicInfo.FileIndexHigh << 32) | basicInfo.FileIndexLow;
-            identity = new FileIdentity(basicInfo.VolumeSerialNumber, 0, fileIndex);
-        }
+            if (entry.LastWriteTimeHintUtc is { } timeHint && timeHint != lastModifiedUtc)
+            {
+                throw new StorageFileChangedException();
+            }
 
-        return new StorageFileMetadata(logicalBytes, allocatedBytes, lastModifiedUtc, identity);
+            FileIdentity? identity = null;
+            if (GetFileInformationByHandleExIdInfo(
+                    handle,
+                    FileInfoByHandleClass.FileIdInfo,
+                    out var idInfo,
+                    (uint)Marshal.SizeOf<FileIdInfo>()))
+            {
+                identity = new FileIdentity(idInfo.VolumeSerialNumber, idInfo.FileIdHigh, idInfo.FileIdLow);
+            }
+            else
+            {
+                var fileIndex = ((ulong)basicInfo.FileIndexHigh << 32) | basicInfo.FileIndexLow;
+                identity = new FileIdentity(basicInfo.VolumeSerialNumber, 0, fileIndex);
+            }
+
+            return new StorageFileMetadata(logicalBytes, allocatedBytes, lastModifiedUtc, identity);
+        }
     }
 
     public bool IsProtectedLocation(string normalizedPath) =>
@@ -222,35 +283,302 @@ public sealed class WindowsStorageFileSystem : IStorageFileSystem
         return (raw & (FileAttributeRecallOnOpen | FileAttributeRecallOnDataAccess)) != 0;
     }
 
-    internal static uint GetFileAttributes(string normalizedPath)
+    internal static SafeFileHandle? TryOpenValidatedRegularFile(
+        string normalizedPath,
+        out int openError,
+        out bool validationFailed)
     {
-        var raw = GetFileAttributesW(WindowsPath.ToExtendedPath(normalizedPath));
-        if (raw == InvalidFileAttributes)
+        openError = 0;
+        validationFailed = false;
+        var handle = TryOpenPathHandle(normalizedPath, FileReadAttributes, FileShareReadWrite, out openError);
+        if (handle is null)
         {
-            var error = Marshal.GetLastWin32Error();
-            throw new Win32Exception(error);
+            return null;
         }
 
-        return raw;
+        try
+        {
+            if (!TryGetHandleAttributes(handle, out var attributes) ||
+                (attributes & FileAttributes.Directory) != 0 ||
+                IsReparsePointAttributes(attributes) ||
+                IsOfflinePlaceholderAttributes(attributes) ||
+                !FinalPathMatches(normalizedPath, handle))
+            {
+                validationFailed = true;
+                handle.Dispose();
+                return null;
+            }
+
+            return handle;
+        }
+        catch
+        {
+            handle.Dispose();
+            throw;
+        }
+    }
+
+    private static StorageLocationKind GetLocationKind(string normalized)
+    {
+        try
+        {
+            var drive = new DriveInfo(WindowsPath.GetDriveRoot(normalized));
+            return drive.DriveType switch
+            {
+                DriveType.Fixed => StorageLocationKind.FixedDrive,
+                DriveType.Network => StorageLocationKind.Network,
+                DriveType.Removable => StorageLocationKind.Removable,
+                _ => StorageLocationKind.Other,
+            };
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
+        {
+            return StorageLocationKind.Missing;
+        }
+    }
+
+    private static SafeFileHandle OpenDirectoryForEnumeration(string normalized, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var handle = TryOpenPathHandle(
+            normalized,
+            FileListDirectory | FileReadAttributes,
+            FileShareReadWriteDelete,
+            out var error);
+        if (handle is null)
+        {
+            throw CreateFileError(error);
+        }
+
+        try
+        {
+            if (!GetFileInformationByHandle(handle, out var info))
+            {
+                throw CreateFileError(Marshal.GetLastWin32Error());
+            }
+
+            var attributes = (FileAttributes)info.FileAttributes;
+            if (IsReparsePointAttributes(attributes))
+            {
+                throw new StorageDirectoryRejectedException(
+                    StorageSkipReason.ReparsePoint,
+                    FolderScopeRejectionReason.ReparsePoint,
+                    "The directory was replaced by a reparse point.");
+            }
+
+            if (IsOfflinePlaceholderAttributes(attributes))
+            {
+                throw new StorageDirectoryRejectedException(
+                    StorageSkipReason.OfflinePlaceholder,
+                    FolderScopeRejectionReason.OfflinePlaceholder,
+                    "The directory is an offline placeholder.");
+            }
+
+            if ((attributes & FileAttributes.Directory) == 0)
+            {
+                throw new StorageDirectoryRejectedException(
+                    StorageSkipReason.ChangedDuringScan,
+                    FolderScopeRejectionReason.NotDirectory,
+                    "The directory was replaced by a non-directory entry.");
+            }
+
+            if (!FinalPathMatches(normalized, handle))
+            {
+                throw new StorageDirectoryRejectedException(
+                    StorageSkipReason.ReparsePoint,
+                    FolderScopeRejectionReason.TraversalNotVerified,
+                    "The directory path could not be verified safely.");
+            }
+
+            return handle;
+        }
+        catch
+        {
+            handle.Dispose();
+            throw;
+        }
+    }
+
+    private static SafeFileHandle? TryOpenPathHandle(
+        string normalizedPath,
+        uint desiredAccess,
+        uint shareMode,
+        out int error)
+    {
+        error = 0;
+        var handle = CreateFileW(
+            WindowsPath.ToExtendedPath(normalizedPath),
+            desiredAccess,
+            shareMode,
+            IntPtr.Zero,
+            OpenExisting,
+            FileFlagBackupSemantics | FileFlagOpenReparsePoint | FileFlagOpenNoRecall,
+            IntPtr.Zero);
+        if (!handle.IsInvalid)
+        {
+            return handle;
+        }
+
+        error = Marshal.GetLastWin32Error();
+        handle.Dispose();
+        return null;
+    }
+
+    private static bool TryGetHandleAttributes(SafeFileHandle handle, out FileAttributes attributes)
+    {
+        attributes = default;
+        try
+        {
+            if (!GetFileInformationByHandle(handle, out var info))
+            {
+                return false;
+            }
+
+            attributes = (FileAttributes)info.FileAttributes;
+            return true;
+        }
+        catch (Exception ex) when (ex is EntryPointNotFoundException or DllNotFoundException)
+        {
+            return false;
+        }
+    }
+
+    private static bool FinalPathMatches(string expectedNormalizedPath, SafeFileHandle handle)
+    {
+        if (!TryGetFinalPathName(handle, out var finalPath))
+        {
+            return false;
+        }
+
+        if (WindowsPath.IsSamePath(finalPath, expectedNormalizedPath))
+        {
+            return true;
+        }
+
+        if (TryGetLongPathName(expectedNormalizedPath, out var longExpected) &&
+            WindowsPath.IsSamePath(finalPath, longExpected))
+        {
+            return true;
+        }
+
+        return TryGetLongPathName(finalPath, out var longFinal) &&
+            WindowsPath.IsSamePath(expectedNormalizedPath, longFinal);
+    }
+
+    private static bool TryGetFinalPathName(SafeFileHandle handle, out string normalizedPath)
+    {
+        normalizedPath = string.Empty;
+        try
+        {
+            var capacity = 512u;
+            var builder = new StringBuilder((int)capacity);
+            while (true)
+            {
+                var length = GetFinalPathNameByHandleW(handle, builder, capacity, 0);
+                if (length == 0)
+                {
+                    return false;
+                }
+
+                if (length < capacity)
+                {
+                    var path = builder.ToString();
+                    if (path.Length == 0)
+                    {
+                        return false;
+                    }
+
+                    normalizedPath = WindowsPath.StripExtendedPrefix(path);
+                    return true;
+                }
+
+                capacity = length + 1;
+                builder = new StringBuilder((int)capacity);
+            }
+        }
+        catch (Exception ex) when (ex is EntryPointNotFoundException or DllNotFoundException)
+        {
+            return false;
+        }
+    }
+
+    private static bool TryGetLongPathName(string path, out string longPath)
+    {
+        if (path.Length >= 240)
+        {
+            var cut = path.LastIndexOf('\\', Math.Min(path.Length - 1, 240));
+            if (cut > 2)
+            {
+                var prefix = path[..cut];
+                var tail = path[cut..];
+                if (TryGetLongPathName(prefix, out var longPrefix))
+                {
+                    longPath = longPrefix + tail;
+                    return true;
+                }
+            }
+        }
+
+        longPath = path;
+        foreach (var candidate in new[] { path, WindowsPath.ToExtendedPath(path) })
+        {
+            try
+            {
+                var capacity = 512u;
+                var builder = new StringBuilder((int)capacity);
+                while (true)
+                {
+                    var length = GetLongPathNameW(candidate, builder, capacity);
+                    if (length == 0)
+                    {
+                        break;
+                    }
+
+                    if (length < capacity)
+                    {
+                        var value = WindowsPath.StripExtendedPrefix(builder.ToString());
+                        if (value.Length > 0)
+                        {
+                            longPath = value;
+                            return true;
+                        }
+
+                        break;
+                    }
+
+                    capacity = length + 1;
+                    builder = new StringBuilder((int)capacity);
+                }
+            }
+            catch (Exception ex) when (ex is EntryPointNotFoundException or DllNotFoundException)
+            {
+                return false;
+            }
+        }
+
+        return false;
+    }
+
+    private static uint ReadUInt32(byte[] buffer, int offset) =>
+        BitConverter.ToUInt32(buffer, offset);
+
+    private static long ReadInt64(byte[] buffer, int offset) =>
+        BitConverter.ToInt64(buffer, offset);
+
+    private static Exception CreateFileError(int error)
+    {
+        return error switch
+        {
+            ErrorFileNotFound or ErrorPathNotFound => new FileNotFoundException("The file disappeared during scanning."),
+            ErrorAccessDenied => new UnauthorizedAccessException(),
+            _ => new IOException("The file metadata could not be read.", new Win32Exception(error)),
+        };
     }
 
     private static void ThrowForLastError()
     {
-        var error = Marshal.GetLastWin32Error();
-        switch (error)
-        {
-            case ErrorFileNotFound:
-            case ErrorPathNotFound:
-                throw new FileNotFoundException("The file disappeared during scanning.");
-            case ErrorAccessDenied:
-                throw new UnauthorizedAccessException();
-            default:
-                throw new IOException("The file metadata could not be read.", new Win32Exception(error));
-        }
+        throw CreateFileError(Marshal.GetLastWin32Error());
     }
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
-    private static extern uint GetFileAttributesW(string lpFileName);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
     private static extern SafeFileHandle CreateFileW(
@@ -261,6 +589,19 @@ public sealed class WindowsStorageFileSystem : IStorageFileSystem
         uint dwCreationDisposition,
         uint dwFlagsAndAttributes,
         IntPtr hTemplateFile);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
+    private static extern uint GetFinalPathNameByHandleW(
+        SafeFileHandle hFile,
+        StringBuilder lpszFilePath,
+        uint cchFilePath,
+        uint dwFlags);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
+    private static extern uint GetLongPathNameW(
+        string lpszShortPath,
+        StringBuilder lpszLongPath,
+        uint cchBuffer);
 
     [DllImport("kernel32.dll", EntryPoint = "GetFileInformationByHandleEx", SetLastError = true, ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -278,16 +619,25 @@ public sealed class WindowsStorageFileSystem : IStorageFileSystem
         out FileIdInfo fileInformation,
         uint dwBufferSize);
 
+    [DllImport("kernel32.dll", EntryPoint = "GetFileInformationByHandleEx", SetLastError = true, ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetFileInformationByHandleExDirectory(
+        SafeFileHandle hFile,
+        FileInfoByHandleClass fileInformationClass,
+        [Out] byte[] lpFileInformation,
+        uint dwBufferSize);
+
     [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetFileInformationByHandle(
         SafeFileHandle hFile,
         out ByHandleFileInformation fileInformation);
 
-
     private enum FileInfoByHandleClass
     {
         FileStandardInfo = 1,
+        FileIdBothDirectoryInfo = 10,
+        FileIdBothDirectoryRestartInfo = 11,
         FileIdInfo = 18,
     }
 

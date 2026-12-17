@@ -223,6 +223,7 @@
   <data name="Folder.Reject.ReparsePoint" xml:space="preserve"><value>This folder is a junction, symbolic link or other reparse point. Choose its real folder instead.</value></data>
   <data name="Folder.Reject.OfflinePlaceholder" xml:space="preserve"><value>This folder is an offline or cloud-only placeholder. LaptopCare does not download cloud content to scan it.</value></data>
   <data name="Folder.Reject.Inaccessible" xml:space="preserve"><value>The selected folder could not be opened. Access may be denied.</value></data>
+  <data name="Folder.Reject.TraversalNotVerified" xml:space="preserve"><value>The folder path could not be verified safely. A folder in the path may be a link or changed during validation. Choose the real folder.</value></data>
   <data name="Folder.Reject.InvalidExclusion" xml:space="preserve"><value>An exclusion is invalid. Use a name or a path inside the selected folder.</value></data>
   <data name="Folder.Skip.Excluded" xml:space="preserve"><value>Excluded by you</value></data>
   <data name="Folder.Skip.ReparsePoint" xml:space="preserve"><value>Junction, symbolic link or other reparse point</value></data>

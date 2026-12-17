@@ -243,6 +243,7 @@ public sealed class StringsCatalog
         FolderScopeRejectionReason.ReparsePoint => Get("Folder.Reject.ReparsePoint"),
         FolderScopeRejectionReason.OfflinePlaceholder => Get("Folder.Reject.OfflinePlaceholder"),
         FolderScopeRejectionReason.Inaccessible => Get("Folder.Reject.Inaccessible"),
+        FolderScopeRejectionReason.TraversalNotVerified => Get("Folder.Reject.TraversalNotVerified"),
         FolderScopeRejectionReason.InvalidExclusion => Get("Folder.Reject.InvalidExclusion"),
         _ => Get("Error.InvalidRequest"),
     };

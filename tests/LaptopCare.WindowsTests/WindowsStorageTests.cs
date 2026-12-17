@@ -252,6 +252,223 @@ public sealed class WindowsStorageTests
         Assert.Equal(ErrorCategory.Cancelled, cancelled.ErrorCategory);
     }
 
+    [Fact]
+    public async Task Scope_RejectsChildBeneathJunctionAndNestedAncestorJunction()
+    {
+        using var fixture = new TempFixture();
+        var allowed = WindowsPath.Combine(fixture.Root, "Allowed");
+        var outside = WindowsPath.Combine(fixture.Root, "Outside");
+        var allowedChild = WindowsPath.Combine(allowed, "Child");
+        var outsideChild = WindowsPath.Combine(outside, "Child");
+        var safe = WindowsPath.Combine(allowed, "Safe");
+        Directory.CreateDirectory(WindowsPath.ToExtendedPath(allowedChild));
+        Directory.CreateDirectory(WindowsPath.ToExtendedPath(outsideChild));
+        Directory.CreateDirectory(WindowsPath.ToExtendedPath(safe));
+        var alias = WindowsPath.Combine(allowed, "Alias");
+        var nestedAlias = WindowsPath.Combine(safe, "NestedAlias");
+        Directory.CreateDirectory(WindowsPath.ToExtendedPath(alias));
+        Directory.CreateDirectory(WindowsPath.ToExtendedPath(nestedAlias));
+        TestNative.CreateJunction(alias, outside);
+        TestNative.CreateJunction(nestedAlias, outside);
+
+        var service = new FolderScopeService(new WindowsStorageFileSystem());
+
+        var directChild = await service.ValidateAsync(WindowsPath.Combine(alias, "Child"), [], CancellationToken.None);
+        Assert.False(directChild.IsValid);
+        Assert.Equal(FolderScopeRejectionReason.ReparsePoint, directChild.Reason);
+
+        var nestedChild = await service.ValidateAsync(WindowsPath.Combine(nestedAlias, "Child"), [], CancellationToken.None);
+        Assert.False(nestedChild.IsValid);
+        Assert.Equal(FolderScopeRejectionReason.ReparsePoint, nestedChild.Reason);
+
+        var normal = await service.ValidateAsync(allowed, [], CancellationToken.None);
+        Assert.True(normal.IsValid);
+    }
+
+    [Fact]
+    public async Task Scan_QueuedDirectoryReplacedByJunctionDoesNotExposeOutsideFiles()
+    {
+        using var fixture = new TempFixture();
+        using var outsideFixture = new TempFixture();
+        var queue = WindowsPath.Combine(fixture.Root, "Queue");
+        var keep = WindowsPath.Combine(fixture.Root, "keep.txt");
+        Directory.CreateDirectory(WindowsPath.ToExtendedPath(queue));
+        File.WriteAllBytes(WindowsPath.ToExtendedPath(keep), [1, 2, 3]);
+        File.WriteAllBytes(
+            WindowsPath.ToExtendedPath(WindowsPath.Combine(outsideFixture.Root, "secret.txt")),
+            new byte[64]);
+        var swapped = 0;
+        var wrapper = new MutatingStorageFileSystem(new WindowsStorageFileSystem())
+        {
+            BeforeEnumerate = directory =>
+            {
+                if (WindowsPath.IsSamePath(directory, queue) && Interlocked.Exchange(ref swapped, 1) == 0)
+                {
+                    Directory.Delete(WindowsPath.ToExtendedPath(queue), recursive: false);
+                    TestNative.CreateJunction(queue, outsideFixture.Root);
+                }
+            },
+        };
+        var service = new StorageAnalysisService(wrapper, new SystemClock());
+
+        var result = await service.ScanAsync(
+            new StorageScanRequest(fixture.Root, StorageExclusionSet.Empty, MaxConcurrency: 2),
+            null,
+            CancellationToken.None);
+
+        Assert.Equal(StorageScanOutcome.Complete, result.Outcome);
+        var file = Assert.Single(result.Files);
+        Assert.Equal("keep.txt", file.Name);
+        Assert.DoesNotContain(result.Files, candidate => candidate.Name == "secret.txt");
+        Assert.Equal(1, result.SkippedCounts[StorageSkipReason.ReparsePoint]);
+        Assert.Contains(
+            result.SkippedItems,
+            item => item.FullPath == queue && item.Reason == StorageSkipReason.ReparsePoint && item.IsDirectory);
+    }
+
+    [Fact]
+    public async Task Scan_RootReplacedByJunctionAfterValidationIsInaccessible()
+    {
+        using var fixture = new TempFixture();
+        using var outsideFixture = new TempFixture();
+        File.WriteAllBytes(
+            WindowsPath.ToExtendedPath(WindowsPath.Combine(outsideFixture.Root, "secret.txt")),
+            new byte[32]);
+        var swapped = 0;
+        var wrapper = new MutatingStorageFileSystem(new WindowsStorageFileSystem())
+        {
+            AfterInspectRoot = root =>
+            {
+                if (WindowsPath.IsSamePath(root, fixture.Root) && Interlocked.Exchange(ref swapped, 1) == 0)
+                {
+                    Directory.Delete(WindowsPath.ToExtendedPath(fixture.Root), recursive: false);
+                    TestNative.CreateJunction(fixture.Root, outsideFixture.Root);
+                }
+            },
+        };
+        var service = new StorageAnalysisService(wrapper, new SystemClock());
+
+        var result = await service.ScanAsync(
+            new StorageScanRequest(fixture.Root, StorageExclusionSet.Empty, MaxConcurrency: 2),
+            null,
+            CancellationToken.None);
+
+        Assert.Equal(StorageScanOutcome.Inaccessible, result.Outcome);
+        Assert.Equal(FolderScopeRejectionReason.ReparsePoint, result.RejectionReason);
+        Assert.Empty(result.Files);
+        Assert.Contains(
+            result.SkippedItems,
+            item => item.FullPath == fixture.Root && item.Reason == StorageSkipReason.ReparsePoint && item.IsDirectory);
+    }
+
+    [Fact]
+    public async Task Scan_FileReplacedByJunctionIsSkippedWithoutReadingTarget()
+    {
+        using var fixture = new TempFixture();
+        using var outsideFixture = new TempFixture();
+        var file = WindowsPath.Combine(fixture.Root, "file.bin");
+        File.WriteAllBytes(WindowsPath.ToExtendedPath(file), new byte[16]);
+        File.WriteAllBytes(
+            WindowsPath.ToExtendedPath(WindowsPath.Combine(outsideFixture.Root, "secret.txt")),
+            new byte[64]);
+        var swapped = 0;
+        var wrapper = new MutatingStorageFileSystem(new WindowsStorageFileSystem())
+        {
+            BeforeMetadata = entry =>
+            {
+                if (WindowsPath.IsSamePath(entry.FullPath, file) && Interlocked.Exchange(ref swapped, 1) == 0)
+                {
+                    File.Delete(WindowsPath.ToExtendedPath(file));
+                    Directory.CreateDirectory(WindowsPath.ToExtendedPath(file));
+                    TestNative.CreateJunction(file, outsideFixture.Root);
+                }
+            },
+        };
+        var service = new StorageAnalysisService(wrapper, new SystemClock());
+
+        var result = await service.ScanAsync(
+            new StorageScanRequest(fixture.Root, StorageExclusionSet.Empty, MaxConcurrency: 2),
+            null,
+            CancellationToken.None);
+
+        Assert.Equal(StorageScanOutcome.Partial, result.Outcome);
+        Assert.Empty(result.Files);
+        Assert.Equal(1, result.SkippedCounts[StorageSkipReason.ChangedDuringScan]);
+        Assert.Contains(
+            result.SkippedItems,
+            item => item.FullPath == file && item.Reason == StorageSkipReason.ChangedDuringScan && !item.IsDirectory);
+    }
+
+    [Fact]
+    public async Task FolderPresenter_RejectsFileBeneathJunctionWithoutOpeningExplorer()
+    {
+        using var fixture = new TempFixture();
+        var allowed = WindowsPath.Combine(fixture.Root, "Allowed");
+        var outside = WindowsPath.Combine(fixture.Root, "Outside");
+        Directory.CreateDirectory(WindowsPath.ToExtendedPath(allowed));
+        Directory.CreateDirectory(WindowsPath.ToExtendedPath(outside));
+        var target = WindowsPath.Combine(outside, "target.txt");
+        File.WriteAllBytes(WindowsPath.ToExtendedPath(target), [1, 2, 3]);
+        var alias = WindowsPath.Combine(allowed, "Alias");
+        Directory.CreateDirectory(WindowsPath.ToExtendedPath(alias));
+        TestNative.CreateJunction(alias, outside);
+
+        var presenter = new WindowsFolderPresenter();
+        var result = await presenter.ShowInExplorerAsync(WindowsPath.Combine(alias, "target.txt"), CancellationToken.None);
+
+        Assert.Equal(LaunchStatus.Blocked, result.Status);
+        Assert.Equal(ErrorCategory.InvalidRequest, result.ErrorCategory);
+    }
+
+    [Fact]
+    public void InspectRoot_HonoursCancellation()
+    {
+        using var fixture = new TempFixture();
+        var fileSystem = new WindowsStorageFileSystem();
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        Assert.ThrowsAny<OperationCanceledException>(() => fileSystem.InspectRoot(fixture.Root, cts.Token));
+    }
+
+    private sealed class MutatingStorageFileSystem : IStorageFileSystem
+    {
+        private readonly IStorageFileSystem _inner;
+
+        public MutatingStorageFileSystem(IStorageFileSystem inner)
+        {
+            _inner = inner;
+        }
+
+        public Action<string>? AfterInspectRoot { get; set; }
+
+        public Action<string>? BeforeEnumerate { get; set; }
+
+        public Action<StorageEntry>? BeforeMetadata { get; set; }
+
+        public StorageRootProbe InspectRoot(string normalizedPath, CancellationToken cancellationToken)
+        {
+            var probe = _inner.InspectRoot(normalizedPath, cancellationToken);
+            AfterInspectRoot?.Invoke(normalizedPath);
+            return probe;
+        }
+
+        public IEnumerable<StorageEntry> Enumerate(string normalizedDirectory, CancellationToken cancellationToken)
+        {
+            BeforeEnumerate?.Invoke(normalizedDirectory);
+            return _inner.Enumerate(normalizedDirectory, cancellationToken);
+        }
+
+        public StorageFileMetadata ReadFileMetadata(StorageEntry entry, CancellationToken cancellationToken)
+        {
+            BeforeMetadata?.Invoke(entry);
+            return _inner.ReadFileMetadata(entry, cancellationToken);
+        }
+
+        public bool IsProtectedLocation(string normalizedPath) =>
+            _inner.IsProtectedLocation(normalizedPath);
+    }
+
     private sealed class TempFixture : IDisposable
     {
         public TempFixture()
@@ -273,6 +490,13 @@ public sealed class WindowsStorageTests
             var extended = WindowsPath.ToExtendedPath(Root);
             if (!Directory.Exists(extended))
             {
+                return;
+            }
+
+            var attributes = File.GetAttributes(extended);
+            if ((attributes & FileAttributes.ReparsePoint) != 0)
+            {
+                TestNative.RemoveDirectory(Root);
                 return;
             }
 

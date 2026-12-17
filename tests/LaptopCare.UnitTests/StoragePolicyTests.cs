@@ -118,6 +118,15 @@ public sealed class StoragePolicyTests
     }
 
     [Fact]
+    public void FolderScopePolicy_RejectsUnverifiedTraversal()
+    {
+        var result = FolderScopePolicy.Validate("C:\\Users\\Test\\Docs", ValidProbe with { IsTraversalVerified = false });
+
+        Assert.False(result.IsValid);
+        Assert.Equal(FolderScopeRejectionReason.TraversalNotVerified, result.Reason);
+    }
+
+    [Fact]
     public void FolderScopePolicy_ValidatesExclusionsAgainstSelectedRoot()
     {
         var valid = FolderScopePolicy.ValidateWithExclusions(

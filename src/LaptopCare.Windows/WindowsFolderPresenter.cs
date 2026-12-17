@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Runtime.InteropServices;
 using LaptopCare.Application.Abstractions;
 using LaptopCare.Application.Models;
@@ -10,6 +9,7 @@ namespace LaptopCare.Windows;
 /// <summary>
 /// Shows one validated local file in File Explorer through the Shell API. The
 /// discovered path is never passed to a shell command line or command interpreter.
+/// Validation uses the same handle-based path and attribute checks as folder scans.
 /// </summary>
 public sealed class WindowsFolderPresenter : IFolderPresenter
 {
@@ -34,27 +34,23 @@ public sealed class WindowsFolderPresenter : IFolderPresenter
             return Task.FromResult(LaunchResult.Blocked(ErrorCategory.InvalidRequest));
         }
 
-        uint rawAttributes;
-        try
+        using var handle = WindowsStorageFileSystem.TryOpenValidatedRegularFile(
+            normalized,
+            out var openError,
+            out var validationFailed);
+        if (handle is null)
         {
-            rawAttributes = WindowsStorageFileSystem.GetFileAttributes(normalized);
-        }
-        catch (Win32Exception ex)
-        {
-            return Task.FromResult(ex.NativeErrorCode switch
+            if (validationFailed)
+            {
+                return Task.FromResult(LaunchResult.Blocked(ErrorCategory.InvalidRequest));
+            }
+
+            return Task.FromResult(openError switch
             {
                 ErrorFileNotFound or ErrorPathNotFound => LaunchResult.Unavailable(ErrorCategory.NotFound),
                 ErrorAccessDenied => LaunchResult.Blocked(ErrorCategory.AccessDenied),
                 _ => LaunchResult.Failed(ErrorCategory.LaunchFailed),
             });
-        }
-
-        var attributes = (FileAttributes)rawAttributes;
-        if ((attributes & FileAttributes.Directory) != 0 ||
-            WindowsStorageFileSystem.IsReparsePointAttributes(attributes) ||
-            WindowsStorageFileSystem.IsOfflinePlaceholderAttributes(attributes))
-        {
-            return Task.FromResult(LaunchResult.Blocked(ErrorCategory.InvalidRequest));
         }
 
         try

@@ -385,6 +385,44 @@ public sealed class StorageAnalysisTests
     }
 
     [Fact]
+    public async Task Scan_StructuredDirectoryRejectionSkipsQueueAndRejectsRoot()
+    {
+        var fake = new FakeStorageFileSystem { RootProbe = FixedProbe() };
+        fake.AddFolder(Root);
+        fake.AddFolder($"{Root}\\Queue");
+        fake.AddFile($"{Root}\\keep.txt", 10);
+        fake.DirectoryErrors[$"{Root}\\Queue"] = new StorageDirectoryRejectedException(
+            StorageSkipReason.ReparsePoint,
+            FolderScopeRejectionReason.ReparsePoint,
+            "changed");
+        var service = new StorageAnalysisService(fake, new FakeClock());
+
+        var result = await service.ScanAsync(new StorageScanRequest(Root, StorageExclusionSet.Empty), null, CancellationToken.None);
+
+        Assert.Equal(StorageScanOutcome.Complete, result.Outcome);
+        Assert.Equal("keep.txt", Assert.Single(result.Files).Name);
+        Assert.Equal(1, result.SkippedCounts[StorageSkipReason.ReparsePoint]);
+        Assert.Contains(
+            result.SkippedItems,
+            item => item.FullPath == $"{Root}\\Queue" && item.Reason == StorageSkipReason.ReparsePoint && item.IsDirectory);
+
+        var rootFake = new FakeStorageFileSystem { RootProbe = FixedProbe() };
+        rootFake.AddFolder(Root);
+        rootFake.DirectoryErrors[Root] = new StorageDirectoryRejectedException(
+            StorageSkipReason.ReparsePoint,
+            FolderScopeRejectionReason.ReparsePoint,
+            "root replaced");
+        var rootService = new StorageAnalysisService(rootFake, new FakeClock());
+
+        var rootResult = await rootService.ScanAsync(new StorageScanRequest(Root, StorageExclusionSet.Empty), null, CancellationToken.None);
+
+        Assert.Equal(StorageScanOutcome.Inaccessible, rootResult.Outcome);
+        Assert.Equal(FolderScopeRejectionReason.ReparsePoint, rootResult.RejectionReason);
+        Assert.Empty(rootResult.Files);
+        Assert.Equal(1, rootResult.SkippedCounts[StorageSkipReason.ReparsePoint]);
+    }
+
+    [Fact]
     public async Task Scan_CapsStoredSkippedItemsButKeepsCompleteCounts()
     {
         var fake = new FakeStorageFileSystem { RootProbe = FixedProbe() };
