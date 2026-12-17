@@ -2,6 +2,8 @@
 
 These checks need a Windows 11 x64 machine or VM with a interactive desktop. They are not automated on Linux. Run them against the published build (`artifacts/portable/LaptopCare.exe`) and record the result before treating the increment as verified on Windows.
 
+Automated Windows tests run in CI with disposable filesystem fixtures and a WPF STA smoke test. They do not replace the interactive checks below. Earlier Phase 0/1 checks remain listed and still need an interactive Windows desktop if they have not already been run.
+
 Use a standard (non-administrator) account and a disposable VM where possible. Do not run these checks on a work machine whose settings you cannot change back.
 
 | # | Scenario | Steps | Expected |
@@ -21,3 +23,13 @@ Use a standard (non-administrator) account and a disposable VM where possible. D
 | 13 | ZIP with spaces on clean Windows x64 | Copy the ZIP to e.g. `C:\Temp Folder\Laptop Care\`, extract, start `LaptopCare.exe` on a machine without .NET 10 installed | App starts with no runtime prompt; data is written under `%LOCALAPPDATA%\LaptopCare` |
 | 14 | History and clear | Run several actions, close and reopen the app, then Clear history | History persists between runs, shows accurate outcomes, clear empties the list and file |
 | 15 | Untrusted file content | Inspect `activity.json` and `settings.json` | Only the documented redacted fields are present; no paths, URIs or command lines |
+| 16 | Folder scope preview and explicit scan | On Storage and cleanup, choose a normal folder in your own files, review the selected scope and exclusions, then press Start scan | No scan starts on page open or after folder pick; scope and exclusions are visible before scanning; scan starts only when requested |
+| 17 | Unsafe roots rejected | Try a network path (mapped network drive or `\\server\share`), a removable drive, `C:\Windows`, `C:\Program Files`, a junction/symlink folder and a cloud-only placeholder folder | Scope is rejected with the matching message and no enumeration starts |
+| 18 | Reparse points and cloud placeholders | In a disposable VM, create a junction loop and a symlink inside a scanned folder; add an offline/cloud-only placeholder without downloading it | Junction/symlink and placeholder appear in skipped items with reasons; scan terminates and does not hydrate the cloud file |
+| 19 | Permission and changing-file errors | In a disposable VM, deny read access to one subfolder or file; rename or change a file during a scan | Other files remain listed; outcome is Partial; skipped reasons are shown; no crash |
+| 20 | Cancel, restart and close | Start a large folder scan, cancel it, start another scan, then close the window during a scan | Cancelled result is clearly distinct; no overlapping scans; stale results never overwrite newer ones; process closes without lingering workers |
+| 21 | Hard links, sparse files, Unicode, long paths | In a disposable VM, scan a folder with hard links, a sparse file, Unicode names, a path longer than 260 characters, and a file whose allocated size cannot be read | Hard links counted once by volume/file ID; logical and allocated sizes shown separately with unknown where unavailable; totals explanation is visible; no crash |
+| 22 | Filters, sorting and age wording | Sort each result column; filter by minimum/maximum size, extension and modification date; clear filters | Sorting and filters update the rows; folder totals stay unchanged; age is presented as information only, not proof a file is safe to delete |
+| 23 | Show in Explorer and privacy | Select a scanned file and press Show in Explorer; inspect Activity history and `activity.json` | Explorer opens with the file selected; no shell command is used; the scanned path does not appear in activity history; only a handoff message is shown |
+| 24 | New screen accessibility and French | Use the folder analysis controls with keyboard only, high contrast, 200% scaling and a 1366 × 768 display; switch to Français | Controls are reachable with accessible names, readable and usable; all new strings and result headings switch to French |
+| 25 | Read-only boundary | Inspect the Storage page and results controls | There is no delete, recycle, uninstall, registry, automatic selection, maintenance queue or duplicate-hash/byte-compare action in this increment |
