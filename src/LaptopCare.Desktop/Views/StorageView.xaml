@@ -1,0 +1,50 @@
+<UserControl x:Class="LaptopCare.Desktop.Views.StorageView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel>
+    <TextBlock Text="{Binding T.StorageTitle}" Style="{StaticResource HeadingText}" />
+    <TextBlock Text="{Binding T.StorageIntro}" Style="{StaticResource BodyText}" Margin="0,0,0,12" />
+
+    <ItemsControl ItemsSource="{Binding Actions}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="{Binding Title}" Style="{StaticResource SectionHeading}" />
+              <TextBlock Text="{Binding Description}" Style="{StaticResource BodyText}" />
+              <TextBlock Text="{Binding ManualStepsHeading}"
+                         Style="{StaticResource SmallText}"
+                         FontWeight="SemiBold"
+                         Margin="0,8,0,2" />
+              <TextBlock Text="{Binding StepsText}" Style="{StaticResource BodyText}" />
+              <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <Button Content="{Binding ButtonText}"
+                        Command="{Binding ExecuteCommand}"
+                        Style="{StaticResource ActionButton}" />
+              </StackPanel>
+              <StackPanel Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}"
+                          Margin="0,8,0,0">
+                <TextBlock Text="{Binding ResultMessage}" Style="{StaticResource BodyText}" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding StepsText}"
+                           Style="{StaticResource BodyText}"
+                           Visibility="{Binding IsFailure, Converter={StaticResource BoolToVisibility}}"
+                           Margin="0,4,0,0" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <Border Style="{StaticResource Card}">
+      <StackPanel>
+        <TextBlock Text="{Binding T.StorageNotesHeading}" Style="{StaticResource SectionHeading}" />
+        <TextBlock Text="{Binding T.StorageNoteRollback}" Style="{StaticResource BodyText}" Margin="0,2,0,4" />
+        <TextBlock Text="{Binding T.StorageCleanupNote}" Style="{StaticResource BodyText}" Margin="0,2,0,4" />
+        <TextBlock Text="{Binding T.StorageNoteDownloads}" Style="{StaticResource BodyText}" Margin="0,2,0,4" />
+        <TextBlock Text="{Binding T.StorageNoteCloud}" Style="{StaticResource BodyText}" Margin="0,2,0,4" />
+        <TextBlock Text="{Binding T.StorageNoteNeverDelete}" Style="{StaticResource BodyText}" Margin="0,2,0,4" />
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

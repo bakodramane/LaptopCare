@@ -1,0 +1,67 @@
+using System.IO;
+using System.Windows;
+using LaptopCare.Application.Abstractions;
+using LaptopCare.Application.Persistence;
+using LaptopCare.Application.Services;
+using LaptopCare.Desktop.ViewModels;
+using LaptopCare.Windows;
+
+namespace LaptopCare.Desktop;
+
+public partial class App : System.Windows.Application
+{
+    private MainViewModel? _mainViewModel;
+
+    protected override async void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        try
+        {
+            var dataDirectory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "LaptopCare");
+            var settingsStore = new JsonSettingsStore(Path.Combine(dataDirectory, "settings.json"));
+            var activityStore = new JsonActivityStore(Path.Combine(dataDirectory, "activity.json"));
+
+            var settings = await settingsStore.LoadAsync(CancellationToken.None);
+            var localization = new LocalizationService();
+            localization.SetLanguagePreference(settings.Language);
+
+            var clock = new SystemClock();
+            var memoryProvider = new WindowsMemoryInfoProvider();
+            var launcher = new TrustedPlatformLauncher();
+            var actions = new MaintenanceActionService(launcher, activityStore, clock);
+            var dashboard = new DashboardService(clock, new WindowsDriveInfoProvider(), memoryProvider);
+
+            _mainViewModel = new MainViewModel(
+                localization,
+                settingsStore,
+                activityStore,
+                dashboard,
+                actions,
+                memoryProvider,
+                new WindowsProcessUsageProvider(),
+                clock);
+
+            var window = new MainWindow { DataContext = _mainViewModel };
+            MainWindow = window;
+            window.Show();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                $"LaptopCare could not start: {ex.GetType().Name}",
+                "LaptopCare",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            Shutdown(1);
+        }
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _mainViewModel?.Dispose();
+        base.OnExit(e);
+    }
+}

@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  portable-linux:
+    name: Portable build and tests (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build (Release)
+        run: dotnet build --configuration Release --no-restore
+
+      - name: Run portable tests
+        run: dotnet test tests/LaptopCare.UnitTests/LaptopCare.UnitTests.csproj --configuration Release --no-build --logger "console;verbosity=normal"
+
+  windows:
+    name: Windows build, tests and portable package
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build (Release)
+        run: dotnet build --configuration Release --no-restore
+
+      - name: Run portable and Windows tests
+        run: dotnet test LaptopCare.sln --configuration Release --no-build --logger "console;verbosity=normal"
+
+      - name: Publish self-contained win-x64 portable folder
+        run: dotnet publish src/LaptopCare.Desktop/LaptopCare.Desktop.csproj --configuration Release --no-build -r win-x64 --self-contained true -o artifacts/portable
+
+      - name: Create portable ZIP
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "artifacts/portable/LaptopCare.exe")) {
+            throw "LaptopCare.exe was not produced by publish."
+          }
+          Compress-Archive -Path "artifacts/portable/*" -DestinationPath "artifacts/LaptopCare-win-x64-portable.zip" -Force
+          Get-FileHash "artifacts/LaptopCare-win-x64-portable.zip" -Algorithm SHA256
+
+      - name: Upload portable ZIP artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: laptopcare-win-x64-portable
+          path: artifacts/LaptopCare-win-x64-portable.zip
+          if-no-files-found: error
+          retention-days: 14
