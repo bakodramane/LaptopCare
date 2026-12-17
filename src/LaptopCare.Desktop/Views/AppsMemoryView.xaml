@@ -1,0 +1,79 @@
+<UserControl x:Class="LaptopCare.Desktop.Views.AppsMemoryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel>
+    <TextBlock Text="{Binding T.AppsMemoryTitle}" Style="{StaticResource HeadingText}" />
+    <TextBlock Text="{Binding T.AppsMemoryIntro}" Style="{StaticResource BodyText}" Margin="0,0,0,12" />
+
+    <ItemsControl ItemsSource="{Binding Actions}" ItemTemplate="{StaticResource ActionCardTemplate}" />
+
+    <Border Style="{StaticResource Card}">
+      <StackPanel>
+        <TextBlock Text="{Binding T.AppsMemoryMemoryTrendHeading}" Style="{StaticResource SectionHeading}" />
+        <Canvas Height="60"
+                Width="360"
+                HorizontalAlignment="Left"
+                Margin="0,4,0,4"
+                ClipToBounds="True">
+          <Polyline Points="{Binding TrendPoints}"
+                    Stroke="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"
+                    StrokeThickness="2" />
+        </Canvas>
+        <TextBlock Text="{Binding TrendLatestText}" Style="{StaticResource BodyText}" />
+        <TextBlock Text="{Binding T.AppsMemoryTrendEmpty}">
+          <TextBlock.Style>
+            <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+              <Setter Property="Visibility" Value="Collapsed" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding HasTrendSamples}" Value="False">
+                  <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </TextBlock.Style>
+        </TextBlock>
+      </StackPanel>
+    </Border>
+
+    <Border Style="{StaticResource Card}">
+      <StackPanel>
+        <TextBlock Text="{Binding T.AppsMemoryTopProcessesHeading}" Style="{StaticResource SectionHeading}" />
+        <TextBlock Text="{Binding T.AppsMemoryTopProcessesNote}" Style="{StaticResource SmallText}" Margin="0,0,0,8" />
+        <Button Content="{Binding T.AppsMemoryTopProcessesButton}"
+                Command="{Binding RefreshProcessesCommand}"
+                Style="{StaticResource ActionButton}"
+                HorizontalAlignment="Left" />
+        <TextBlock Text="{Binding T.AppsMemoryProcessesLoading}"
+                   Style="{StaticResource BodyText}"
+                   Margin="0,6,0,0"
+                   Visibility="{Binding IsLoadingProcesses, Converter={StaticResource BoolToVisibility}}" />
+        <TextBlock Text="{Binding ProcessesErrorMessage}"
+                   Style="{StaticResource ErrorText}"
+                   Visibility="{Binding HasProcessesError, Converter={StaticResource BoolToVisibility}}" />
+        <TextBlock Text="{Binding T.AppsMemoryProcessesEmpty}"
+                   Style="{StaticResource BodyText}"
+                   Margin="0,6,0,0"
+                   Visibility="{Binding ShowProcessesEmpty, Converter={StaticResource BoolToVisibility}}" />
+        <ItemsControl ItemsSource="{Binding ProcessRows}" Margin="0,6,0,0">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding}" Style="{StaticResource BodyText}" Margin="0,2" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
+    <Border Style="{StaticResource Card}">
+      <StackPanel>
+        <TextBlock Text="{Binding T.AppsMemoryGuidanceHeading}" Style="{StaticResource SectionHeading}" />
+        <TextBlock Text="{Binding T.AppsMemoryGuidance1}" Style="{StaticResource BodyText}" Margin="0,2,0,3" />
+        <TextBlock Text="{Binding T.AppsMemoryGuidance2}" Style="{StaticResource BodyText}" Margin="0,2,0,3" />
+        <TextBlock Text="{Binding T.AppsMemoryGuidance3}" Style="{StaticResource BodyText}" Margin="0,2,0,3" />
+        <TextBlock Text="{Binding T.AppsMemoryGuidance4}" Style="{StaticResource BodyText}" Margin="0,2,0,3" />
+        <TextBlock Text="{Binding T.AppsMemoryGuidance5}" Style="{StaticResource BodyText}" Margin="0,2,0,3" />
+        <TextBlock Text="{Binding T.AppsMemoryGuidance6}" Style="{StaticResource BodyText}" Margin="0,2,0,3" />
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

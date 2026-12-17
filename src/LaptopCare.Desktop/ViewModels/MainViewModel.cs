@@ -1,0 +1,107 @@
+using LaptopCare.Application.Abstractions;
+using LaptopCare.Application.Services;
+using LaptopCare.Core.Localization;
+
+namespace LaptopCare.Desktop.ViewModels;
+
+public sealed class MainViewModel : ObservableObject, IDisposable
+{
+    private readonly LocalizationService _localization;
+    private readonly ActivityViewModel _activity;
+    private PageViewModel _selectedPage;
+    private bool _initialized;
+    private bool _disposed;
+
+    public MainViewModel(
+        LocalizationService localization,
+        ISettingsStore settingsStore,
+        IActivityStore activityStore,
+        DashboardService dashboard,
+        MaintenanceActionService maintenanceActions,
+        IMemoryInfoProvider memoryProvider,
+        IProcessUsageProvider processProvider,
+        IClock clock)
+    {
+        _localization = localization;
+        Clock = clock;
+        _activity = new ActivityViewModel(localization, settingsStore, activityStore);
+        void OnActionCompleted()
+        {
+            _ = _activity.LoadAsync();
+        }
+
+        Home = new HomeViewModel(localization, dashboard, maintenanceActions, OnActionCompleted);
+        Storage = new StorageViewModel(localization, maintenanceActions, OnActionCompleted);
+        AppsMemory = new AppsMemoryViewModel(localization, memoryProvider, processProvider, maintenanceActions, OnActionCompleted);
+        Browsers = new BrowsersViewModel(localization);
+        Pages = [Home, Storage, AppsMemory, Browsers, _activity];
+        _selectedPage = Home;
+        _localization.Changed += OnLocalizationChanged;
+    }
+
+    public IClock Clock { get; }
+
+    public StringsCatalog T => _localization.Current;
+
+    public IReadOnlyList<PageViewModel> Pages { get; }
+
+    public HomeViewModel Home { get; }
+
+    public StorageViewModel Storage { get; }
+
+    public AppsMemoryViewModel AppsMemory { get; }
+
+    public BrowsersViewModel Browsers { get; }
+
+    public ActivityViewModel Activity => _activity;
+
+    public PageViewModel SelectedPage
+    {
+        get => _selectedPage;
+        set
+        {
+            if (value is null || ReferenceEquals(_selectedPage, value))
+            {
+                return;
+            }
+
+            var previous = _selectedPage;
+            if (SetProperty(ref _selectedPage, value))
+            {
+                previous.OnDeactivated();
+                value.OnActivated();
+            }
+        }
+    }
+
+    public async Task InitializeAsync()
+    {
+        if (_initialized || _disposed)
+        {
+            return;
+        }
+
+        _initialized = true;
+        await _activity.LoadAsync();
+        await Home.ScanOnLaunchAsync();
+    }
+
+    private void OnLocalizationChanged(object? sender, EventArgs e) => OnPropertyChanged(nameof(T));
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _localization.Changed -= OnLocalizationChanged;
+        Home.Dispose();
+        Storage.Dispose();
+        AppsMemory.Dispose();
+        Browsers.Dispose();
+        _activity.Dispose();
+        GC.SuppressFinalize(this);
+    }
+}

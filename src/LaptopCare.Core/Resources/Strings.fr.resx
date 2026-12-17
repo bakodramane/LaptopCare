@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="App.TitleFormat" xml:space="preserve"><value>{0}</value></data>
+  <data name="App.WindowTitleFormat" xml:space="preserve"><value>{0} — Maintenance de l’ordinateur portable</value></data>
+  <data name="App.Subtitle" xml:space="preserve"><value>Vérifiez votre ordinateur portable et ouvrez les outils Windows intégrés. Sans compte et sans télémétrie.</value></data>
+  <data name="App.FooterNote" xml:space="preserve"><value>Hors ligne. Sans compte. Sans télémétrie.</value></data>
+  <data name="Nav.Home" xml:space="preserve"><value>Accueil</value></data>
+  <data name="Nav.Storage" xml:space="preserve"><value>Stockage et nettoyage</value></data>
+  <data name="Nav.AppsMemory" xml:space="preserve"><value>Applications et mémoire</value></data>
+  <data name="Nav.Browsers" xml:space="preserve"><value>Navigateurs</value></data>
+  <data name="Nav.ActivitySettings" xml:space="preserve"><value>Activité et paramètres</value></data>
+  <data name="Common.Unknown" xml:space="preserve"><value>Inconnu</value></data>
+  <data name="Common.Refresh" xml:space="preserve"><value>Analyse rapide</value></data>
+  <data name="Common.Cancel" xml:space="preserve"><value>Annuler</value></data>
+  <data name="Common.Retry" xml:space="preserve"><value>Réessayer</value></data>
+  <data name="Common.Scanning" xml:space="preserve"><value>Analyse en cours…</value></data>
+  <data name="Common.NotAvailable" xml:space="preserve"><value>Non disponible</value></data>
+  <data name="Common.Copy" xml:space="preserve"><value>Copier</value></data>
+  <data name="Common.Copied" xml:space="preserve"><value>Copié.</value></data>
+  <data name="Common.CopyFailed" xml:space="preserve"><value>La copie automatique a échoué. Sélectionnez l’adresse et copiez-la avec Ctrl+C.</value></data>
+  <data name="Home.Title" xml:space="preserve"><value>Accueil</value></data>
+  <data name="Home.NeverRefreshed" xml:space="preserve"><value>Pas encore actualisé.</value></data>
+  <data name="Home.LastRefreshFormat" xml:space="preserve"><value>Dernière actualisation : {0}</value></data>
+  <data name="Home.DrivesHeading" xml:space="preserve"><value>Lecteurs</value></data>
+  <data name="Home.MemoryHeading" xml:space="preserve"><value>Mémoire</value></data>
+  <data name="Home.PrimaryActionsHeading" xml:space="preserve"><value>Actions principales</value></data>
+  <data name="Home.PrimaryActionsIntro" xml:space="preserve"><value>LaptopCare ouvre seulement des outils Windows. Les modifications se font dans Windows, pas dans LaptopCare.</value></data>
+  <data name="Home.NoDrives" xml:space="preserve"><value>Aucun lecteur fixe trouvé.</value></data>
+  <data name="Home.DriveUnavailable" xml:space="preserve"><value>Impossible de lire la capacité de ce lecteur.</value></data>
+  <data name="Home.MemoryUnavailable" xml:space="preserve"><value>Impossible de lire la mémoire physique.</value></data>
+  <data name="Home.ScanProgress" xml:space="preserve"><value>Vérification des lecteurs et de la mémoire…</value></data>
+  <data name="Home.ScanCancelled" xml:space="preserve"><value>L’analyse rapide a été annulée. Les derniers résultats restent affichés.</value></data>
+  <data name="Home.ScanAlreadyRunning" xml:space="preserve"><value>Une analyse rapide est déjà en cours.</value></data>
+  <data name="Home.ScanSummaryDrivesFormat" xml:space="preserve"><value>{0} lecteur(s) fixe(s) : {1} libres sur {2} au total.</value></data>
+  <data name="Home.ScanSummaryMemoryFormat" xml:space="preserve"><value>Mémoire : {0} disponibles sur {1}.</value></data>
+  <data name="Home.ScanSummaryUnknownDrives" xml:space="preserve"><value>Lecteurs : mesure non disponible.</value></data>
+  <data name="Home.ScanSummaryUnknownMemory" xml:space="preserve"><value>Mémoire : mesure non disponible.</value></data>
+  <data name="Home.DriveLineFormat" xml:space="preserve"><value>{0} libres sur {1}</value></data>
+  <data name="Home.DriveUsedFormat" xml:space="preserve"><value>Utilisé : {0}</value></data>
+  <data name="Home.MemoryLineFormat" xml:space="preserve"><value>{0} disponibles sur {1}</value></data>
+  <data name="Home.MemoryUsedFormat" xml:space="preserve"><value>Utilisé : {0} (total moins disponible)</value></data>
+  <data name="Home.DriveLabelFormat" xml:space="preserve"><value>{0} — {1}</value></data>
+  <data name="Home.ProviderErrorFormat" xml:space="preserve"><value>{0} : {1}</value></data>
+  <data name="Error.Unavailable" xml:space="preserve"><value>Cet outil ou ce paramètre n’est pas disponible sur cet ordinateur.</value></data>
+  <data name="Error.AccessDenied" xml:space="preserve"><value>Windows a refusé l’accès. Une stratégie de cet ordinateur peut bloquer cette action.</value></data>
+  <data name="Error.NotFound" xml:space="preserve"><value>L’outil Windows est introuvable dans le dossier Windows de confiance.</value></data>
+  <data name="Error.LaunchFailed" xml:space="preserve"><value>Windows n’a pas pu ouvrir cet élément.</value></data>
+  <data name="Error.Blocked" xml:space="preserve"><value>L’action a été bloquée. Une stratégie de cet ordinateur peut la bloquer.</value></data>
+  <data name="Error.Cancelled" xml:space="preserve"><value>L’action a été annulée.</value></data>
+  <data name="Error.InvalidRequest" xml:space="preserve"><value>Cette action n’est pas prise en charge.</value></data>
+  <data name="Error.Unknown" xml:space="preserve"><value>Une erreur inattendue s’est produite.</value></data>
+  <data name="Error.ProviderUnavailable" xml:space="preserve"><value>La mesure n’est pas disponible.</value></data>
+  <data name="Error.ProviderFailed" xml:space="preserve"><value>La mesure a échoué.</value></data>
+  <data name="Action.ReviewTemporaryFiles.Title" xml:space="preserve"><value>Examiner les fichiers temporaires et les caches</value></data>
+  <data name="Action.ReviewTemporaryFiles.Description" xml:space="preserve"><value>Ouvre les paramètres Windows (Storage Sense). La suppression se fait dans Windows, pas dans LaptopCare.</value></data>
+  <data name="Action.ReviewTemporaryFiles.Steps" xml:space="preserve"><value>Paramètres → Système → Stockage → Fichiers temporaires ou Recommandations de nettoyage</value></data>
+  <data name="Action.ReviewTemporaryFiles.Button" xml:space="preserve"><value>Ouvrir les paramètres de stockage</value></data>
+  <data name="Action.ScheduleCleanup.Title" xml:space="preserve"><value>Planifier le nettoyage</value></data>
+  <data name="Action.ScheduleCleanup.Description" xml:space="preserve"><value>Ouvre les paramètres Windows (planification de Storage Sense). Les modifications se font dans Windows.</value></data>
+  <data name="Action.ScheduleCleanup.Steps" xml:space="preserve"><value>Paramètres → Système → Stockage → Storage Sense</value></data>
+  <data name="Action.ScheduleCleanup.Button" xml:space="preserve"><value>Ouvrir les paramètres Storage Sense</value></data>
+  <data name="Action.ReviewObsoleteWindowsUpdates.Title" xml:space="preserve"><value>Examiner les mises à jour Windows obsolètes</value></data>
+  <data name="Action.ReviewObsoleteWindowsUpdates.Description" xml:space="preserve"><value>Ouvre le nettoyage de disque, un outil Windows. Le nettoyage se fait dans Windows, hors de LaptopCare.</value></data>
+  <data name="Action.ReviewObsoleteWindowsUpdates.Steps" xml:space="preserve"><value>Ouvrez le nettoyage de disque, choisissez Nettoyer les fichiers système, puis sélectionnez Nettoyage de Windows Update lorsque Windows le propose.</value></data>
+  <data name="Action.ReviewObsoleteWindowsUpdates.Button" xml:space="preserve"><value>Ouvrir le nettoyage de disque</value></data>
+  <data name="Action.ReviewDeletedItems.Title" xml:space="preserve"><value>Examiner les éléments supprimés</value></data>
+  <data name="Action.ReviewDeletedItems.Description" xml:space="preserve"><value>Ouvre la Corbeille. La restauration ou le vidage se fait dans Windows, hors de LaptopCare.</value></data>
+  <data name="Action.ReviewDeletedItems.Steps" xml:space="preserve"><value>Ouvrez la Corbeille depuis le bureau ou l’Explorateur de fichiers. Faites un clic droit sur un élément pour le restaurer, ou choisissez Vider la Corbeille. Le vidage supprime les éléments définitivement.</value></data>
+  <data name="Action.ReviewDeletedItems.Button" xml:space="preserve"><value>Ouvrir la Corbeille</value></data>
+  <data name="Action.OpenInstalledApps.Title" xml:space="preserve"><value>Applications installées</value></data>
+  <data name="Action.OpenInstalledApps.Description" xml:space="preserve"><value>Ouvre les paramètres Windows (Applications installées). La désinstallation se fait dans Windows.</value></data>
+  <data name="Action.OpenInstalledApps.Steps" xml:space="preserve"><value>Paramètres → Applications → Applications installées</value></data>
+  <data name="Action.OpenInstalledApps.Button" xml:space="preserve"><value>Ouvrir Applications installées</value></data>
+  <data name="Action.OpenStartupApps.Title" xml:space="preserve"><value>Applications au démarrage</value></data>
+  <data name="Action.OpenStartupApps.Description" xml:space="preserve"><value>Ouvre les paramètres Windows (Applications au démarrage). L’activation ou la désactivation se fait dans Windows.</value></data>
+  <data name="Action.OpenStartupApps.Steps" xml:space="preserve"><value>Paramètres → Applications → Démarrage</value></data>
+  <data name="Action.OpenStartupApps.Button" xml:space="preserve"><value>Ouvrir Applications au démarrage</value></data>
+  <data name="Action.OpenTaskManager.Title" xml:space="preserve"><value>Gestionnaire des tâches</value></data>
+  <data name="Action.OpenTaskManager.Description" xml:space="preserve"><value>Ouvre le Gestionnaire des tâches Windows. La fin d’une tâche se fait dans Windows, hors de LaptopCare.</value></data>
+  <data name="Action.OpenTaskManager.Steps" xml:space="preserve"><value>Ouvrez le Gestionnaire des tâches depuis le dossier Windows de confiance, ou appuyez sur Ctrl+Maj+Échap.</value></data>
+  <data name="Action.OpenTaskManager.Button" xml:space="preserve"><value>Ouvrir le Gestionnaire des tâches</value></data>
+  <data name="Action.ManualStepsHeading" xml:space="preserve"><value>Étapes manuelles</value></data>
+  <data name="Storage.Title" xml:space="preserve"><value>Stockage et nettoyage</value></data>
+  <data name="Storage.Intro" xml:space="preserve"><value>Ces boutons ouvrent des outils Windows intégrés. LaptopCare ne supprime jamais de fichiers.</value></data>
+  <data name="Storage.OfflineHeading" xml:space="preserve"><value>Étapes manuelles</value></data>
+  <data name="Storage.NotesHeading" xml:space="preserve"><value>Remarques importantes</value></data>
+  <data name="Storage.NoteRollback" xml:space="preserve"><value>Supprimer une installation Windows précédente (Windows.old) peut empêcher le retour à la version antérieure.</value></data>
+  <data name="Storage.NoteDownloads" xml:space="preserve"><value>Le dossier Téléchargements contient vos propres fichiers. Examinez-le séparément dans l’Explorateur de fichiers.</value></data>
+  <data name="Storage.NoteCloud" xml:space="preserve"><value>Les fichiers cloud (OneDrive et similaires) sont un choix distinct. Vérifiez ce qui reste en ligne avant de supprimer les copies locales.</value></data>
+  <data name="Storage.NoteNeverDelete" xml:space="preserve"><value>Ne supprimez jamais directement SoftwareDistribution, WinSxS, les caches d’installation ou Windows.old. Utilisez les outils Windows ci-dessus.</value></data>
+  <data name="Storage.CleanupNote" xml:space="preserve"><value>Pour examiner les mises à jour obsolètes, ouvrez le nettoyage de disque et choisissez Nettoyer les fichiers système. Sélectionnez Nettoyage de Windows Update uniquement lorsque Windows le propose.</value></data>
+  <data name="AppsMemory.Title" xml:space="preserve"><value>Applications, démarrage et mémoire</value></data>
+  <data name="AppsMemory.Intro" xml:space="preserve"><value>Ouvrez les outils Windows pour examiner les applications et les programmes de démarrage, et suivre la mémoire disponible de cet ordinateur.</value></data>
+  <data name="AppsMemory.MemoryTrendHeading" xml:space="preserve"><value>Évolution de la mémoire disponible (échantillonnée lorsque cette page est ouverte)</value></data>
+  <data name="AppsMemory.TrendLatestFormat" xml:space="preserve"><value>Dernier relevé : {0} — {1} disponibles sur {2}</value></data>
+  <data name="AppsMemory.TrendEmpty" xml:space="preserve"><value>Les relevés de mémoire apparaîtront ici lorsque cette page est ouverte.</value></data>
+  <data name="AppsMemory.TopProcessesHeading" xml:space="preserve"><value>Principaux processus par ensemble de travail</value></data>
+  <data name="AppsMemory.TopProcessesNote" xml:space="preserve"><value>L’ensemble de travail est la mémoire qu’un processus occupe actuellement en RAM. Les valeurs ne s’additionnent pas : ne les additionnez pas pour obtenir la mémoire physique utilisée. Les processus illisibles sont ignorés ; LaptopCare ne demande pas d’élévation.</value></data>
+  <data name="AppsMemory.TopProcessesButton" xml:space="preserve"><value>Actualiser les principaux processus</value></data>
+  <data name="AppsMemory.ProcessLineFormat" xml:space="preserve"><value>{0} (PID {1}) — ensemble de travail {2}</value></data>
+  <data name="AppsMemory.ProcessesEmpty" xml:space="preserve"><value>Choisissez Actualiser les principaux processus pour afficher les processus les plus consommateurs par ensemble de travail.</value></data>
+  <data name="AppsMemory.ProcessesLoading" xml:space="preserve"><value>Lecture de la liste des processus…</value></data>
+  <data name="AppsMemory.ProcessesErrorFormat" xml:space="preserve"><value>Impossible de lire la liste des processus : {0}</value></data>
+  <data name="AppsMemory.GuidanceHeading" xml:space="preserve"><value>Bonnes pratiques</value></data>
+  <data name="AppsMemory.Guidance1" xml:space="preserve"><value>Enregistrez votre travail avant de fermer des applications ou de terminer des tâches.</value></data>
+  <data name="AppsMemory.Guidance2" xml:space="preserve"><value>Fermez les applications inactives avec leur bouton Fermer. Ne terminez pas les tâches que vous ne reconnaissez pas.</value></data>
+  <data name="AppsMemory.Guidance3" xml:space="preserve"><value>Examinez les applications au démarrage et désactivez uniquement celles dont vous n’avez pas besoin à l’ouverture de session.</value></data>
+  <data name="AppsMemory.Guidance4" xml:space="preserve"><value>Actualisez les mesures après avoir fermé des applications pour voir l’effet.</value></data>
+  <data name="AppsMemory.Guidance5" xml:space="preserve"><value>La mémoire libre seule est une mauvaise mesure de performance. Windows utilise la mémoire libre comme cache et la libère lorsque les applications en ont besoin.</value></data>
+  <data name="AppsMemory.Guidance6" xml:space="preserve"><value>Ne désactivez pas la sécurité, la sauvegarde, l’accessibilité ou les agents gérés pour économiser la mémoire.</value></data>
+  <data name="Browsers.Title" xml:space="preserve"><value>Navigateurs</value></data>
+  <data name="Browsers.Intro" xml:space="preserve"><value>Videz les caches dans chaque navigateur. LaptopCare ne lit jamais les données des navigateurs.</value></data>
+  <data name="Browsers.Step1" xml:space="preserve"><value>Ouvrez le navigateur et sélectionnez le profil à nettoyer.</value></data>
+  <data name="Browsers.Step2" xml:space="preserve"><value>Appuyez sur Ctrl+Maj+Suppr pour ouvrir la boîte de dialogue Effacer les données de navigation.</value></data>
+  <data name="Browsers.Step3" xml:space="preserve"><value>Choisissez Images et fichiers en cache pour libérer de l’espace.</value></data>
+  <data name="Browsers.Step4" xml:space="preserve"><value>Effacer les cookies peut vous déconnecter de sites web. Effacer des données peut aussi affecter les données synchronisées sur d’autres appareils.</value></data>
+  <data name="Browsers.ExtensionsHeading" xml:space="preserve"><value>Page des extensions</value></data>
+  <data name="Browsers.ExtensionsNote" xml:space="preserve"><value>Ouvrez cette adresse interne dans le navigateur pour examiner les extensions. Les adresses internes peuvent devoir être collées manuellement. Supprimez les extensions dans le navigateur. Les organisations peuvent gérer les extensions et LaptopCare le respecte.</value></data>
+  <data name="Browsers.AddressLabel" xml:space="preserve"><value>Adresse interne</value></data>
+  <data name="Browsers.Edge.Title" xml:space="preserve"><value>Microsoft Edge</value></data>
+  <data name="Browsers.Edge.Menu" xml:space="preserve"><value>Menu : Paramètres et plus (…) → Extensions → Gérer les extensions</value></data>
+  <data name="Browsers.Chrome.Title" xml:space="preserve"><value>Google Chrome</value></data>
+  <data name="Browsers.Chrome.Menu" xml:space="preserve"><value>Menu : Personnaliser et contrôler Google Chrome (⋮) → Extensions → Gérer les extensions</value></data>
+  <data name="Browsers.Firefox.Title" xml:space="preserve"><value>Mozilla Firefox</value></data>
+  <data name="Browsers.Firefox.Menu" xml:space="preserve"><value>Menu : Menu d’application (≡) → Modules complémentaires et thèmes → Extensions</value></data>
+  <data name="Activity.Title" xml:space="preserve"><value>Activité et paramètres</value></data>
+  <data name="Activity.LanguageHeading" xml:space="preserve"><value>Langue</value></data>
+  <data name="Activity.LanguageLabel" xml:space="preserve"><value>Langue d’affichage</value></data>
+  <data name="Activity.LanguageSystem" xml:space="preserve"><value>Langue du système</value></data>
+  <data name="Activity.LanguageEnglish" xml:space="preserve"><value>English</value></data>
+  <data name="Activity.LanguageFrench" xml:space="preserve"><value>Français</value></data>
+  <data name="Activity.HistoryHeading" xml:space="preserve"><value>Historique d’activité</value></data>
+  <data name="Activity.HistoryNote" xml:space="preserve"><value>LaptopCare enregistre les boutons utilisés et le résultat. Il n’enregistre pas les chemins de fichiers, l’historique des navigateurs ni les lignes de commande.</value></data>
+  <data name="Activity.ClearHistory" xml:space="preserve"><value>Effacer l’historique</value></data>
+  <data name="Activity.HistoryCleared" xml:space="preserve"><value>Historique effacé.</value></data>
+  <data name="Activity.HistoryEmpty" xml:space="preserve"><value>Aucune action enregistrée pour le moment.</value></data>
+  <data name="Activity.SettingsNote" xml:space="preserve"><value>Les paramètres et l’historique restent sur cet ordinateur, dans le dossier de données d’application de l’utilisateur actuel.</value></data>
+  <data name="Outcome.OpenedSettings" xml:space="preserve"><value>Paramètres Windows ouverts</value></data>
+  <data name="Outcome.OpenedTool" xml:space="preserve"><value>Outil Windows ouvert</value></data>
+  <data name="Outcome.OpenedFolder" xml:space="preserve"><value>Dossier Windows ouvert</value></data>
+  <data name="Outcome.Failed" xml:space="preserve"><value>Échec de l’ouverture</value></data>
+  <data name="Outcome.Unavailable" xml:space="preserve"><value>Outil non disponible</value></data>
+  <data name="Outcome.Blocked" xml:space="preserve"><value>Bloqué</value></data>
+</root>

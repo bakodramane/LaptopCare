@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>LaptopCare.Desktop</RootNamespace>
+    <AssemblyName>LaptopCare</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <SatelliteResourceLanguages>en;fr</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LaptopCare.Core\LaptopCare.Core.csproj" />
+    <ProjectReference Include="..\LaptopCare.Application\LaptopCare.Application.csproj" />
+    <ProjectReference Include="..\LaptopCare.Windows\LaptopCare.Windows.csproj" />
+  </ItemGroup>
+
+</Project>

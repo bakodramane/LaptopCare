@@ -1,0 +1,177 @@
+using System.Globalization;
+using System.Reflection;
+using System.Resources;
+using LaptopCare.Core.Activity;
+using LaptopCare.Core.Actions;
+using LaptopCare.Core.Browsers;
+using LaptopCare.Core.Diagnostics;
+using LaptopCare.Core.Localization;
+using Xunit;
+
+namespace LaptopCare.UnitTests;
+
+public sealed class LocalizationTests
+{
+    private static readonly CultureInfo English = CultureInfo.GetCultureInfo("en-GB");
+    private static readonly CultureInfo French = CultureInfo.GetCultureInfo("fr");
+
+    private static readonly string[] KeyPrefixes =
+    [
+        "App.", "Nav.", "Common.", "Home.", "Error.", "Action.", "Storage.",
+        "AppsMemory.", "Browsers.", "Activity.", "Outcome.",
+    ];
+
+    [Fact]
+    public void EnglishAndFrenchResources_HaveIdenticalKeySets()
+    {
+        var manager = new ResourceManager("LaptopCare.Core.Resources.Strings", typeof(Strings).Assembly);
+        var englishSet = manager.GetResourceSet(English, createIfNotExists: true, tryParents: false);
+        var frenchSet = manager.GetResourceSet(French, createIfNotExists: true, tryParents: false);
+
+        Assert.NotNull(englishSet);
+        Assert.NotNull(frenchSet);
+
+        var englishKeys = englishSet!.Cast<System.Collections.DictionaryEntry>().Select(entry => (string)entry.Key).ToHashSet(StringComparer.Ordinal);
+        var frenchKeys = frenchSet!.Cast<System.Collections.DictionaryEntry>().Select(entry => (string)entry.Key).ToHashSet(StringComparer.Ordinal);
+
+        Assert.NotEmpty(englishKeys);
+        Assert.Empty(englishKeys.Except(frenchKeys).OrderBy(key => key, StringComparer.Ordinal));
+        Assert.Empty(frenchKeys.Except(englishKeys).OrderBy(key => key, StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void EveryResourceValueIsNonEmptyInBothLanguages()
+    {
+        var manager = new ResourceManager("LaptopCare.Core.Resources.Strings", typeof(Strings).Assembly);
+        foreach (var culture in new[] { English, French })
+        {
+            var set = manager.GetResourceSet(culture, createIfNotExists: true, tryParents: false)!;
+            foreach (System.Collections.DictionaryEntry entry in set)
+            {
+                var value = entry.Value as string;
+                Assert.False(string.IsNullOrWhiteSpace(value), $"Resource '{entry.Key}' is empty for {culture.Name}.");
+            }
+        }
+    }
+
+    [Fact]
+    public void CatalogProperties_AreLocalizedInBothLanguagesAndNeverReturnRawKeys()
+    {
+        var properties = typeof(StringsCatalog)
+            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(property => property.PropertyType == typeof(string))
+            .ToArray();
+
+        Assert.True(properties.Length > 50);
+
+        var english = new StringsCatalog(English);
+        var french = new StringsCatalog(French);
+        var different = 0;
+
+        foreach (var property in properties)
+        {
+            var en = (string)property.GetValue(english)!;
+            var fr = (string)property.GetValue(french)!;
+
+            Assert.False(string.IsNullOrWhiteSpace(en), $"{property.Name} is empty in English.");
+            Assert.False(string.IsNullOrWhiteSpace(fr), $"{property.Name} is empty in French.");
+            Assert.False(IsRawKey(en), $"{property.Name} returned raw key '{en}'.");
+            Assert.False(IsRawKey(fr), $"{property.Name} returned raw key '{fr}'.");
+            if (!string.Equals(en, fr, StringComparison.Ordinal))
+            {
+                different++;
+            }
+        }
+
+        Assert.True(different > 50, "Most visible strings must be translated into French.");
+    }
+
+    [Fact]
+    public void AllActionsAndOutcomesAndErrors_AreLocalizedInBothLanguages()
+    {
+        foreach (var catalog in new[] { new StringsCatalog(English), new StringsCatalog(French) })
+        {
+            foreach (var action in Enum.GetValues<MaintenanceActionId>())
+            {
+                AssertLocalized(catalog.ActionTitle(action), action);
+                AssertLocalized(catalog.ActionDescription(action), action);
+                AssertLocalized(catalog.ActionSteps(action), action);
+                AssertLocalized(catalog.ActionButton(action), action);
+            }
+
+            foreach (var outcome in Enum.GetValues<ActivityOutcome>())
+            {
+                AssertLocalized(catalog.OutcomeText(outcome), outcome);
+            }
+
+            foreach (var category in Enum.GetValues<ErrorCategory>())
+            {
+                AssertLocalized(catalog.ErrorText(category), category);
+            }
+        }
+    }
+
+    [Fact]
+    public void UnknownKeyReturnsKeyAndUnknownCultureFallsBackToEnglish()
+    {
+        Assert.Equal("missing.key", Strings.Get("missing.key", English));
+        Assert.Equal(Strings.Get("Home.Title", English), Strings.Get("Home.Title", CultureInfo.GetCultureInfo("de-DE")));
+        Assert.Equal(Strings.Get("Home.Title", French), Strings.Get("Home.Title", French));
+        Assert.NotEqual(Strings.Get("Home.Title", English), Strings.Get("Home.Title", French));
+    }
+
+    [Theory]
+    [InlineData("auto", "fr-FR", "fr")]
+    [InlineData("auto", "fr", "fr")]
+    [InlineData("auto", "en-US", "en-GB")]
+    [InlineData("auto", "de-DE", "en-GB")]
+    [InlineData("auto", "ja-JP", "en-GB")]
+    [InlineData("fr", "en-US", "fr")]
+    [InlineData("en-GB", "fr-FR", "en-GB")]
+    [InlineData("unknown", "fr-FR", "fr")]
+    [InlineData(null, "en-US", "en-GB")]
+    public void LanguageResolver_HandlesPreferenceAndSystemLanguage(string? preference, string uiCulture, string expected)
+    {
+        Assert.Equal(expected, SupportedLanguage.Resolve(preference, CultureInfo.GetCultureInfo(uiCulture)));
+    }
+
+    [Fact]
+    public void NormalizePreference_OnlyAcceptsSupportedValues()
+    {
+        Assert.Equal("auto", SupportedLanguage.NormalizePreference("bogus"));
+        Assert.Equal("auto", SupportedLanguage.NormalizePreference(null));
+        Assert.Equal("fr", SupportedLanguage.NormalizePreference("fr"));
+        Assert.Equal("en-GB", SupportedLanguage.NormalizePreference("en-GB"));
+    }
+
+    [Fact]
+    public void BrowserGuides_UseFixedInternalAddressesAndHaveLocalizedText()
+    {
+        Assert.Equal(3, BrowserGuides.All.Count);
+        Assert.Equal(
+            new[] { "edge://extensions", "chrome://extensions", "about:addons" },
+            BrowserGuides.All.Select(guide => guide.InternalAddress).ToArray());
+
+        foreach (var catalog in new[] { new StringsCatalog(English), new StringsCatalog(French) })
+        {
+            foreach (var guide in BrowserGuides.All)
+            {
+                AssertLocalized(catalog.GetBrowserTitle(guide), guide.Id);
+                AssertLocalized(catalog.GetBrowserMenu(guide), guide.Id);
+            }
+        }
+
+        Assert.False(BrowserGuides.TryGet("not-a-browser", out _));
+        Assert.True(BrowserGuides.TryGet("firefox", out var firefox));
+        Assert.Equal("about:addons", firefox.InternalAddress);
+    }
+
+    private static void AssertLocalized(string value, object context)
+    {
+        Assert.False(string.IsNullOrWhiteSpace(value), $"Missing text for {context}.");
+        Assert.False(IsRawKey(value), $"Raw resource key '{value}' returned for {context}.");
+    }
+
+    private static bool IsRawKey(string value) =>
+        KeyPrefixes.Any(prefix => value.StartsWith(prefix, StringComparison.Ordinal) && !value.Contains(' '));
+}
