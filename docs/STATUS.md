@@ -31,20 +31,28 @@
 | `dotnet restore` | Passed (all 6 projects, Windows targeting packs restored on Linux) |
 | `dotnet build --configuration Release --no-restore` | Passed: 0 warnings, 0 errors (Core, Application, Windows, Desktop with WPF XAML, UnitTests, WindowsTests) |
 | `dotnet test tests/LaptopCare.UnitTests/LaptopCare.UnitTests.csproj --configuration Release --no-build` | **Passed: 79, Failed: 0, Skipped: 0** |
-| `dotnet publish src/LaptopCare.Desktop/LaptopCare.Desktop.csproj -c Release -r win-x64 --self-contained true -o artifacts/portable` | Passed: 251 files, 133 MiB; `LaptopCare.exe` PE32+ GUI x86-64; `fr` satellite folder present |
+| `dotnet publish src/LaptopCare.Desktop/LaptopCare.Desktop.csproj --configuration Release -r win-x64 --self-contained true -o artifacts/portable` | Passed: RID-specific build output; `LaptopCare.exe` and `fr/LaptopCare.Core.resources.dll` present |
 | ZIP creation (`zip -qr LaptopCare-win-x64-portable.zip portable`) | Created locally in `artifacts/` (ignored by Git) |
 
-Artefact details (cross-built on Linux, **not yet run on Windows**):
+### Windows CI validation (actual)
 
-- `artifacts/portable/LaptopCare.exe` — SHA-256 `404918c6f9711c4f1003a7a6c842d9f1e38c7668eec03000705fe25f4b62754f`
-- `artifacts/LaptopCare-win-x64-portable.zip` (58 MB) — SHA-256 `b4a815f96c548076f6ef0408d6922654bd4f9d8ac67edf9291bfbc2e69d82f1f`
+- **Run:** https://github.com/bakodramane/LaptopCare/actions/runs/50114579917 (head `003acbf`, PR #1) — **success**.
+- **Linux job** (`Portable build and tests (Linux)`): https://github.com/bakodramane/LaptopCare/actions/runs/50114579917/job/154520221739 — restore, Release build, 79 portable tests passed.
+- **Windows job** (`Windows build, tests and portable package`): https://github.com/bakodramane/LaptopCare/actions/runs/50114579917/job/154520220832 — restore, Release build, portable tests passed, `LaptopCare.WindowsTests` passed (WPF STA smoke test, trusted target and launcher checks, memory and drive providers), self-contained win-x64 publish succeeded with `LaptopCare.exe` and the French satellite resources, ZIP created and uploaded.
+- **CI artifact:** `laptopcare-win-x64-portable` (61,929,910 bytes, 14-day retention) from run 50114579917; download requires a GitHub login. The earlier local ZIP in `artifacts/` is an older cross-build.
 
-## Not verified (needs Windows)
+### CI failures fixed on PR #1
 
-- `tests/LaptopCare.WindowsTests` compiles but was **not executed** on Linux: STA `MainWindow` smoke test, trusted target resolution, `GlobalMemoryStatusEx`, drive provider and launcher rejection tests.
+- **WPF smoke test crashed in the test host** (run 50104704348): `Application.ResourceAssembly` cannot be changed after WPF has set it (`InvalidOperationException`). The generated `App.InitializeComponent` already uses the explicit `/LaptopCare;component/app.xaml` pack URI, so the assignment was removed. The test was not skipped or weakened.
+- **Windows publish used `--no-build` after a RID-less build**, so the win-x64 build outputs were missing. Publish now runs with its own win-x64 restore/build, and the ZIP step checks `LaptopCare.exe` and `fr/LaptopCare.Core.resources.dll` before compressing.
+- CI now writes TRX files and reports failed test details as check-run annotations on failure so failures are inspectable without log access.
+
+## Not verified (needs interactive Windows checks)
+
+- `tests/LaptopCare.WindowsTests` passed on Windows CI, but the cross-built local publish was **not run interactively** on Windows.
 - Interactive checks in [MANUAL_CHECKS.md](MANUAL_CHECKS.md): standard-account run, Settings/Disk Cleanup/Recycle Bin/Task Manager handoffs, clipboard, high contrast, 200% scaling, 1366 × 768 layout, French system locale, extracted ZIP with spaces on a clean Windows x64 machine without .NET.
-- GitHub Actions workflow was added but has not run yet (first run happens on push/PR).
-- No test opens real Settings or modifies the test machine; all launch tests use `FakePlatformLauncher`.
+- No test opens real Settings or modifies the test machine; all launch tests use `FakePlatformLauncher`. The smoke test only opens and closes the WPF window with fake services.
+- CI emits two warnings that `actions/checkout@v4` and `actions/setup-dotnet@v4` run on Node.js 24; they do not fail the jobs.
 
 ## Known limitations and assumptions
 
@@ -64,9 +72,10 @@ Start Phase 2 with read-only storage analysis: add a scoped folder picker for lo
 
 ## Git and persistence
 
-- Feature branch `freebuff/5d37a382ae4d305f88c95f35` pushed to `origin`; verified remote ref `6c9f4cdd2b7b636c6a76550a51e6e132b4e4a5a7` (this file update is committed on top of it). `main` was not changed and nothing was merged.
-- Pull request was **not created** automatically: this environment has no GitHub PR tool. Open it at https://github.com/bakodramane/LaptopCare/pull/new/freebuff/5d37a382ae4d305f88c95f35 (base `main`).
-- The portable ZIP and folder exist only under the local `artifacts/` folder (ignored by Git); they were not uploaded anywhere. The CI workflow will produce and upload the same ZIP once a run succeeds.
+- Feature branch `freebuff/5d37a382ae4d305f88c95f35` is pushed to `origin`; `main` was not changed and nothing was merged.
+- Pull request: https://github.com/bakodramane/LaptopCare/pull/1 (base `main`), created by the maintainer.
+- CI passed on run 50114579917 for commit `003acbf`; the CI artifact `laptopcare-win-x64-portable` was uploaded for 14 days.
+- The local `artifacts/` folder is ignored by Git and holds an older cross-built portable folder and ZIP; they were not uploaded.
 
 ## How to resume
 
