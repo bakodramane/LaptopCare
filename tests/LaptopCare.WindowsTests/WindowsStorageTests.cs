@@ -271,9 +271,47 @@ public sealed class WindowsStorageTests
         public void Dispose()
         {
             var extended = WindowsPath.ToExtendedPath(Root);
-            if (Directory.Exists(extended))
+            if (!Directory.Exists(extended))
             {
-                Directory.Delete(extended, recursive: true);
+                return;
+            }
+
+            DeleteContents(Root);
+            Directory.Delete(extended, recursive: false);
+        }
+
+        private static void DeleteContents(string normalizedDirectory)
+        {
+            var extendedDirectory = WindowsPath.ToExtendedPath(normalizedDirectory);
+            foreach (var rawEntry in Directory.EnumerateFileSystemEntries(extendedDirectory))
+            {
+                var entry = WindowsPath.StripExtendedPrefix(rawEntry);
+                var attributes = File.GetAttributes(rawEntry);
+                var isDirectory = (attributes & FileAttributes.Directory) != 0;
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                {
+                    if (isDirectory)
+                    {
+                        TestNative.RemoveDirectory(entry);
+                    }
+                    else
+                    {
+                        File.Delete(rawEntry);
+                    }
+
+                    continue;
+                }
+
+                if (isDirectory)
+                {
+                    DeleteContents(entry);
+                    Directory.Delete(WindowsPath.ToExtendedPath(entry), recursive: false);
+                }
+                else
+                {
+                    File.SetAttributes(rawEntry, FileAttributes.Normal);
+                    File.Delete(rawEntry);
+                }
             }
         }
     }
@@ -356,6 +394,14 @@ public sealed class WindowsStorageTests
             }
         }
 
+        public static void RemoveDirectory(string normalizedPath)
+        {
+            if (!RemoveDirectoryW(WindowsPath.ToExtendedPath(normalizedPath)))
+            {
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            }
+        }
+
         public static void SetSparse(SafeFileHandle handle)
         {
             if (!DeviceIoControl(
@@ -381,6 +427,10 @@ public sealed class WindowsStorageTests
             uint dwCreationDisposition,
             uint dwFlagsAndAttributes,
             IntPtr hTemplateFile);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool RemoveDirectoryW(string lpPathName);
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
