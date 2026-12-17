@@ -62,6 +62,12 @@ Artefact details (cross-built on Linux, **not yet run on Windows**):
 
 Start Phase 2 with read-only storage analysis: add a scoped folder picker for local fixed drives, streamed enumeration that skips protected roots, reparse points/junctions and offline cloud placeholders without hydrating them, size/extension/age filters, sortable results, folder totals, exclusions and Show in Explorer, with cancellation, bounded I/O and skipped-item reporting. Keep duplicate discovery read-only: identify by volume + file ID, group by size, incremental SHA-256, byte-for-byte compare, keep at least one copy, never auto-select originals. Do not start deletion or uninstall work before Phase 2 tests pass. Update this file and add tests before moving on.
 
+## Git and persistence
+
+- Feature branch `freebuff/5d37a382ae4d305f88c95f35` pushed to `origin`; verified remote ref `6c9f4cdd2b7b636c6a76550a51e6e132b4e4a5a7` (this file update is committed on top of it). `main` was not changed and nothing was merged.
+- Pull request was **not created** automatically: this environment has no GitHub PR tool. Open it at https://github.com/bakodramane/LaptopCare/pull/new/freebuff/5d37a382ae4d305f88c95f35 (base `main`).
+- The portable ZIP and folder exist only under the local `artifacts/` folder (ignored by Git); they were not uploaded anywhere. The CI workflow will produce and upload the same ZIP once a run succeeds.
+
 ## How to resume
 
 1. Read this file, `docs/DECISIONS.md` and `README.md`.
