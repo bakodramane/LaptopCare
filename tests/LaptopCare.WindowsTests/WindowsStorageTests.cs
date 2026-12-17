@@ -305,6 +305,7 @@ public sealed class WindowsStorageTests
                 if (WindowsPath.IsSamePath(directory, queue) && Interlocked.Exchange(ref swapped, 1) == 0)
                 {
                     Directory.Delete(WindowsPath.ToExtendedPath(queue), recursive: false);
+                    Directory.CreateDirectory(WindowsPath.ToExtendedPath(queue));
                     TestNative.CreateJunction(queue, outsideFixture.Root);
                 }
             },
@@ -342,6 +343,7 @@ public sealed class WindowsStorageTests
                 if (WindowsPath.IsSamePath(root, fixture.Root) && Interlocked.Exchange(ref swapped, 1) == 0)
                 {
                     Directory.Delete(WindowsPath.ToExtendedPath(fixture.Root), recursive: false);
+                    Directory.CreateDirectory(WindowsPath.ToExtendedPath(fixture.Root));
                     TestNative.CreateJunction(fixture.Root, outsideFixture.Root);
                 }
             },
