@@ -49,17 +49,49 @@ jobs:
       - name: Build (Release)
         run: dotnet build --configuration Release --no-restore
 
-      - name: Run portable and Windows tests
-        run: dotnet test LaptopCare.sln --configuration Release --no-build --logger "console;verbosity=normal"
+      - name: Run portable tests
+        run: dotnet test tests/LaptopCare.UnitTests/LaptopCare.UnitTests.csproj --configuration Release --no-build --results-directory artifacts/test-results --logger "trx;LogFileName=portable.trx" --logger "console;verbosity=normal"
+
+      - name: Run Windows tests
+        run: dotnet test tests/LaptopCare.WindowsTests/LaptopCare.WindowsTests.csproj --configuration Release --no-build --results-directory artifacts/test-results --logger "trx;LogFileName=windows.trx" --logger "console;verbosity=normal"
+
+      - name: Report failed tests as annotations
+        if: failure()
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem -Path "artifacts/test-results" -Filter *.trx -ErrorAction SilentlyContinue)
+          if ($files.Count -eq 0) {
+            Write-Output "::error title=Test failure without results::No TRX files were produced. The test host may have crashed before writing results."
+            exit 0
+          }
+          $failed = 0
+          foreach ($file in $files) {
+            [xml]$trx = Get-Content -Raw $file.FullName
+            $ns = [System.Xml.XmlNamespaceManager]::new($trx.NameTable)
+            $ns.AddNamespace("t", "http://microsoft.com/schemas/VisualStudio/TeamTest/2010")
+            foreach ($node in $trx.SelectNodes("//t:UnitTestResult[@outcome='Failed']", $ns)) {
+              $failed++
+              $text = "$($node.testName): $($node.Output.ErrorInfo.Message)`n$($node.Output.ErrorInfo.StackTrace)".Trim()
+              if ($text.Length -gt 32000) { $text = $text.Substring(0, 32000) }
+              $escaped = $text.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+              Write-Output "::error title=Test failed::$escaped"
+            }
+          }
+          if ($failed -eq 0) {
+            Write-Output "::error title=Test failure without results::A test step failed but no failed test was found in the TRX files. The test host may have crashed."
+          }
 
       - name: Publish self-contained win-x64 portable folder
-        run: dotnet publish src/LaptopCare.Desktop/LaptopCare.Desktop.csproj --configuration Release --no-build -r win-x64 --self-contained true -o artifacts/portable
+        run: dotnet publish src/LaptopCare.Desktop/LaptopCare.Desktop.csproj --configuration Release -r win-x64 --self-contained true -o artifacts/portable
 
       - name: Create portable ZIP
         shell: pwsh
         run: |
           if (-not (Test-Path "artifacts/portable/LaptopCare.exe")) {
             throw "LaptopCare.exe was not produced by publish."
+          }
+          if (-not (Test-Path "artifacts/portable/fr/LaptopCare.Core.resources.dll")) {
+            throw "The French satellite resources were not produced by publish."
           }
           Compress-Archive -Path "artifacts/portable/*" -DestinationPath "artifacts/LaptopCare-win-x64-portable.zip" -Force
           Get-FileHash "artifacts/LaptopCare-win-x64-portable.zip" -Algorithm SHA256
