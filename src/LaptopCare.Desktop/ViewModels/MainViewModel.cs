@@ -1,5 +1,6 @@
 using LaptopCare.Application.Abstractions;
 using LaptopCare.Application.Services;
+using LaptopCare.Application.Models;
 using LaptopCare.Core.Localization;
 
 namespace LaptopCare.Desktop.ViewModels;
@@ -20,6 +21,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         MaintenanceActionService maintenanceActions,
         IMemoryInfoProvider memoryProvider,
         IProcessUsageProvider processProvider,
+        FolderScopeService folderScopeService,
+        StorageAnalysisService storageAnalysisService,
+        IFolderPicker folderPicker,
+        IFolderPresenter folderPresenter,
         IClock clock)
     {
         _localization = localization;
@@ -31,7 +36,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         Home = new HomeViewModel(localization, dashboard, maintenanceActions, OnActionCompleted);
-        Storage = new StorageViewModel(localization, maintenanceActions, OnActionCompleted);
+        Storage = new StorageViewModel(
+            localization,
+            maintenanceActions,
+            OnActionCompleted,
+            folderScopeService,
+            storageAnalysisService,
+            folderPicker,
+            folderPresenter);
         AppsMemory = new AppsMemoryViewModel(localization, memoryProvider, processProvider, maintenanceActions, OnActionCompleted);
         Browsers = new BrowsersViewModel(localization);
         Pages = [Home, Storage, AppsMemory, Browsers, _activity];

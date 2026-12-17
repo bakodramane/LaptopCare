@@ -1,5 +1,7 @@
 using System.IO;
+using System.Threading;
 using System.Windows;
+using System.Windows.Threading;
 using LaptopCare.Application.Abstractions;
 using LaptopCare.Application.Persistence;
 using LaptopCare.Application.Services;
@@ -15,6 +17,7 @@ public partial class App : System.Windows.Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher));
 
         try
         {
@@ -33,6 +36,11 @@ public partial class App : System.Windows.Application
             var launcher = new TrustedPlatformLauncher();
             var actions = new MaintenanceActionService(launcher, activityStore, clock);
             var dashboard = new DashboardService(clock, new WindowsDriveInfoProvider(), memoryProvider);
+            var storageFileSystem = new WindowsStorageFileSystem();
+            var folderScope = new FolderScopeService(storageFileSystem);
+            var storageAnalysis = new StorageAnalysisService(storageFileSystem, clock);
+            var folderPicker = new WindowsFolderPicker();
+            var folderPresenter = new WindowsFolderPresenter();
 
             _mainViewModel = new MainViewModel(
                 localization,
@@ -42,6 +50,10 @@ public partial class App : System.Windows.Application
                 actions,
                 memoryProvider,
                 new WindowsProcessUsageProvider(),
+                folderScope,
+                storageAnalysis,
+                folderPicker,
+                folderPresenter,
                 clock);
 
             var window = new MainWindow { DataContext = _mainViewModel };

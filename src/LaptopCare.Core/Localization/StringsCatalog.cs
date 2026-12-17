@@ -5,6 +5,7 @@ using LaptopCare.Core.Branding;
 using LaptopCare.Core.Browsers;
 using LaptopCare.Core.Diagnostics;
 using LaptopCare.Core.Measurements;
+using LaptopCare.Core.Storage;
 
 namespace LaptopCare.Core.Localization;
 
@@ -71,6 +72,52 @@ public sealed class StringsCatalog
     public string StorageNoteCloud => Get("Storage.NoteCloud");
     public string StorageNoteNeverDelete => Get("Storage.NoteNeverDelete");
     public string StorageCleanupNote => Get("Storage.CleanupNote");
+
+    public string FolderHeading => Get("Folder.Heading");
+    public string FolderIntro => Get("Folder.Intro");
+    public string FolderPickFolder => Get("Folder.PickFolder");
+    public string FolderNoFolderSelected => Get("Folder.NoFolderSelected");
+    public string FolderExclusionsLabel => Get("Folder.ExclusionsLabel");
+    public string FolderExclusionsHelp => Get("Folder.ExclusionsHelp");
+    public string FolderExclusionsNone => Get("Folder.ExclusionsNone");
+    public string FolderScopeReady => Get("Folder.ScopeReady");
+    public string FolderStartScan => Get("Folder.StartScan");
+    public string FolderCancelScan => Get("Folder.CancelScan");
+    public string FolderScanAlreadyRunning => Get("Folder.ScanAlreadyRunning");
+    public string FolderNotScanned => Get("Folder.NotScanned");
+    public string FolderOutcomeHeading => Get("Folder.OutcomeHeading");
+    public string FolderOutcomeComplete => Get("Folder.OutcomeComplete");
+    public string FolderOutcomePartial => Get("Folder.OutcomePartial");
+    public string FolderOutcomeCancelled => Get("Folder.OutcomeCancelled");
+    public string FolderOutcomeInaccessible => Get("Folder.OutcomeInaccessible");
+    public string FolderTotalsHeading => Get("Folder.TotalsHeading");
+    public string FolderAllocatedUnknownNote => Get("Folder.AllocatedUnknownNote");
+    public string FolderTotalsExplanation => Get("Folder.TotalsExplanation");
+    public string FolderAgeNote => Get("Folder.AgeNote");
+    public string FolderSkippedHeading => Get("Folder.SkippedHeading");
+    public string FolderSkippedNone => Get("Folder.SkippedNone");
+    public string FolderFiltersHeading => Get("Folder.FiltersHeading");
+    public string FolderFilterMinMiB => Get("Folder.FilterMinMiB");
+    public string FolderFilterMaxMiB => Get("Folder.FilterMaxMiB");
+    public string FolderFilterExtensions => Get("Folder.FilterExtensions");
+    public string FolderFilterModifiedFrom => Get("Folder.FilterModifiedFrom");
+    public string FolderFilterModifiedTo => Get("Folder.FilterModifiedTo");
+    public string FolderFilterClear => Get("Folder.FilterClear");
+    public string FolderFilterInvalidSize => Get("Folder.FilterInvalidSize");
+    public string FolderFilterInvalidRange => Get("Folder.FilterInvalidRange");
+    public string FolderFilterInvalidExtension => Get("Folder.FilterInvalidExtension");
+    public string FolderFilterInvalidDate => Get("Folder.FilterInvalidDate");
+    public string FolderResultsHeading => Get("Folder.ResultsHeading");
+    public string FolderNoResults => Get("Folder.NoResults");
+    public string FolderColumnName => Get("Folder.ColumnName");
+    public string FolderColumnFolder => Get("Folder.ColumnFolder");
+    public string FolderColumnExtension => Get("Folder.ColumnExtension");
+    public string FolderColumnLogical => Get("Folder.ColumnLogical");
+    public string FolderColumnAllocated => Get("Folder.ColumnAllocated");
+    public string FolderColumnModified => Get("Folder.ColumnModified");
+    public string FolderShowInExplorer => Get("Folder.ShowInExplorer");
+    public string FolderExplorerSuccess => Get("Folder.ExplorerSuccess");
+    public string FolderSelectFileHint => Get("Folder.SelectFileHint");
 
     public string AppsMemoryTitle => Get("AppsMemory.Title");
     public string AppsMemoryIntro => Get("AppsMemory.Intro");
@@ -160,4 +207,75 @@ public sealed class StringsCatalog
 
     public string FormatMemoryUsed(MemoryMeasurement memory) =>
         memory.UsedBytes is { } used ? Format("Home.MemoryUsedFormat", FormatBytes(used)) : string.Empty;
+
+    public string FolderExclusionsSummary(IReadOnlyList<string> entries) =>
+        entries.Count == 0
+            ? Format("Folder.ExclusionsSummaryFormat", FolderExclusionsNone)
+            : Format("Folder.ExclusionsSummaryFormat", string.Join(", ", entries));
+
+    public string FolderSelectedScope(string normalizedPath) =>
+        Format("Folder.SelectedScopeFormat", normalizedPath);
+
+    public string FolderInvalidExclusion(string entry) =>
+        Format("Folder.InvalidExclusionFormat", entry);
+
+    public string FolderScanProgress(StorageScanProgress progress) =>
+        Format("Folder.ScanProgressFormat", progress.FilesScanned, progress.DirectoriesScanned, FormatBytes(progress.LogicalBytes));
+
+    public string FolderOutcomeText(StorageScanOutcome outcome) => outcome switch
+    {
+        StorageScanOutcome.Complete => FolderOutcomeComplete,
+        StorageScanOutcome.Partial => FolderOutcomePartial,
+        StorageScanOutcome.Cancelled => FolderOutcomeCancelled,
+        _ => FolderOutcomeInaccessible,
+    };
+
+    public string FolderScopeRejectionText(FolderScopeRejectionReason reason) => reason switch
+    {
+        FolderScopeRejectionReason.EmptyPath => Get("Folder.Reject.EmptyPath"),
+        FolderScopeRejectionReason.RelativePath => Get("Folder.Reject.RelativePath"),
+        FolderScopeRejectionReason.NetworkOrDevicePath => Get("Folder.Reject.NetworkOrDevicePath"),
+        FolderScopeRejectionReason.InvalidPath => Get("Folder.Reject.InvalidPath"),
+        FolderScopeRejectionReason.NotFixedDrive => Get("Folder.Reject.NotFixedDrive"),
+        FolderScopeRejectionReason.NotFound => Get("Folder.Reject.NotFound"),
+        FolderScopeRejectionReason.NotDirectory => Get("Folder.Reject.NotDirectory"),
+        FolderScopeRejectionReason.ProtectedLocation => Get("Folder.Reject.ProtectedLocation"),
+        FolderScopeRejectionReason.ReparsePoint => Get("Folder.Reject.ReparsePoint"),
+        FolderScopeRejectionReason.OfflinePlaceholder => Get("Folder.Reject.OfflinePlaceholder"),
+        FolderScopeRejectionReason.Inaccessible => Get("Folder.Reject.Inaccessible"),
+        FolderScopeRejectionReason.InvalidExclusion => Get("Folder.Reject.InvalidExclusion"),
+        _ => Get("Error.InvalidRequest"),
+    };
+
+    public string FolderSkipReasonText(StorageSkipReason reason) => Get($"Folder.Skip.{reason}");
+
+    public string FolderTotalsFiles(FolderTotals totals) =>
+        Format("Folder.TotalFilesFormat", totals.FileCount, totals.DeduplicatedFileCount);
+
+    public string FolderTotalsFolders(FolderTotals totals) =>
+        Format("Folder.TotalFoldersFormat", totals.DirectoryCount);
+
+    public string FolderTotalsLogical(FolderTotals totals) =>
+        Format("Folder.LogicalTotalFormat", FormatBytes(totals.LogicalBytes));
+
+    public string FolderTotalsAllocated(FolderTotals totals) =>
+        Format("Folder.AllocatedTotalFormat", FormatBytes(totals.AllocatedBytes));
+
+    public string FolderIdentityUnknownNote(int count) =>
+        Format("Folder.IdentityUnknownNoteFormat", count);
+
+    public string FolderSkippedCount(StorageSkipReason reason, int count) =>
+        Format("Folder.SkippedCountFormat", FolderSkipReasonText(reason), count);
+
+    public string FolderSkippedItem(SkippedStorageItem item) =>
+        Format("Folder.SkippedItemFormat", item.FullPath, FolderSkipReasonText(item.Reason));
+
+    public string FolderSkippedTruncated(int shown, int total) =>
+        Format("Folder.SkippedTruncatedFormat", shown, total);
+
+    public string FolderResultsSummary(int shown, int total) =>
+        Format("Folder.ResultsSummaryFormat", shown, total);
+
+    public string FolderExplorerFailure(ErrorCategory category) =>
+        Format("Folder.ExplorerFailureFormat", ErrorText(category));
 }
