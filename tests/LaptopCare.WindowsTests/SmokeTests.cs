@@ -46,7 +46,8 @@ public sealed class SmokeTests
     {
         if (System.Windows.Application.Current is null)
         {
-            System.Windows.Application.ResourceAssembly = typeof(App).Assembly;
+            // App.InitializeComponent uses the explicit "/LaptopCare;component/app.xaml"
+            // pack URI, so ResourceAssembly must not be set (WPF rejects changing it).
             var app = new App();
             app.InitializeComponent();
         }
