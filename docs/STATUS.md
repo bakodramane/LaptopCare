@@ -63,7 +63,12 @@
 
 ### Windows CI validation
 
-- CI is inspected on the final branch head and the result is reported in the handover and updated here. The push trigger includes `freebuff/duplicate-discovery` temporarily so CI can run without a PR; remove that branch entry once the PR is merged.
+- **Run 50192366202** on code head `f0e54c9` (branch push): **success**.
+  - **Linux job** `154792702558`: restore, Release build and 145 portable tests passed.
+  - **Windows job** `154792702053`: restore, Release build, 145 portable tests, Windows adapter/fixture tests and the WPF STA smoke test passed; self-contained win-x64 publish, ZIP creation and artefact upload succeeded.
+  - **CI artefact:** `laptopcare-win-x64-portable` (`laptopcare-win-x64-portable.zip`, 62,020,778 bytes, artefact id `17180720845`). Exact Windows test counts are not read from authenticated CI logs; job/check status and artefact metadata were read from the public API.
+- **Earlier failed runs on this branch:** run `50191521153` on `8f93ce5` failed only a smoke-test assertion that expected the old scan selection to stay selected after duplicate search; selection is intentionally cleared. Run `50191848569` on `d967e47` failed only because the smoke test found the first visual DataGrid, which is now the earlier duplicate-results grid; it now selects the named `ResultsGrid`. No product code changed for either smoke-test fix except the assertion target.
+- The final documentation commit on this branch changes only `docs/STATUS.md`; its CI run is checked on the final branch head and reported in the handover. The push trigger includes `freebuff/duplicate-discovery` temporarily so CI can run without a PR; remove that branch entry once the PR is merged.
 - Historical: PR #2 final run on `3568825` succeeded; scope-safety fix final run `50171369398` on `6330c45` succeeded (Linux job `154719997035`, Windows job `154719996397`, artefact `laptopcare-win-x64-portable`); PR #3 merged at `83b19b1`.
 
 ## Not verified (needs interactive Windows checks)
