@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-      - freebuff/duplicate-discovery-partial-read-hardening
+      - freebuff/phase4-recycling-execution-design
   pull_request:
 
 permissions:
