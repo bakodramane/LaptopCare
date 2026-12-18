@@ -599,6 +599,8 @@ public sealed class SmokeTests
         Assert.Equal(localization.Current.CommonCopyFailed, viewModel.Browsers.CopyStatus);
         Assert.Equal(localization.Current.CommonCopyFailed, browserCopyStatus.Text);
         clipboard.Failure = null;
+        viewModel.SelectedPage = viewModel.AppsMemory;
+        PumpDispatcher();
 
         // Switching language re-renders visible strings without throwing.
         localization.SetLanguagePreference("fr");
