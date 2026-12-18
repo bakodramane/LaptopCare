@@ -117,6 +117,12 @@
 - **Privacy**: proposed selections, paths, hashes and group details stay in memory. No activity-history record is written when a user reviews groups, marks or clears candidates. Saved settings and activity files contain none of this data.
 - **Acceptance criteria**: portable tests cover empty start state, explicit selection and deselection, keep-one invariants for groups of two and more, no automatic original, defensive rejection of non-members and missing identity, partial/cancelled/unavailable policy, session invalidation on new or cleared results, and stale-member rejection. WPF smoke tests use fake services and verify the bound plan text, checkbox state and invalidation through the view model without touching real files. No test recycles or deletes any file.
 
+### Implemented read-only review increment
+
+- `DuplicateRecyclingPlan` and `DuplicateRecyclingPlanSession` in Core implement the review model, keep-one invariant, member and identity validation, incomplete-result policy and session invalidation. `StorageViewModel` binds the plan to the exact discovery result, clears the session and old plan selections when the result, folder, exclusions or scan change, disables marking while busy, and exposes localized proposal text and a `Clear proposed candidates` command. `DuplicateMemberRow` exposes a check box bound to the plan with a localized accessible name including the file path. `StorageView` adds a proposal notice, explanation, policy text, summary, rejection notice and check box column; no recycle or delete control exists.
+- **Conservative incomplete-result policy**: only `Complete` results allow marking. Partial, cancelled and inaccessible results stay review-only, and the page explains that a complete duplicate search is required.
+- **Validation**: portable tests cover the plan invariants, incomplete results, session invalidation and stale-member rejection; localisation tests check both languages; WPF smoke tests use fake services and fakes for a complete result, keep-one rejection, clearing, language switch, invalidation on exclusions, stale-row rejection and a partial result. No automated test recycles, deletes or writes files.
+
 ### Prerequisites for a future recycling implementation
 
 These safeguards are **not implemented** by this read-only plan. A future writing increment must design, implement and test them before any recycling is enabled:
