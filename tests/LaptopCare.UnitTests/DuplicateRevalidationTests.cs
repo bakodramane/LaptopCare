@@ -252,6 +252,54 @@ public sealed class DuplicateRevalidationTests
     }
 
     [Fact]
+    public async Task Revalidate_CapturesSnapshotBeforeWorkerAndStaleResultIsRejected()
+    {
+        var fake = CreateFake();
+        var first = AddFile(fake, "first.bin", [1, 2, 3, 4], 1);
+        var second = AddFile(fake, "second.bin", [1, 2, 3, 4], 2);
+        var replacement = AddFile(fake, "replacement.bin", [9, 9, 9, 9], 3);
+        var plan = CreateSelectedPlan(
+            CreateResult((1, [first, second, replacement])),
+            (1, first));
+        var snapshotVersion = plan.SelectionVersion;
+        var workerStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseWorker = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var clock = new GatedClock(workerStarted, releaseWorker.Task);
+        var service = new DuplicateProposalRevalidationService(
+            fake,
+            new StorageAnalysisService(fake, clock),
+            fake,
+            clock);
+
+        // Capture happens on the calling thread before Task.Run; the worker blocks on
+        // its first clock read, before any content is opened.
+        var task = service.RevalidateAsync(plan, CancellationToken.None);
+        await workerStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        // Mutate the plan after capture. The worker must keep the captured snapshot.
+        Assert.Equal(DuplicatePlanChangeOutcome.Deselected, plan.SetProposed(1, first, false));
+        Assert.Equal(DuplicatePlanChangeOutcome.Selected, plan.SetProposed(1, replacement, true));
+        Assert.NotEqual(snapshotVersion, plan.SelectionVersion);
+
+        releaseWorker.SetResult();
+        var check = await task;
+
+        Assert.Equal(DuplicateRevalidationOutcome.Passed, check.Outcome);
+        Assert.Same(plan, check.Plan);
+        Assert.Same(plan.Result, check.DiscoveryResult);
+        Assert.Equal(snapshotVersion, check.SelectionVersion);
+        var group = Assert.Single(check.Groups);
+        Assert.Equal(DuplicateRevalidationGroupOutcome.Passed, group.Outcome);
+        Assert.Equal(1, group.ProposedCandidateCount);
+        Assert.Equal(0, fake.ActiveContentStreams);
+        Assert.Equal(0, fake.ActiveOperations);
+
+        var session = new DuplicateRevalidationSession();
+        session.Set(check);
+        Assert.False(session.IsCurrent(plan, plan.Result));
+    }
+
+    [Fact]
     public void RevalidationSession_InvalidatesOnSelectionPlanAndResultChanges()
     {
         var a = CreateFile("a.bin", 4, 1);
@@ -422,6 +470,33 @@ public sealed class DuplicateRevalidationTests
             0,
             false,
             rejection);
+    }
+
+    private sealed class GatedClock : IClock
+    {
+        private readonly TaskCompletionSource _started;
+        private readonly Task _release;
+        private int _calls;
+
+        public GatedClock(TaskCompletionSource started, Task release)
+        {
+            _started = started;
+            _release = release;
+        }
+
+        public DateTimeOffset UtcNow
+        {
+            get
+            {
+                if (Interlocked.Increment(ref _calls) == 1)
+                {
+                    _started.TrySetResult();
+                    _release.GetAwaiter().GetResult();
+                }
+
+                return Started;
+            }
+        }
     }
 
     private sealed class GatedContentStream : IStorageContentStream

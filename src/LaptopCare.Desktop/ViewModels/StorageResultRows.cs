@@ -48,13 +48,15 @@ public sealed class DuplicateMemberRow : ObservableObject
 {
     private readonly Func<DuplicateMemberRow, bool, bool>? _setProposal;
     private bool _isProposedCandidate;
+    private bool _isProposalEditable;
 
     public DuplicateMemberRow(
         DuplicateGroup group,
         ScannedFile file,
         StringsCatalog catalog,
         DuplicateRecyclingPlan? plan = null,
-        Func<DuplicateMemberRow, bool, bool>? setProposal = null)
+        Func<DuplicateMemberRow, bool, bool>? setProposal = null,
+        bool proposalEditingEnabled = true)
     {
         File = file;
         Plan = plan;
@@ -64,6 +66,7 @@ public sealed class DuplicateMemberRow : ObservableObject
         SizeText = catalog.FormatBytes(file.LogicalBytes);
         StatusText = catalog.FolderDuplicateComparisonText(group.ComparisonStatus);
         CanPropose = plan is { CanPropose: true } && file.Identity is not null;
+        _isProposalEditable = CanPropose && proposalEditingEnabled;
         ProposalCheckboxName = catalog.FolderDuplicatePlanCheckboxName(file);
         _isProposedCandidate = plan?.IsProposed(group.Index, file) ?? false;
         _setProposal = setProposal;
@@ -84,6 +87,22 @@ public sealed class DuplicateMemberRow : ObservableObject
     public string StatusText { get; }
 
     public bool CanPropose { get; }
+
+    public bool IsProposalEditable
+    {
+        get => _isProposalEditable;
+        private set
+        {
+            if (_isProposalEditable != value)
+            {
+                _isProposalEditable = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public void SetProposalEditingEnabled(bool enabled) =>
+        IsProposalEditable = CanPropose && enabled;
 
     public string ProposalCheckboxName { get; }
 

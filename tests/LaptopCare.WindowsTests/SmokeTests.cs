@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
+using LaptopCare.Application.Abstractions;
 using LaptopCare.Application.Models;
 using LaptopCare.Application.Services;
 using LaptopCare.Core.Actions;
@@ -299,6 +300,83 @@ public sealed class SmokeTests
         Assert.All(viewModel.Storage.DuplicateRows, item => Assert.False(item.IsProposedCandidate));
         Assert.False(viewModel.Storage.HasProposalNotice);
         Assert.Contains("No copies are marked", viewModel.Storage.DuplicatePlanSummaryText);
+        reportRow.IsProposedCandidate = true;
+        Assert.True(reportRow.IsProposedCandidate);
+        PumpDispatcher();
+        var proposalCheckBoxes = FindVisualChildren<CheckBox>(planGrid!)
+            .Where(box => box.DataContext is DuplicateMemberRow)
+            .ToDictionary(box => ((DuplicateMemberRow)box.DataContext).FullPath);
+        var reportCheckBox = proposalCheckBoxes[reportPath];
+        var copyCheckBox = proposalCheckBoxes[copyPath];
+        Assert.True(reportCheckBox.IsEnabled);
+        Assert.True(copyCheckBox.IsEnabled);
+        Assert.True(reportCheckBox.IsChecked ?? false);
+        Assert.False(copyCheckBox.IsChecked ?? true);
+
+        // While a check is active, proposal editing is disabled and rejected in the callback.
+        var openStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseOpen = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        storageFileSystem.ContentOpenHandler = (_, _, _) =>
+        {
+            openStarted.TrySetResult();
+            return new GatedContentStream(releaseOpen.Task, reportContent);
+        };
+        var activeCheck = viewModel.Storage.CheckProposalAsync();
+        WaitWithDispatcher(openStarted.Task, "proposal check start");
+        PumpDispatcher();
+        Assert.True(viewModel.Storage.IsRevalidating);
+        Assert.False(viewModel.Storage.CanEditDuplicatePlan);
+        Assert.False(viewModel.Storage.CanClearProposals);
+        Assert.False(reportCheckBox.IsEnabled);
+        Assert.False(copyCheckBox.IsEnabled);
+        copyRow.IsProposedCandidate = true;
+        Assert.False(copyRow.IsProposedCandidate);
+        reportRow.IsProposedCandidate = false;
+        Assert.True(reportRow.IsProposedCandidate);
+        copyCheckBox.IsChecked = true;
+        reportCheckBox.IsChecked = false;
+        PumpDispatcher();
+        Assert.False(copyRow.IsProposedCandidate);
+        Assert.False(copyCheckBox.IsChecked ?? true);
+        Assert.True(reportRow.IsProposedCandidate);
+        Assert.True(reportCheckBox.IsChecked ?? false);
+        Assert.Single(viewModel.Storage.DuplicateRows, item => item.IsProposedCandidate);
+        releaseOpen.SetResult();
+        WaitWithDispatcher(activeCheck, "active proposal revalidation");
+        storageFileSystem.ContentOpenHandler = null;
+        PumpDispatcher();
+        Assert.False(viewModel.Storage.IsRevalidating);
+        Assert.True(viewModel.Storage.CanEditDuplicatePlan);
+        Assert.True(reportCheckBox.IsEnabled);
+        Assert.True(copyCheckBox.IsEnabled);
+        Assert.Equal(localization.Current.FolderDuplicateRevalidationOutcomePassed, viewModel.Storage.RevalidationOutcomeText);
+
+        // Cancelling restores editing and reports a distinct cancelled result.
+        var cancelStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancelGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        storageFileSystem.ContentOpenHandler = (_, _, _) =>
+        {
+            cancelStarted.TrySetResult();
+            return new GatedContentStream(cancelGate.Task, reportContent);
+        };
+        var cancelledCheck = viewModel.Storage.CheckProposalAsync();
+        WaitWithDispatcher(cancelStarted.Task, "cancellation check start");
+        PumpDispatcher();
+        Assert.True(viewModel.Storage.IsRevalidating);
+        Assert.False(reportCheckBox.IsEnabled);
+        viewModel.Storage.CancelRevalidationCommand.Execute(null);
+        WaitWithDispatcher(cancelledCheck, "cancelled proposal revalidation");
+        cancelGate.TrySetResult();
+        storageFileSystem.ContentOpenHandler = null;
+        PumpDispatcher();
+        Assert.False(viewModel.Storage.IsRevalidating);
+        Assert.True(viewModel.Storage.CanEditDuplicatePlan);
+        Assert.True(reportCheckBox.IsEnabled);
+        Assert.True(copyCheckBox.IsEnabled);
+        Assert.Equal(localization.Current.FolderDuplicateRevalidationOutcomeCancelled, viewModel.Storage.RevalidationOutcomeText);
+        reportRow.IsProposedCandidate = false;
+        Assert.False(reportRow.IsProposedCandidate);
+        Assert.False(viewModel.Storage.HasRevalidationResult);
         reportRow.IsProposedCandidate = true;
         Assert.True(reportRow.IsProposedCandidate);
 
@@ -649,6 +727,24 @@ public sealed class SmokeTests
         return null;
     }
 
+    private static List<T> FindVisualChildren<T>(DependencyObject parent)
+        where T : DependencyObject
+    {
+        var results = new List<T>();
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child is T match)
+            {
+                results.Add(match);
+            }
+
+            results.AddRange(FindVisualChildren<T>(child));
+        }
+
+        return results;
+    }
+
     private static void PumpDispatcher()
     {
         var frame = new DispatcherFrame();
@@ -656,5 +752,80 @@ public sealed class SmokeTests
             DispatcherPriority.Background,
             new Action(() => frame.Continue = false));
         Dispatcher.PushFrame(frame);
+    }
+
+    private sealed class GatedContentStream : IStorageContentStream
+    {
+        private readonly MemoryStream _inner;
+        private readonly GatedStream _stream;
+
+        public GatedContentStream(Task gate, byte[] content)
+        {
+            _inner = new MemoryStream(content, writable: false);
+            _stream = new GatedStream(_inner, gate);
+        }
+
+        public Stream Content => _stream;
+
+        public void VerifyUnchanged()
+        {
+        }
+
+        public void Dispose()
+        {
+            _inner.Dispose();
+        }
+    }
+
+    private sealed class GatedStream : Stream
+    {
+        private readonly Stream _inner;
+        private readonly Task _gate;
+
+        public GatedStream(Stream inner, Task gate)
+        {
+            _inner = inner;
+            _gate = gate;
+        }
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (_gate.IsCompleted)
+            {
+                return _inner.ReadAsync(buffer, cancellationToken);
+            }
+
+            return WaitAndReadAsync(buffer, cancellationToken);
+        }
+
+        private async ValueTask<int> WaitAndReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
+        {
+            await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            return await _inner.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            _gate.GetAwaiter().GetResult();
+            return _inner.Read(buffer, offset, count);
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new InvalidOperationException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new InvalidOperationException();
     }
 }

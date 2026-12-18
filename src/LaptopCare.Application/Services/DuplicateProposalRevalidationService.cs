@@ -57,8 +57,11 @@ public sealed class DuplicateProposalRevalidationService
 
         try
         {
+            // Capture on the calling thread so the worker never enumerates mutable
+            // plan selections or reads a changing selection version.
+            var request = CaptureRequest(plan);
             return await Task.Run(
-                    () => RevalidateCoreAsync(plan, cancellationToken),
+                    () => RevalidateCoreAsync(request, cancellationToken),
                     CancellationToken.None)
                 .ConfigureAwait(false);
         }
@@ -69,15 +72,11 @@ public sealed class DuplicateProposalRevalidationService
     }
 
     private async Task<DuplicateRevalidationResult> RevalidateCoreAsync(
-        DuplicateRecyclingPlan plan,
+        DuplicateRevalidationRequest request,
         CancellationToken cancellationToken)
     {
         var startedAt = _clock.UtcNow;
-        var discoveryResult = plan.Result;
-        var selectionVersion = plan.SelectionVersion;
-        var root = discoveryResult.RootPath;
-
-        var affectedGroups = CaptureAffectedGroups(plan);
+        var affectedGroups = request.Groups;
 
         if (cancellationToken.IsCancellationRequested)
         {
@@ -85,12 +84,10 @@ public sealed class DuplicateProposalRevalidationService
                 .Select(group => new DuplicateRevalidationGroupResult(
                     group.GroupIndex,
                     DuplicateRevalidationGroupOutcome.Skipped,
-                    group.Candidates.Length))
+                    group.ProposedCandidates.Count))
                 .ToArray();
             return BuildResult(
-                plan,
-                discoveryResult,
-                selectionVersion,
+                request,
                 DuplicateRevalidationOutcome.Cancelled,
                 startedAt,
                 cancelledGroups);
@@ -106,11 +103,11 @@ public sealed class DuplicateProposalRevalidationService
                 results.Add(new DuplicateRevalidationGroupResult(
                     affected.GroupIndex,
                     DuplicateRevalidationGroupOutcome.Skipped,
-                    affected.Candidates.Length));
+                    affected.ProposedCandidates.Count));
                 continue;
             }
 
-            var groupResult = await RevalidateGroupAsync(affected, root, cancellationToken)
+            var groupResult = await RevalidateGroupAsync(affected, request.RootPath, cancellationToken)
                 .ConfigureAwait(false);
             results.Add(groupResult);
             if (groupResult.Outcome == DuplicateRevalidationGroupOutcome.Cancelled)
@@ -126,49 +123,54 @@ public sealed class DuplicateProposalRevalidationService
                 : DuplicateRevalidationOutcome.Passed;
 
         return BuildResult(
-            plan,
-            discoveryResult,
-            selectionVersion,
+            request,
             outcome,
             startedAt,
             results.ToArray());
     }
 
-    private static List<AffectedGroup> CaptureAffectedGroups(DuplicateRecyclingPlan plan)
+    private static DuplicateRevalidationRequest CaptureRequest(DuplicateRecyclingPlan plan)
     {
+        var discoveryResult = plan.Result;
+        var selectionVersion = plan.SelectionVersion;
         var selectedByGroup = plan.SelectedCandidates
             .GroupBy(candidate => candidate.GroupIndex)
             .OrderBy(group => group.Key)
             .ToArray();
-        var affected = new List<AffectedGroup>(selectedByGroup.Length);
-        foreach (var selected in selectedByGroup)
+        var affected = new DuplicateRevalidationGroupRequest[selectedByGroup.Length];
+        for (var index = 0; index < selectedByGroup.Length; index++)
         {
-            var group = plan.Result.Groups.FirstOrDefault(candidate => candidate.Index == selected.Key);
-            if (group is null)
+            var selected = selectedByGroup[index];
+            var candidates = selected.Select(item => item.File).ToArray();
+            var group = discoveryResult.Groups.FirstOrDefault(candidate => candidate.Index == selected.Key);
+            ScannedFile? comparisonCopy = null;
+            if (group is not null)
             {
-                affected.Add(new AffectedGroup(selected.Key, selected.Select(item => item.File).ToArray(), null));
-                continue;
+                var candidateIdentities = candidates
+                    .Where(file => file.Identity is not null)
+                    .Select(file => file.Identity!.Value)
+                    .ToHashSet();
+                comparisonCopy = group.Files.FirstOrDefault(file =>
+                    file.Identity is { } identity &&
+                    !candidateIdentities.Contains(identity));
             }
 
-            var candidateIdentities = selected
-                .Select(item => item.File.Identity)
-                .Where(identity => identity is not null)
-                .Select(identity => identity!.Value)
-                .ToHashSet();
-            var comparisonCopy = group.Files.FirstOrDefault(file =>
-                file.Identity is { } identity &&
-                !candidateIdentities.Contains(identity));
-            affected.Add(new AffectedGroup(
+            affected[index] = new DuplicateRevalidationGroupRequest(
                 selected.Key,
-                selected.Select(item => item.File).ToArray(),
-                comparisonCopy));
+                Array.AsReadOnly(candidates),
+                comparisonCopy);
         }
 
-        return affected;
+        return new DuplicateRevalidationRequest(
+            plan,
+            discoveryResult,
+            selectionVersion,
+            discoveryResult.RootPath,
+            Array.AsReadOnly(affected));
     }
 
     private async Task<DuplicateRevalidationGroupResult> RevalidateGroupAsync(
-        AffectedGroup affected,
+        DuplicateRevalidationGroupRequest affected,
         string root,
         CancellationToken cancellationToken)
     {
@@ -177,18 +179,18 @@ public sealed class DuplicateProposalRevalidationService
             return new DuplicateRevalidationGroupResult(
                 affected.GroupIndex,
                 DuplicateRevalidationGroupOutcome.Failed,
-                affected.Candidates.Length,
+                affected.ProposedCandidates.Count,
                 DuplicateRevalidationFailureReason.NoComparisonCopy);
         }
 
-        foreach (var candidate in affected.Candidates)
+        foreach (var candidate in affected.ProposedCandidates)
         {
             if (cancellationToken.IsCancellationRequested)
             {
                 return new DuplicateRevalidationGroupResult(
                     affected.GroupIndex,
                     DuplicateRevalidationGroupOutcome.Cancelled,
-                    affected.Candidates.Length);
+                    affected.ProposedCandidates.Count);
             }
 
             var precheck = ValidateExpectedFile(candidate, root);
@@ -226,7 +228,7 @@ public sealed class DuplicateProposalRevalidationService
                 return new DuplicateRevalidationGroupResult(
                     affected.GroupIndex,
                     DuplicateRevalidationGroupOutcome.Cancelled,
-                    affected.Candidates.Length);
+                    affected.ProposedCandidates.Count);
             }
 
             if (comparison.FailureReason != DuplicateRevalidationFailureReason.None)
@@ -245,25 +247,25 @@ public sealed class DuplicateProposalRevalidationService
                 return new DuplicateRevalidationGroupResult(
                     affected.GroupIndex,
                     DuplicateRevalidationGroupOutcome.Cancelled,
-                    affected.Candidates.Length);
+                    affected.ProposedCandidates.Count);
             }
         }
 
         return new DuplicateRevalidationGroupResult(
             affected.GroupIndex,
             DuplicateRevalidationGroupOutcome.Passed,
-            affected.Candidates.Length);
+            affected.ProposedCandidates.Count);
     }
 
     private static DuplicateRevalidationGroupResult Failed(
-        AffectedGroup affected,
+        DuplicateRevalidationGroupRequest affected,
         DuplicateRevalidationFailureReason reason,
         DuplicateRevalidationRole? role,
         string? path) =>
         new(
             affected.GroupIndex,
             DuplicateRevalidationGroupOutcome.Failed,
-            affected.Candidates.Length,
+            affected.ProposedCandidates.Count,
             reason,
             role,
             path);
@@ -457,25 +459,18 @@ public sealed class DuplicateProposalRevalidationService
         }, role);
 
     private DuplicateRevalidationResult BuildResult(
-        DuplicateRecyclingPlan plan,
-        DuplicateDiscoveryResult discoveryResult,
-        long selectionVersion,
+        DuplicateRevalidationRequest request,
         DuplicateRevalidationOutcome outcome,
         DateTimeOffset startedAt,
         IReadOnlyList<DuplicateRevalidationGroupResult> groups) =>
         new(
-            plan,
-            discoveryResult,
-            selectionVersion,
+            request.Plan,
+            request.DiscoveryResult,
+            request.SelectionVersion,
             outcome,
             startedAt,
             _clock.UtcNow,
             groups);
-
-    private sealed record AffectedGroup(
-        int GroupIndex,
-        ScannedFile[] Candidates,
-        ScannedFile? ComparisonCopy);
 
     private readonly record struct ByteCompareOutcome(
         DuplicateRevalidationFailureReason FailureReason,
