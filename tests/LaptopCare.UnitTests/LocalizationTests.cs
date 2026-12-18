@@ -173,6 +173,51 @@ public sealed class LocalizationTests
     }
 
     [Fact]
+    public void InstalledAppsHandoffGuidance_ExplainsOwnershipLimitsAndOfflineStepsInBothLanguages()
+    {
+        var english = new StringsCatalog(English);
+        var french = new StringsCatalog(French);
+
+        var englishGuidance = string.Join(
+            " ",
+            english.ActionTitle(MaintenanceActionId.OpenInstalledApps),
+            english.ActionDescription(MaintenanceActionId.OpenInstalledApps),
+            english.ActionSteps(MaintenanceActionId.OpenInstalledApps),
+            english.SoftwareUninstallNote);
+        var frenchGuidance = string.Join(
+            " ",
+            french.ActionTitle(MaintenanceActionId.OpenInstalledApps),
+            french.ActionDescription(MaintenanceActionId.OpenInstalledApps),
+            french.ActionSteps(MaintenanceActionId.OpenInstalledApps),
+            french.SoftwareUninstallNote);
+
+        Assert.Contains("Windows", englishGuidance, StringComparison.Ordinal);
+        Assert.Contains("Installed apps", englishGuidance, StringComparison.Ordinal);
+        Assert.Contains("cannot verify", englishGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("space recovered", englishGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("no general undo", englishGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Settings", english.ActionSteps(MaintenanceActionId.OpenInstalledApps), StringComparison.Ordinal);
+        Assert.Contains("does not record file paths, application names", english.Get("Activity.HistoryNote"), StringComparison.Ordinal);
+
+        Assert.Contains("Windows", frenchGuidance, StringComparison.Ordinal);
+        Assert.Contains("Applications installées", frenchGuidance, StringComparison.Ordinal);
+        Assert.Contains("ne peut pas vérifier", frenchGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("espace récupéré", frenchGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("annulation générale", frenchGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Paramètres", french.ActionSteps(MaintenanceActionId.OpenInstalledApps), StringComparison.Ordinal);
+        Assert.Contains("les noms d’applications", french.Get("Activity.HistoryNote"), StringComparison.Ordinal);
+
+        foreach (var guidance in new[] { englishGuidance, frenchGuidance })
+        {
+            Assert.DoesNotContain("UninstallString", guidance, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("QuietUninstallString", guidance, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("msiexec", guidance, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("powershell", guidance, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("cmd.exe", guidance, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
     public void UnknownKeyReturnsKeyAndUnknownCultureFallsBackToEnglish()
     {
         Assert.Equal("missing.key", Strings.Get("missing.key", English));

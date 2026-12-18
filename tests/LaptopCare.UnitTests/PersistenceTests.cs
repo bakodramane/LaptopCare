@@ -1,9 +1,12 @@
 using LaptopCare.Application.Abstractions;
+using LaptopCare.Application.Models;
 using LaptopCare.Application.Persistence;
 using LaptopCare.Core.Activity;
 using LaptopCare.Core.Actions;
 using LaptopCare.Core.Diagnostics;
 using LaptopCare.Core.Localization;
+using LaptopCare.Application.Services;
+using LaptopCare.UnitTests.Fakes;
 using Xunit;
 
 namespace LaptopCare.UnitTests;
@@ -126,6 +129,32 @@ public sealed class PersistenceTests : IDisposable
         Assert.DoesNotContain("cleanmgr", json, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("path", json, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("command", json, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task InstalledAppsHandoff_WritesOnlyStructuredRedactedOutcome()
+    {
+        var path = PathFor("activity.json");
+        var store = new JsonActivityStore(path);
+        var launcher = new FakePlatformLauncher();
+        var service = new MaintenanceActionService(launcher, store, new FakeClock());
+
+        var result = await service.InvokeAsync(MaintenanceActionId.OpenInstalledApps);
+
+        Assert.Equal(LaunchStatus.Opened, result.Launch.Status);
+        Assert.Equal(ActivityOutcome.OpenedSettings, result.Outcome);
+        Assert.Equal(new[] { LaunchTarget.AppsFeaturesSettings }, launcher.Calls);
+        var json = await File.ReadAllTextAsync(path);
+        Assert.Contains("openInstalledApps", json, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("openedSettings", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("ms-settings", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("appsfeatures", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("uninstallstring", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("quietuninstallstring", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("registry", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("displayname", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("publisher", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("estimatedsize", json, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

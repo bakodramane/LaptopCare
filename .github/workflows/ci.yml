@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-      - freebuff/installed-software-inventory
+      - freebuff/phase4-installed-apps-handoff
   pull_request:
 
 permissions:
