@@ -390,7 +390,9 @@ public sealed class SmokeTests
         Assert.False(viewModel.Storage.HasDuplicateResult);
         Assert.False(viewModel.Storage.HasDuplicatePlan);
         Assert.False(viewModel.Storage.CanEditDuplicatePlan);
+        Assert.Empty(viewModel.Storage.DuplicateRows);
         Assert.Equal(string.Empty, viewModel.Storage.DuplicatePlanSummaryText);
+        staleRow.SyncProposalState();
         staleRow.IsProposedCandidate = true;
         Assert.False(staleRow.IsProposedCandidate);
 
@@ -411,6 +413,8 @@ public sealed class SmokeTests
         var partialRow = viewModel.Storage.DuplicateRows[0];
         partialRow.IsProposedCandidate = true;
         Assert.False(partialRow.IsProposedCandidate);
+        staleRow.IsProposedCandidate = true;
+        Assert.False(staleRow.IsProposedCandidate);
         Assert.Contains("No copies are marked", viewModel.Storage.DuplicatePlanSummaryText);
         Assert.False(viewModel.Storage.ClearProposedCommand.CanExecute(null));
 

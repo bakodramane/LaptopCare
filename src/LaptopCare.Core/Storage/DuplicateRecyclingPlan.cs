@@ -144,7 +144,7 @@ public sealed class DuplicateRecyclingPlanSession
     {
         if (result is null)
         {
-            Current = null;
+            Clear();
             return;
         }
 
@@ -153,8 +153,13 @@ public sealed class DuplicateRecyclingPlanSession
             return;
         }
 
+        Current?.Clear();
         Current = new DuplicateRecyclingPlan(result);
     }
 
-    public void Clear() => Current = null;
+    public void Clear()
+    {
+        Current?.Clear();
+        Current = null;
+    }
 }

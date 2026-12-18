@@ -162,6 +162,7 @@ public sealed class DuplicateRecyclingPlanTests
         session.SetResult(newResult);
 
         var newPlan = Assert.IsType<DuplicateRecyclingPlan>(session.Current);
+        Assert.Equal(0, firstPlan.SelectedCount);
         Assert.NotSame(firstPlan, newPlan);
         Assert.NotSame(result, newPlan.Result);
         Assert.Equal(0, newPlan.SelectedCount);
