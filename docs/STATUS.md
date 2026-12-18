@@ -1,8 +1,8 @@
 # Status
 
 **Last updated:** 2026-12-18
-**Branch:** `freebuff/windows-validation-milestone` (base `main` @ `47e9eb6`, PR #9 merge)
-**Current increment:** Phases 0 and 1 are complete. The read-only Phase 2 increments (folder storage analysis and duplicate discovery), Phase 3 read-only installed software inventory (PR #5), the first two Phase 4 increments (supervised handoff to Windows Installed apps, PR #6; read-only duplicate review and proposed recycling plan, PR #7) and the third Phase 4 increment (explicit read-only revalidation of the proposed plan, PR #8; concurrency fix in PR #9) are implemented. This branch is a Windows validation milestone: no native Windows desktop or VM is available here, so it records blocked interactive checks, completes code/test review and automated validation, and fixes two defects found during review. There is still no deletion, recycling, direct uninstall execution, registry write, installer or signed release.
+**Branch:** `freebuff/duplicate-discovery-partial-read-hardening` (base `main` @ `b3d7085`, PR #10 merge)
+**Current increment:** Phases 0 and 1 are complete. The read-only Phase 2 increments (folder storage analysis and duplicate discovery), Phase 3 read-only installed software inventory (PR #5), the first two Phase 4 increments (supervised handoff to Windows Installed apps, PR #6; read-only duplicate review and proposed recycling plan, PR #7) and the third Phase 4 increment (explicit read-only revalidation of the proposed plan, PR #8; concurrency fix in PR #9; partial-read and narrow-window fixes in PR #10) are implemented. This branch hardens the original duplicate-discovery pipeline against the same legal partial-read mismatch confirmed in revalidation: the defect was reproduced with a regression first, fixed through a shared bounded chunk reader, and covered with public-workflow tests. Native Windows interactive checks remain blocked/unrun. There is still no deletion, recycling, direct uninstall execution, registry write, installer or signed release.
 
 ## Completed
 
@@ -75,7 +75,7 @@
 - **Immutable request snapshot**: `DuplicateProposalRevalidationService.RevalidateAsync` captures `DuplicateRevalidationRequest` on the calling thread before `Task.Run`. The request contains the exact plan and discovery result instances, selection version, root path, proposed candidate references and one unselected comparison copy per affected group. The worker reads only that snapshot and never enumerates `DuplicateRecyclingPlan.SelectedCandidates`. Existing stale-result rejection, cancellation, overlap gate, bounded streams/buffers, disposal and keep-one rules are preserved.
 - **Regression tests**: portable `DuplicateRevalidationTests` adds a controlled-clock test that blocks the worker before content access, mutates the plan after capture, proves the worker still uses the captured snapshot and proves the old selection version is rejected by the session. Windows `SmokeTests` uses a gated content stream to verify actual proposal check boxes are disabled during a check, attempted row and check box edits are rejected without changing effective state, editing returns after completion, cancellation reports `Cancelled` and restores editing, and check results stay invalidated on later selection changes. No test recycles, deletes or modifies user files.
 
-### Windows validation milestone (this branch, 2026-12-18)
+### Windows validation milestone (PR #10 branch, 2026-12-18)
 
 - **Environment check**: the workspace is Ubuntu Linux (`Linux ... x86_64`). No native Windows desktop or VM tool, PowerShell, Wine, QEMU, VMware/VirtualBox CLI or Docker was available. No interactive Windows check was executed. Linux cross-builds and Windows CI do not establish interactive GUI behaviour, so manual checks are blocked, not passed.
 - **Code and test review**: reviewed the proposal check box and keep-one flow, edit lock and rejected edits, cancellation and restored editing, plan/check invalidation, revalidation failures and handle disposal, installed-software normalization/alias/scope/view handling, the fixed Installed apps handoff and activity outcome, and English/French layout and accessibility hooks. Keep-one enforcement, busy rejection, cancellation restoration, invalidation, inventory normalization and the fixed handoff mapping were already correct under automated tests. Two defects were confirmed and fixed:
@@ -84,18 +84,33 @@
 - **Test strengthening**: the overlap regression test now reuses the same `StorageAnalysisService` gate after the first check, so a rerun proves the shared operation gate was released rather than only that overlap was rejected.
 - **Manual check record**: all checklist items 1–56 remain **blocked/unrun** because no interactive Windows environment is available. The priority groups and their exact steps/expected outcomes are recorded in the validation run record in [MANUAL_CHECKS.md](MANUAL_CHECKS.md). No manual check was marked passed.
 
+### Duplicate discovery partial-read hardening (this branch, 2026-12-18)
+
+- **Finding disposition: confirmed and fixed.** PR #10 fixed legal partial-read handling in proposal revalidation, not in duplicate discovery. `DuplicateDiscoveryService.CompareAsync` still compared one raw `ReadAsync` byte count from each stream and treated different counts as different content, so two identical files whose streams returned uneven short reads produced no confirmed group. The sorted pipeline itself, `Sha256FileHashProvider` (which appends the actual bytes returned by each read), collision subgroup partitioning, hard-link deduplication and empty-file handling were reviewed: only the byte-for-byte comparison had the defect. Reproduced before the fix through `DiscoverAsync` with deterministic 7-byte and 11-byte maximum reads: content lengths 65,536, 65,537 and 131,085 bytes failed with an empty group collection; 0 and 1 byte passed. After the fix all cases pass.
+- **Fix**: extracted the bounded chunk fill into internal `BoundedContentReader.ReadChunkAsync` in Application and used it in both `DuplicateDiscoveryService` and `DuplicateProposalRevalidationService` (removing the private duplicate). Each chunk fills up to 64 KiB or end of stream before bytes are compared. Discovery still wraps each side's reads in its own error handler, so failed-file attribution and skip reasons are unchanged; revalidation role attribution is unchanged. Unequal actual lengths, mismatches near boundaries, changed-handle verification failures, read failures, cancellation, stream disposal, bounded concurrency and the shared operation gate keep their existing behaviour. No filesystem write, recycle, deletion or new feature was added.
+- **Regression coverage** (portable `DuplicateDiscoveryTests`, public `DiscoverAsync` workflow): uneven partial reads at 0, 1, exact 64 KiB, 64 KiB + 1 and two buffers + 13 bytes; content mismatches one byte before, at and one byte after the 64 KiB boundary with a forced hash collision; unequal actual stream lengths with a forced hash collision; a read failure during byte comparison that skips the failed file and disposes both streams; and cancellation during partial-read comparison that returns `Cancelled` and disposes streams. Existing hash-collision subgroup, hard-link, empty-file, change-during-reading, cancellation, overlap and buffer-bound tests are retained.
+- **Limits**: the new regression tests use deterministic synthetic streams. Native Windows interactive checks and real shared-read/provider behaviour remain blocked or unverified as listed below; passing CI does not complete manual checks.
+
 ## Validation actually run (Linux, .NET SDK 10.0.405)
 
 | Command | Result |
 |---|---|
 | `dotnet build --configuration Release --no-restore` | Passed: 0 warnings, 0 errors |
-| `dotnet test tests/LaptopCare.UnitTests/LaptopCare.UnitTests.csproj --configuration Release --no-build` | **Passed: 188, Failed: 0, Skipped: 0** |
+| `dotnet test tests/LaptopCare.UnitTests/LaptopCare.UnitTests.csproj --configuration Release --no-build` | **Passed: 199, Failed: 0, Skipped: 0** |
 
 - Windows tests, fixtures and the WPF STA smoke test cannot run on Linux; they ran in Windows CI. No local or CI test recycles, deletes or modifies user files.
 
-### Windows CI validation
+### Duplicate discovery partial-read hardening CI
 
-- **Run 50343948380** on code head `ce98e6c633effddf42fb1ac08d021d6a1f3846da` (this branch): **success**.
+- **Run 50350353040** on code head `f4f11c0da3c19c64d67237bc01e62b9c6048d547` (this branch): **success**.
+  - **Linux job** `155325699558`: restore, Release build and 199 portable tests passed.
+  - **Windows job** `155325698683`: restore, Release build, 199 portable tests, Windows adapter/fixture tests and the WPF STA smoke test passed; self-contained win-x64 publish, ZIP creation and artefact upload succeeded.
+  - **CI artefact:** `laptopcare-win-x64-portable`, 62,071,250 bytes, artefact id `17251435604`, API digest `sha256:c73274eadffbb2ec40af0994bf7dd691d2435c33eec3461081a46069aad3d7bc`.
+  - The final documentation commit changes only documentation; CI on the final branch head is checked and reported in the task handover.
+
+### Windows validation milestone CI (PR #10)
+
+- **Run 50343948380** on code head `ce98e6c633effddf42fb1ac08d021d6a1f3846da` (PR #10 branch): **success**.
   - **Linux job** `155303530263`: restore, Release build and 188 portable tests passed.
   - **Windows job** `155303529767`: restore, Release build, 188 portable tests, Windows adapter/fixture tests and the WPF STA smoke test (including the new 683 × 344 DIP effective-work-area check) passed; self-contained win-x64 publish, ZIP creation and artefact upload succeeded.
   - **CI artefact:** `laptopcare-win-x64-portable`, 62,071,198 bytes, artefact id `17247648847`, API digest `sha256:e8320d37ec2dedda9a43966ba7551f152864ddf031d1baa8d632b21c9e100486`.
@@ -114,11 +129,12 @@
 
 ## Not verified (needs interactive Windows checks)
 
-- Interactive checks in [MANUAL_CHECKS.md](MANUAL_CHECKS.md) items 1–56 remain **blocked/unrun** because this validation milestone had no native Windows desktop or VM. All earlier checks, the revalidation checks 50–56, the duplicate plan checks 45–49, the installed-software checks 34–39, the handoff checks 40–44 and the layout/keyboard/accessibility checks are outstanding. No manual check passed in this milestone.
+- Interactive checks in [MANUAL_CHECKS.md](MANUAL_CHECKS.md) items 1–56 remain **blocked/unrun** because no native Windows desktop or VM is available in this environment. All earlier checks, the revalidation checks 50–56, the duplicate plan checks 45–49, the installed-software checks 34–39, the handoff checks 40–44 and the layout/keyboard/accessibility checks are outstanding. No manual check passed in this milestone.
 - Real-machine installed-software inventory coverage, the production `WindowsInstalledSoftwareRegistry` adapter against real registry keys, restricted-key behaviour, stale entries and comparison with Windows Settings remain unverified. Windows fixture tests use an in-memory registry abstraction only.
 - Interactive Windows uninstall handoff remains unverified: opening the real Installed apps page from LaptopCare, Windows ownership of selection/confirmation/uninstall, policy-blocked or unavailable Settings failure behaviour, offline manual steps, French/accessibility, and privacy in the real GUI have not been observed here.
 - Interactive duplicate plan and revalidation checks remain unverified: real check box operation, keyboard access to check/cancel buttons, accessible names, high contrast/200% scaling, French layout, passing/failing/cancelled/skipped presentation, cancellation responsiveness, disabled editing during a check and handle release in the real GUI have not been observed on Windows. Windows CI runs automated fixtures and the WPF STA smoke test only.
-- Windows automated filesystem fixtures use disposable local files only; real OneDrive/cloud-provider placeholder hydration, volume mount points on a test volume and interactive Explorer handoff remain unverified. The new Windows fixtures test the real reader on disposable local files but not real cloud placeholders or mid-check replacement races.
+- Windows automated filesystem fixtures use disposable local files only; real OneDrive/cloud-provider placeholder hydration, volume mount points on a test volume and interactive Explorer handoff remain unverified. The Windows fixtures test the real reader on disposable local files but not real cloud placeholders or mid-check replacement races.
+- The duplicate-discovery partial-read regression tests use deterministic synthetic streams. Real Windows sharing and short-read behaviour under contention was not exercised interactively; automated Windows fixtures still pass in CI.
 
 ## Known limitations and assumptions
 
@@ -132,18 +148,18 @@
 - Direct uninstall execution, queued uninstall, leftover cleanup and file recycling are not implemented. A future recycling writer requires fresh content and identity validation, path-replacement race handling, execution-time keep-one enforcement, partial-failure and cancellation policy, and recovery limits; none of these safeguards are implemented by the read-only plan or revalidation.
 - Duplicate discovery and folder analysis remain read-only with the earlier limitations: no deletion, recycling, original designation or guaranteed savings.
 - The UI remains English/French only; interactive GUI and accessibility checks are outstanding. The portable ZIP is an unsigned development artefact, not a signed release.
-- PR creation may not be possible from this environment (branch push through the connected Git integration works, but no `gh` client or GitHub token is available); if so, the compare URL is `https://github.com/bakodramane/LaptopCare/compare/main...freebuff/windows-validation-milestone?expand=1`.
+- PR creation may not be possible from this environment (branch push through the connected Git integration works, but no `gh` client or GitHub token is available); if so, the compare URL is `https://github.com/bakodramane/LaptopCare/compare/main...freebuff/duplicate-discovery-partial-read-hardening?expand=1`.
 - The 200% scaling layout changes passed an automated WPF sizing smoke test in Windows CI, but no human viewed the pages at 200% scaling, high contrast or in French. Automated sizing is not a substitute for the interactive checks in items 12, 24, 33, 38, 42, 49 and 55.
 
 ## Next concrete task
 
-Run the blocked interactive Windows checks on a disposable Windows 11 x64 VM with a standard account, starting with the six priority groups recorded in [MANUAL_CHECKS.md](MANUAL_CHECKS.md): proposal check boxes and edit lock; plan/check invalidation; revalidation against changed, missing, unreadable and replaced disposable files; production installed-software coverage against Windows Settings; the Installed apps handoff and activity outcome; and English/French layout, keyboard, accessible names, high contrast, 200% scaling and 1366 × 768. Record each as passed, failed, blocked or unrun with evidence, and fix only confirmed defects with regression tests. Do not start a recycling writer or direct uninstall execution until the prerequisites in `docs/DECISIONS.md` are designed, implemented and tested with their own safety, recovery and validation work. Passing the current checks would not establish readiness for recycling execution.
+Maintainer reviews and merges the duplicate-discovery partial-read hardening PR when satisfied. Then run the blocked interactive Windows checks on a disposable Windows 11 x64 VM with a standard account, starting with the six priority groups recorded in [MANUAL_CHECKS.md](MANUAL_CHECKS.md): proposal check boxes and edit lock; plan/check invalidation; revalidation against changed, missing, unreadable and replaced disposable files; production installed-software coverage against Windows Settings; the Installed apps handoff and activity outcome; and English/French layout, keyboard, accessible names, high contrast, 200% scaling and 1366 × 768. Record each as passed, failed, blocked or unrun with evidence, and fix only confirmed defects with regression tests. Do not start a recycling writer or direct uninstall execution until the prerequisites in `docs/DECISIONS.md` are designed, implemented and tested with their own safety, recovery and validation work. Passing the current checks would not establish readiness for recycling execution.
 
 ## Git and persistence
 
-- Feature branch `freebuff/windows-validation-milestone` is based on `main` (`47e9eb6`, PR #9 merge); `main` was not changed.
-- This branch's code commit is `ce98e6c633effddf42fb1ac08d021d6a1f3846da`; its Windows CI run `50343948380` passed on Linux and Windows. The final documentation commit is recorded in the task handover.
-- The previous PR #9 branch `freebuff/phase4-revalidation-concurrency-fix` was merged at `47e9eb6`.
+- Feature branch `freebuff/duplicate-discovery-partial-read-hardening` is based on `main` (`b3d7085`, PR #10 merge); `main` was not changed.
+- This branch's code commit is `f4f11c0da3c19c64d67237bc01e62b9c6048d547`; its Windows CI run `50350353040` passed on Linux and Windows. The final documentation commit is recorded in the task handover.
+- The previous PR #10 branch `freebuff/windows-validation-milestone` was merged at `b3d7085`; PR #9 `freebuff/phase4-revalidation-concurrency-fix` was merged at `47e9eb6`.
 - Local `artifacts/` is ignored by Git; CI uploads the portable ZIP as an artefact.
 
 ## How to resume
