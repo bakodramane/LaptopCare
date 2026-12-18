@@ -84,7 +84,11 @@
 
 ### Windows CI validation
 
-- **Current branch Windows CI result** is recorded in the task handover after the push; Windows smoke coverage for the concurrency fix cannot run on Linux.
+- **Run 50312749751** on code head `10db5c83bfe265a946283dbc00e3afd817e59e3b` (branch push): **success**.
+  - **Linux job** `155194925422`: restore, Release build and 187 portable tests passed.
+  - **Windows job** `155194925826`: restore, Release build, 187 portable tests, Windows adapter/fixture tests and the WPF STA smoke test (including the new active-check editing and snapshot coverage) passed; self-contained win-x64 publish, ZIP creation and artefact upload succeeded.
+  - **CI artefact:** `laptopcare-win-x64-portable`, 62,070,643 bytes, artefact id `17234880246`, API digest `sha256:a00f18d6a767ae76ee01965c1b33dbfb3f8810c6f592b7fd1b26adc03b3a2889`.
+  - The final documentation commit changes only documentation; CI on the final branch head is checked and reported in the task handover.
 - **PR #8 code run 50302388280** on code head `d064ec21c5a8fe5fecae48d2f110f30c9aea03b7` (branch push): **success**.
   - **Linux job** `155159413142`: restore, Release build and 186 portable tests passed.
   - **Windows job** `155159413473`: restore, Release build, 186 portable tests, Windows adapter/fixture tests including the new revalidation fixtures, and the WPF STA smoke test passed; self-contained win-x64 publish, ZIP creation and artefact upload succeeded.
