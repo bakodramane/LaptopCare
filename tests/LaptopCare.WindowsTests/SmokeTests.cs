@@ -627,7 +627,9 @@ public sealed class SmokeTests
         Assert.Equal(localization.Current.SoftwareColumnName, frenchSoftwareGrid!.Columns[0].Header?.ToString());
         Assert.Equal(localization.Current.SoftwareColumnInstalled, frenchSoftwareGrid.Columns[3].Header?.ToString());
         Assert.Equal(2, frenchSoftwareGrid.Items.Count);
-        Assert.Equal(localization.Current.SoftwareUninstallNote, uninstallNote!.Text);
+        var frenchUninstallNote = FindVisualChildByName<TextBlock>(window, "SoftwareUninstallNoteText");
+        Assert.NotNull(frenchUninstallNote);
+        Assert.Equal(localization.Current.SoftwareUninstallNote, frenchUninstallNote!.Text);
         Assert.Equal(localization.Current.ActionTitle(MaintenanceActionId.OpenInstalledApps), installedAppsAction.Title);
         Assert.Equal(localization.Current.ActionDescription(MaintenanceActionId.OpenInstalledApps), installedAppsAction.Description);
         Assert.Equal(localization.Current.ActionSteps(MaintenanceActionId.OpenInstalledApps), installedAppsAction.StepsText);
