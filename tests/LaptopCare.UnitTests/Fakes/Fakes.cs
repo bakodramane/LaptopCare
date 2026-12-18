@@ -86,7 +86,7 @@ public sealed class FakePlatformLauncher : IPlatformLauncher
 public sealed class FakeDiagnosticReportSaveBoundary : IDiagnosticReportSaveBoundary
 {
     public DiagnosticReportSaveSelection? NextSelection { get; set; } =
-        new("C:\\Temp\\LaptopCare-diagnostic-test.txt", false);
+        new("C:\\Temp\\LaptopCare-diagnostic-test.txt");
 
     public DiagnosticReportSaveStatus NextStatus { get; set; } = DiagnosticReportSaveStatus.Saved;
 
@@ -102,17 +102,25 @@ public sealed class FakeDiagnosticReportSaveBoundary : IDiagnosticReportSaveBoun
 
     public string? LastSuggestedFileName { get; private set; }
 
+    public string? LastOverwriteConfirmTitle { get; private set; }
+
+    public string? LastOverwriteConfirmMessage { get; private set; }
+
     public List<(DiagnosticReportSaveSelection Selection, string Content)> Saves { get; } = [];
 
     public DiagnosticReportSaveSelection? ChooseTarget(
         string dialogTitle,
         string filter,
-        string suggestedFileName)
+        string suggestedFileName,
+        string overwriteConfirmTitle,
+        string overwriteConfirmMessage)
     {
         ChooseCount++;
         LastDialogTitle = dialogTitle;
         LastFilter = filter;
         LastSuggestedFileName = suggestedFileName;
+        LastOverwriteConfirmTitle = overwriteConfirmTitle;
+        LastOverwriteConfirmMessage = overwriteConfirmMessage;
         if (NextSelection is { } selection)
         {
             OnChooseTarget?.Invoke(selection);

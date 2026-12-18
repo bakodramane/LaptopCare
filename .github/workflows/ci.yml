@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-      - freebuff/phase6-diagnostic-report-export
+      - freebuff/phase6-report-save-hardening
   pull_request:
 
 permissions:

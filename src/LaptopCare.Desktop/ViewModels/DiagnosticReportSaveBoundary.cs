@@ -1,4 +1,5 @@
 using System.IO;
+using System.Windows;
 using LaptopCare.Application.Abstractions;
 using LaptopCare.Application.Services;
 using Microsoft.Win32;
@@ -7,8 +8,9 @@ namespace LaptopCare.Desktop.ViewModels;
 
 /// <summary>
 /// Desktop implementation of the diagnostic report save boundary. The native Save
-/// dialog prompts before replacing an existing file; the writer also refuses an
-/// unconfirmed overwrite as a second guard.
+/// dialog selects the destination. If that destination exists when the dialog returns,
+/// an explicit localized confirmation grants overwrite consent for that exact path;
+/// declining leaves the selection unconfirmed and the writer refuses the overwrite.
 /// </summary>
 public sealed class WindowsDiagnosticReportSaveBoundary : IDiagnosticReportSaveBoundary
 {
@@ -17,7 +19,9 @@ public sealed class WindowsDiagnosticReportSaveBoundary : IDiagnosticReportSaveB
     public DiagnosticReportSaveSelection? ChooseTarget(
         string dialogTitle,
         string filter,
-        string suggestedFileName)
+        string suggestedFileName,
+        string overwriteConfirmTitle,
+        string overwriteConfirmMessage)
     {
         var dialog = new SaveFileDialog
         {
@@ -27,7 +31,7 @@ public sealed class WindowsDiagnosticReportSaveBoundary : IDiagnosticReportSaveB
             DefaultExt = ".txt",
             AddExtension = true,
             CheckPathExists = true,
-            OverwritePrompt = true,
+            OverwritePrompt = false,
         };
 
         if (dialog.ShowDialog() != true || string.IsNullOrWhiteSpace(dialog.FileName))
@@ -35,7 +39,31 @@ public sealed class WindowsDiagnosticReportSaveBoundary : IDiagnosticReportSaveB
             return null;
         }
 
-        return new DiagnosticReportSaveSelection(dialog.FileName, File.Exists(dialog.FileName));
+        var selection = new DiagnosticReportSaveSelection(dialog.FileName);
+        if (!File.Exists(selection.FilePath))
+        {
+            return selection;
+        }
+
+        var owner = System.Windows.Application.Current?.MainWindow;
+        var choice = owner is null
+            ? MessageBox.Show(
+                overwriteConfirmMessage,
+                overwriteConfirmTitle,
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning,
+                MessageBoxResult.No)
+            : MessageBox.Show(
+                owner,
+                overwriteConfirmMessage,
+                overwriteConfirmTitle,
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning,
+                MessageBoxResult.No);
+
+        return choice == MessageBoxResult.Yes
+            ? selection.ConfirmOverwrite()
+            : selection;
     }
 
     public DiagnosticReportSaveStatus Save(DiagnosticReportSaveSelection selection, string content) =>

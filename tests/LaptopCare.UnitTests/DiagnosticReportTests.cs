@@ -337,7 +337,7 @@ public sealed class DiagnosticReportTests
         {
             var writer = new DiagnosticReportFileWriter();
             var newPath = Path.Combine(directory, "summary.txt");
-            var selection = new DiagnosticReportSaveSelection(newPath, false);
+            var selection = new DiagnosticReportSaveSelection(newPath);
 
             Assert.Equal(DiagnosticReportSaveStatus.Saved, writer.Write(selection, "LaptopCare résumé\n"));
             var bytes = File.ReadAllBytes(newPath);
@@ -347,18 +347,18 @@ public sealed class DiagnosticReportTests
             var original = File.ReadAllText(newPath);
             Assert.Equal(
                 DiagnosticReportSaveStatus.OverwriteRequired,
-                writer.Write(new DiagnosticReportSaveSelection(newPath, false), "replacement"));
+                writer.Write(new DiagnosticReportSaveSelection(newPath), "replacement"));
             Assert.Equal(original, File.ReadAllText(newPath));
 
             Assert.Equal(
                 DiagnosticReportSaveStatus.Saved,
-                writer.Write(new DiagnosticReportSaveSelection(newPath, true), "confirmed replacement"));
+                writer.Write(new DiagnosticReportSaveSelection(newPath).ConfirmOverwrite(), "confirmed replacement"));
             Assert.Equal("confirmed replacement", File.ReadAllText(newPath));
 
             var missingDirectoryPath = Path.Combine(directory, "missing", "report.txt");
             Assert.Equal(
                 DiagnosticReportSaveStatus.WriteFailed,
-                writer.Write(new DiagnosticReportSaveSelection(missingDirectoryPath, false), "content"));
+                writer.Write(new DiagnosticReportSaveSelection(missingDirectoryPath), "content"));
         }
         finally
         {

@@ -179,7 +179,9 @@ public sealed class ActivityViewModel : PageViewModel
             var selection = _reportSaveBoundary.ChooseTarget(
                 catalog.Get("Report.SaveDialogTitle"),
                 catalog.Get("Report.SaveDialogFilter"),
-                suggestedFileName);
+                suggestedFileName,
+                catalog.Get("Report.OverwriteConfirmTitle"),
+                catalog.Get("Report.OverwriteConfirmMessage"));
             if (selection is null)
             {
                 _reportStatusKey = "Activity.ReportCancelled";

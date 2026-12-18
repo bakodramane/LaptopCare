@@ -374,7 +374,7 @@
   <data name="Activity.ReportCancelled" xml:space="preserve"><value>Exportation annulée. Aucun rapport n’a été enregistré.</value></data>
   <data name="Activity.ReportAccessDenied" xml:space="preserve"><value>Impossible d’enregistrer le résumé de diagnostic car l’accès à l’emplacement choisi a été refusé. Choisissez un autre emplacement.</value></data>
   <data name="Activity.ReportWriteFailed" xml:space="preserve"><value>Impossible d’enregistrer le résumé de diagnostic. Vérifiez que l’emplacement est disponible et dispose d’assez d’espace libre, puis réessayez.</value></data>
-  <data name="Activity.ReportOverwriteRequired" xml:space="preserve"><value>Un fichier portant ce nom existe déjà. Choisissez un autre nom ou confirmez le remplacement dans la boîte de dialogue Enregistrer.</value></data>
+  <data name="Activity.ReportOverwriteRequired" xml:space="preserve"><value>Un fichier portant ce nom existe déjà. Choisissez un autre nom ou confirmez le remplacement de ce fichier.</value></data>
   <data name="Report.Title" xml:space="preserve"><value>Résumé de diagnostic LaptopCare</value></data>
   <data name="Report.GeneratedByFormat" xml:space="preserve"><value>Généré par : {0} {1}</value></data>
   <data name="Report.ReportTimeFormat" xml:space="preserve"><value>Rapport généré (UTC) : {0}</value></data>
@@ -441,4 +441,6 @@
   <data name="Report.Activity.Entries" xml:space="preserve"><value>Entrées d’activité enregistrées : {0}</value></data>
   <data name="Report.SaveDialogTitle" xml:space="preserve"><value>Enregistrer le résumé de diagnostic</value></data>
   <data name="Report.SaveDialogFilter" xml:space="preserve"><value>Rapport texte (*.txt)|*.txt</value></data>
+  <data name="Report.OverwriteConfirmTitle" xml:space="preserve"><value>Remplacer le rapport existant ?</value></data>
+  <data name="Report.OverwriteConfirmMessage" xml:space="preserve"><value>Le fichier choisi existe déjà. Le remplacer par le nouveau résumé de diagnostic ? Le fichier existant reste inchangé si le remplacement échoue.</value></data>
 </root>
