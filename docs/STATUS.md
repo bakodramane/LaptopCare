@@ -120,6 +120,14 @@
   - **CI artefact:** `laptopcare-win-x64-portable`, 62,071,250 bytes, artefact id `17251435604`, API digest `sha256:c73274eadffbb2ec40af0994bf7dd691d2435c33eec3461081a46069aad3d7bc`.
   - The final documentation commit changes only documentation; CI on the final branch head is checked and reported in the task handover.
 
+### Recycling execution design CI
+
+- **Run 50361623987** on code and design head `e08ec7b0b04c29c56eefffa3304cb0f354ea6508` (this branch): **success**.
+  - **Linux job** `155364873286`: restore, Release build and 218 portable tests passed.
+  - **Windows job** `155364873745`: restore, Release build, 218 portable tests, Windows adapter/fixture tests and the WPF STA smoke test passed; self-contained win-x64 publish, ZIP creation and artefact upload succeeded.
+  - **CI artefact:** `laptopcare-win-x64-portable`, 62,083,639 bytes, artefact id `17255098406`, API digest `sha256:3e24754154597e79f636f2c32bca52d8ea78f09e46dc864389253c537a28860f`.
+  - This run is against the fake-boundary portable model only. It does not establish real Windows recycling execution safety or complete any manual Windows check. The final documentation commit changes only documentation; CI on the final branch head is checked and reported in the handover.
+
 ### Windows validation milestone CI (PR #10)
 
 - **Run 50343948380** on code head `ce98e6c633effddf42fb1ac08d021d6a1f3846da` (PR #10 branch): **success**.
@@ -171,7 +179,7 @@ Maintainer reviews the recycling execution design PR. Record the product decisio
 ## Git and persistence
 
 - Feature branch `freebuff/phase4-recycling-execution-design` is based on `main` (`eec86ea`, PR #11 merge); `main` was not changed.
-- This branch's code and documentation commit and Windows CI run are recorded in the task handover.
+- This branch's code commit is `158d2aa` (portable contracts and tests) and design commit is `e08ec7b`; CI run `50361623987` passed on Linux and Windows for `e08ec7b`. Final documentation commit and external checkpoint are recorded in the task handover.
 - The previous PR #11 branch `freebuff/duplicate-discovery-partial-read-hardening` was merged at `eec86ea`; its code run `50350353040` passed on Linux and Windows.
 - Local `artifacts/` is ignored by Git; CI uploads the portable ZIP as an artefact.
 
