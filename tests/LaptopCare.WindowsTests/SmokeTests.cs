@@ -575,6 +575,25 @@ public sealed class SmokeTests
         Assert.Empty(activityStore.Records);
         Assert.True(viewModel.Home.Drives.Count > 0);
 
+        // A 1366x768 display at 200% scaling has a 683x384 DIP screen area
+        // (less taskbar space). The window must shrink to that area instead of
+        // enforcing an oversized minimum, and every page must still construct.
+        window.Width = 683;
+        window.Height = 344;
+        window.UpdateLayout();
+        PumpDispatcher();
+        Assert.InRange(window.ActualWidth, 640, 684);
+        Assert.InRange(window.ActualHeight, 320, 345);
+        foreach (var page in viewModel.Pages)
+        {
+            viewModel.SelectedPage = page;
+            PumpDispatcher();
+            window.UpdateLayout();
+        }
+
+        Assert.True(window.ActualWidth <= 684);
+        Assert.True(window.ActualHeight <= 345);
+
         window.Close();
         PumpDispatcher();
 

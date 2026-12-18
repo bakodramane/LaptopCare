@@ -347,8 +347,11 @@ public sealed class DuplicateProposalRevalidationService
                 int comparisonRead;
                 try
                 {
-                    candidateRead = await candidateStream.Content
-                        .ReadAsync(candidateBuffer.AsMemory(0, ContentBufferBytes), cancellationToken)
+                    candidateRead = await ReadChunkAsync(
+                            candidateStream.Content,
+                            candidateBuffer,
+                            ContentBufferBytes,
+                            cancellationToken)
                         .ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -363,8 +366,11 @@ public sealed class DuplicateProposalRevalidationService
                 cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
-                    comparisonRead = await comparisonStream.Content
-                        .ReadAsync(comparisonBuffer.AsMemory(0, ContentBufferBytes), cancellationToken)
+                    comparisonRead = await ReadChunkAsync(
+                            comparisonStream.Content,
+                            comparisonBuffer,
+                            ContentBufferBytes,
+                            cancellationToken)
                         .ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -443,6 +449,34 @@ public sealed class DuplicateProposalRevalidationService
             comparisonStream?.Dispose();
             candidateStream?.Dispose();
         }
+    }
+
+    /// <summary>
+    /// Fills one bounded comparison buffer before returning, so equal content is
+    /// compared in the same chunks even when a stream returns partial reads.
+    /// </summary>
+    private static async Task<int> ReadChunkAsync(
+        Stream stream,
+        byte[] buffer,
+        int count,
+        CancellationToken cancellationToken)
+    {
+        var total = 0;
+        while (total < count)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var read = await stream
+                .ReadAsync(buffer.AsMemory(total, count - total), cancellationToken)
+                .ConfigureAwait(false);
+            if (read == 0)
+            {
+                break;
+            }
+
+            total += read;
+        }
+
+        return total;
     }
 
     private static ByteCompareOutcome FailureFor(

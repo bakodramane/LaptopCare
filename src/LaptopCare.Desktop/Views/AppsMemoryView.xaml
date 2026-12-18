@@ -73,7 +73,8 @@
               <DataGridTextColumn x:Name="InstalledNameColumn"
                                   Binding="{Binding Name}"
                                   SortMemberPath="Name"
-                                  Width="1.6*" />
+                                  Width="1.6*"
+                                  MinWidth="140" />
               <DataGridTextColumn x:Name="InstalledVersionColumn"
                                   Binding="{Binding VersionText}"
                                   SortMemberPath="VersionSortValue"
@@ -81,7 +82,8 @@
               <DataGridTextColumn x:Name="InstalledPublisherColumn"
                                   Binding="{Binding PublisherText}"
                                   SortMemberPath="PublisherSortValue"
-                                  Width="1.2*" />
+                                  Width="1.2*"
+                                  MinWidth="140" />
               <DataGridTextColumn x:Name="InstalledDateColumn"
                                   Binding="{Binding InstalledText}"
                                   SortMemberPath="InstalledSortValue"

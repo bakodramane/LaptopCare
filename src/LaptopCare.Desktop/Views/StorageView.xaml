@@ -311,6 +311,7 @@
             <DataGrid.Columns>
               <DataGridTemplateColumn x:Name="DuplicateProposalColumn"
                                       Width="2*"
+                                      MinWidth="130"
                                       IsReadOnly="False">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate>
@@ -328,7 +329,8 @@
               <DataGridTextColumn x:Name="DuplicatePathColumn"
                                   Binding="{Binding FullPath}"
                                   IsReadOnly="True"
-                                  Width="3*" />
+                                  Width="3*"
+                                  MinWidth="160" />
               <DataGridTextColumn x:Name="DuplicateSizeColumn"
                                   Binding="{Binding SizeText}"
                                   IsReadOnly="True"
@@ -336,7 +338,8 @@
               <DataGridTextColumn x:Name="DuplicateStatusColumn"
                                   Binding="{Binding StatusText}"
                                   IsReadOnly="True"
-                                  Width="2*" />
+                                  Width="2*"
+                                  MinWidth="120" />
             </DataGrid.Columns>
           </DataGrid>
 
@@ -370,14 +373,14 @@
             Visibility="{Binding ShowResultDetails, Converter={StaticResource BoolToVisibility}}">
       <StackPanel>
         <TextBlock Text="{Binding T.FolderFiltersHeading}" Style="{StaticResource SectionHeading}" />
-        <Grid>
+        <Grid x:Name="FolderFilterGrid">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
           </Grid.ColumnDefinitions>
           <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -390,51 +393,59 @@
                      Margin="0,0,8,6" />
           <TextBox Grid.Row="0" Grid.Column="1"
                    Text="{Binding FilterMinMiB, UpdateSourceTrigger=PropertyChanged}"
-                   Width="90"
+                   Width="110"
+                   HorizontalAlignment="Left"
                    MinHeight="30"
-                   Margin="0,0,16,6"
+                   Margin="0,0,0,6"
                    AutomationProperties.Name="{Binding T.FolderFilterMinMiB}" />
-          <TextBlock Grid.Row="0" Grid.Column="2"
+
+          <TextBlock Grid.Row="1" Grid.Column="0"
                      Text="{Binding T.FolderFilterMaxMiB}"
                      Style="{StaticResource SmallText}"
                      VerticalAlignment="Center"
                      Margin="0,0,8,6" />
-          <TextBox Grid.Row="0" Grid.Column="3"
+          <TextBox Grid.Row="1" Grid.Column="1"
                    Text="{Binding FilterMaxMiB, UpdateSourceTrigger=PropertyChanged}"
-                   Width="90"
+                   Width="110"
+                   HorizontalAlignment="Left"
                    MinHeight="30"
                    Margin="0,0,0,6"
                    AutomationProperties.Name="{Binding T.FolderFilterMaxMiB}" />
 
-          <TextBlock Grid.Row="1" Grid.Column="0"
+          <TextBlock Grid.Row="2" Grid.Column="0"
                      Text="{Binding T.FolderFilterExtensions}"
                      Style="{StaticResource SmallText}"
                      VerticalAlignment="Center"
                      Margin="0,0,8,6" />
-          <TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3"
+          <TextBox Grid.Row="2" Grid.Column="1"
                    Text="{Binding FilterExtensions, UpdateSourceTrigger=PropertyChanged}"
+                   MaxWidth="260"
+                   HorizontalAlignment="Left"
                    MinHeight="30"
                    Margin="0,0,0,6"
                    AutomationProperties.Name="{Binding T.FolderFilterExtensions}" />
 
-          <TextBlock Grid.Row="2" Grid.Column="0"
+          <TextBlock Grid.Row="3" Grid.Column="0"
                      Text="{Binding T.FolderFilterModifiedFrom}"
                      Style="{StaticResource SmallText}"
                      VerticalAlignment="Center"
-                     Margin="0,0,8,0" />
-          <DatePicker Grid.Row="2" Grid.Column="1"
+                     Margin="0,0,8,6" />
+          <DatePicker Grid.Row="3" Grid.Column="1"
                       SelectedDate="{Binding FilterModifiedFrom, Mode=TwoWay}"
-                      Width="130"
-                      Margin="0,0,16,0"
+                      Width="150"
+                      HorizontalAlignment="Left"
+                      Margin="0,0,0,6"
                       AutomationProperties.Name="{Binding T.FolderFilterModifiedFrom}" />
-          <TextBlock Grid.Row="2" Grid.Column="2"
+
+          <TextBlock Grid.Row="4" Grid.Column="0"
                      Text="{Binding T.FolderFilterModifiedTo}"
                      Style="{StaticResource SmallText}"
                      VerticalAlignment="Center"
                      Margin="0,0,8,0" />
-          <DatePicker Grid.Row="2" Grid.Column="3"
+          <DatePicker Grid.Row="4" Grid.Column="1"
                       SelectedDate="{Binding FilterModifiedTo, Mode=TwoWay}"
-                      Width="130"
+                      Width="150"
+                      HorizontalAlignment="Left"
                       AutomationProperties.Name="{Binding T.FolderFilterModifiedTo}" />
         </Grid>
 
@@ -491,11 +502,13 @@
             <DataGridTextColumn x:Name="NameColumn"
                                 Binding="{Binding Name}"
                                 SortMemberPath="Name"
-                                Width="2*" />
+                                Width="2*"
+                                MinWidth="120" />
             <DataGridTextColumn x:Name="FolderColumn"
                                 Binding="{Binding RelativeFolder}"
                                 SortMemberPath="RelativeFolder"
-                                Width="2*" />
+                                Width="2*"
+                                MinWidth="120" />
             <DataGridTextColumn x:Name="ExtensionColumn"
                                 Binding="{Binding ExtensionText}"
                                 SortMemberPath="ExtensionKey"

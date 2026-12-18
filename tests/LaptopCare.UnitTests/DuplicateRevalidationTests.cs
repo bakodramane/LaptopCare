@@ -101,6 +101,28 @@ public sealed class DuplicateRevalidationTests
         Assert.Equal(0, fake.ActiveContentStreams);
     }
 
+    [Fact]
+    public async Task Revalidate_HandlesPartialStreamReadsWithoutFalseContentMismatch()
+    {
+        var fake = CreateFake();
+        var content = Enumerable.Range(0, 10).Select(index => (byte)index).ToArray();
+        var candidate = AddFile(fake, "candidate.bin", content, 1);
+        var copy = AddFile(fake, "copy.bin", content, 2);
+        var plan = CreateSelectedPlan(CreateResult((1, [candidate, copy])), (1, candidate));
+        fake.ContentOpenHandler = (file, _, _) => new PartialReadContentStream(
+            content,
+            file.FullPath == candidate.FullPath ? 2 : 3);
+        var service = CreateService(fake);
+
+        var check = await service.RevalidateAsync(plan, CancellationToken.None);
+
+        var group = Assert.Single(check.Groups);
+        Assert.Equal(DuplicateRevalidationOutcome.Passed, check.Outcome);
+        Assert.Equal(DuplicateRevalidationGroupOutcome.Passed, group.Outcome);
+        Assert.Equal(0, fake.ActiveContentStreams);
+        Assert.Equal(0, fake.ActiveOperations);
+    }
+
     [Theory]
     [InlineData("missing")]
     [InlineData("access")]
@@ -227,9 +249,9 @@ public sealed class DuplicateRevalidationTests
             entered.TrySetResult();
             return new GatedContentStream(gate.Task);
         };
-        var service = CreateService(fake);
         var clock = new FakeClock();
         var analysis = new StorageAnalysisService(fake, clock);
+        var service = new DuplicateProposalRevalidationService(fake, analysis, fake, clock);
 
         var first = service.RevalidateAsync(plan, CancellationToken.None);
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -242,11 +264,7 @@ public sealed class DuplicateRevalidationTests
         Assert.Equal(0, fake.ActiveContentStreams);
         Assert.Equal(0, fake.ActiveOperations);
 
-        var after = new DuplicateProposalRevalidationService(
-            fake,
-            new StorageAnalysisService(fake, clock),
-            fake,
-            clock);
+        var after = new DuplicateProposalRevalidationService(fake, analysis, fake, clock);
         var rerun = await after.RevalidateAsync(plan, CancellationToken.None);
         Assert.Equal(DuplicateRevalidationOutcome.Passed, rerun.Outcome);
     }
@@ -497,6 +515,62 @@ public sealed class DuplicateRevalidationTests
                 return Started;
             }
         }
+    }
+
+    private sealed class PartialReadContentStream : IStorageContentStream
+    {
+        private readonly MemoryStream _inner;
+        private readonly PartialReadStream _stream;
+
+        public PartialReadContentStream(byte[] content, int maxBytesPerRead)
+        {
+            _inner = new MemoryStream(content, writable: false);
+            _stream = new PartialReadStream(_inner, maxBytesPerRead);
+        }
+
+        public Stream Content => _stream;
+
+        public void VerifyUnchanged()
+        {
+        }
+
+        public void Dispose() => _inner.Dispose();
+    }
+
+    private sealed class PartialReadStream : Stream
+    {
+        private readonly Stream _inner;
+        private readonly int _maxBytesPerRead;
+
+        public PartialReadStream(Stream inner, int maxBytesPerRead)
+        {
+            _inner = inner;
+            _maxBytesPerRead = maxBytesPerRead;
+        }
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+            _inner.ReadAsync(buffer[..Math.Min(buffer.Length, _maxBytesPerRead)], cancellationToken);
+
+        public override int Read(byte[] buffer, int offset, int count) =>
+            _inner.Read(buffer, offset, Math.Min(count, _maxBytesPerRead));
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     private sealed class GatedContentStream : IStorageContentStream
