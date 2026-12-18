@@ -397,6 +397,8 @@ public sealed class SmokeTests
         Assert.False(staleRow.IsProposedCandidate);
 
         // A partial result may be reviewed but candidate marking stays unavailable.
+        localization.SetLanguagePreference("en-GB");
+        PumpDispatcher();
         viewModel.Storage.ExclusionsText = string.Empty;
         PumpDispatcher();
         var unknownIdentityPath = WindowsPath.Combine(documentRoot, "unknown-identity.txt");
