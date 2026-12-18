@@ -6,6 +6,31 @@ Automated Windows tests run in CI with disposable filesystem fixtures, an in-mem
 
 Use a standard (non-administrator) account and a disposable VM where possible. Do not run these checks on a work machine whose settings you cannot change back.
 
+## Validation run record — 2026-12-18
+
+**Environment:** Ubuntu Linux cloud workspace with .NET SDK 10.0.405. No native Windows desktop or VM tool was available. No check in the interactive table below was executed; every item is **blocked/unrun**, and none is marked passed or failed.
+
+### Automated checks executed
+
+| Check | Environment | Steps | Expected | Observed result |
+|---|---|---|---|---|
+| Release build | Linux, .NET SDK 10.0.405 | `dotnet build --configuration Release --no-restore` | Build succeeds with no warnings or errors | **Passed:** 0 warnings, 0 errors |
+| Portable tests | Linux, .NET SDK 10.0.405 | `dotnet test tests/LaptopCare.UnitTests/LaptopCare.UnitTests.csproj --configuration Release --no-build` | All portable tests pass, including the partial-stream regression test | **Passed:** 188 passed, 0 failed, 0 skipped |
+| Windows CI code run `50343948380` | GitHub Actions `windows-latest` and `ubuntu-latest` on code head `ce98e6c633effddf42fb1ac08d021d6a1f3846da` | CI workflow: restore, Release build, portable tests, Windows adapter/fixture tests, WPF STA smoke test including 683 × 344 DIP work-area check, self-contained publish, ZIP upload | Both jobs and all tests pass; artefact is produced | **Passed:** Linux job `155303530263` and Windows job `155303529767` succeeded; artefact `laptopcare-win-x64-portable` produced |
+
+Automated tests use fake services, an in-memory registry fixture or disposable filesystem fixtures. They are not interactive GUI evidence and do not change the blocked status below.
+
+### Interactive checks (blocked, not executed)
+
+| Priority scope | Checklist items | Environment required | Steps | Expected | Observed status |
+|---|---|---|---|---|---|
+| Duplicate proposal check boxes: keyboard, keep-one, edit lock, rejected edits, cancellation and restored editing | 45–49, 56 | Disposable Windows 11 x64 VM, standard account, published build | Follow rows 45–49 and 56 of the table below | Documented expected result for each row | **Blocked — not executed:** no native Windows desktop or VM available |
+| Plan and check invalidation after selection, folder, exclusions or discovery changes | 46, 54 | Disposable Windows 11 x64 VM, standard account, published build | Follow rows 46 and 54 below | Stored plan/check cleared and no stale row reattaches | **Blocked — not executed:** no native Windows desktop or VM available |
+| Revalidation against changed, missing, unreadable and replaced disposable files, outcomes and handle release | 50–54 | Disposable Windows 11 x64 VM, standard account, published build | Follow rows 50–54 below | Passed/failed/cancelled/skipped outcomes are distinct; handles are released | **Blocked — not executed:** no native Windows desktop or VM available |
+| Production installed-software coverage compared with Windows Settings, unknown metadata, scope/view labels and documented omissions | 34–39 | Disposable Windows 11 x64 VM, standard account, published build | Follow rows 34–39 below and compare with Windows Settings | Documented inventory fields, coverage limits and privacy behaviour | **Blocked — not executed:** no native Windows desktop or VM available |
+| Installed apps handoff, structured failure reporting and generic activity-history outcome | 40–44 | Disposable Windows 11 x64 VM, standard account, published build | Follow rows 40–44 below | Fixed Settings handoff only; generic outcome; clear failure category and manual steps | **Blocked — not executed:** no native Windows desktop or VM available |
+| English/French layout, keyboard focus, accessible names, high contrast, 200% scaling and 1366 × 768 display | 12, 24, 33, 38, 42, 49, 55 | Disposable Windows 11 x64 VM at 1366 × 768 with 200% scaling and high contrast | Follow the listed rows below in English and French with keyboard and screen-reader inspection | Controls reachable and readable; strings translated; layout usable | **Blocked — not executed:** no native Windows desktop or VM available; automated sizing smoke test passed only |
+
 | # | Scenario | Steps | Expected |
 |---|---|---|---|
 | 1 | Standard account offline | Disconnect network, sign in as a standard user, start LaptopCare | Dashboard loads without elevation or network prompts; drives and memory show real values; actions open Windows destinations |
