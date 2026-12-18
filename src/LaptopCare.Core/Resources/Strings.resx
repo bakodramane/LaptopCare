@@ -271,7 +271,7 @@
   <data name="Duplicate.ExplorerTargetFormat" xml:space="preserve"><value>Explorer will show the currently selected row: {0} — {1}. Opening Explorer does not change proposal selections.</value></data>
   <data name="Duplicate.ExplorerTargetProposed" xml:space="preserve"><value>marked as a proposed recycling candidate</value></data>
   <data name="Duplicate.ExplorerTargetUnselected" xml:space="preserve"><value>not marked as a proposed recycling candidate</value></data>
-  <data name="Duplicate.ExplorerSuccessFormat" xml:space="preserve"><value>Asked Windows Explorer to show the currently selected row: {0}. Proposal selections were not changed. Any action you take in Explorer is controlled by you and Windows; LaptopCare does not observe, verify or undo it.</value></data>
+  <data name="Duplicate.ExplorerSuccessFormat" xml:space="preserve"><value>Asked Windows Explorer to show the submitted copy: {0}. Proposal selections were not changed. Any action you take in Explorer is controlled by you and Windows; LaptopCare does not observe, verify or undo it.</value></data>
   <data name="Duplicate.SkippedHeading" xml:space="preserve"><value>Files skipped during duplicate search</value></data>
   <data name="Duplicate.SkippedNone" xml:space="preserve"><value>No files were skipped during duplicate search.</value></data>
   <data name="Duplicate.Explanation" xml:space="preserve"><value>A file is reported only after its full contents match byte for byte. Equal content does not show that a copy is unnecessary. Hard links, sparse files, compressed files and other references affect how much space could actually be reclaimed, so no guaranteed savings are shown. LaptopCare does not choose an original, preselect copies or delete or recycle files.</value></data>

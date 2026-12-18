@@ -304,6 +304,8 @@ public sealed class LocalizationTests
         Assert.Contains("does not observe, verify or undo", english.FolderDuplicateExplorerGuidance, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("marked as a proposed recycling candidate", english.FolderDuplicateExplorerTarget("C:\\Scope\\copy.bin", true), StringComparison.OrdinalIgnoreCase);
         Assert.Contains("not marked as a proposed recycling candidate", english.FolderDuplicateExplorerTarget("C:\\Scope\\copy.bin", false), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("submitted copy", english.FolderDuplicateExplorerSuccess("C:\\Scope\\copy.bin"), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("currently selected", english.FolderDuplicateExplorerSuccess("C:\\Scope\\copy.bin"), StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Proposal selections were not changed", english.FolderDuplicateExplorerSuccess("C:\\Scope\\copy.bin"), StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Show the selected duplicate row in Explorer", english.FolderDuplicateExplorerButtonName, StringComparison.OrdinalIgnoreCase);
 
@@ -315,6 +317,8 @@ public sealed class LocalizationTests
         Assert.Contains("ne peut pas annuler", french.FolderDuplicateExplorerGuidance, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("candidate proposée au recyclage", french.FolderDuplicateExplorerTarget("C:\\Scope\\copy.bin", true), StringComparison.OrdinalIgnoreCase);
         Assert.Contains("non marquée comme candidate proposée au recyclage", french.FolderDuplicateExplorerTarget("C:\\Scope\\copy.bin", false), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("copie soumise", french.FolderDuplicateExplorerSuccess("C:\\Scope\\copy.bin"), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("actuellement sélectionnée", french.FolderDuplicateExplorerSuccess("C:\\Scope\\copy.bin"), StringComparison.OrdinalIgnoreCase);
         Assert.Contains("sélections de candidats n’ont pas été modifiées", french.FolderDuplicateExplorerSuccess("C:\\Scope\\copy.bin"), StringComparison.OrdinalIgnoreCase);
 
         foreach (var category in Enum.GetValues<ErrorCategory>())

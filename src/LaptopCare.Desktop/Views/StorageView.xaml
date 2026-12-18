@@ -298,7 +298,8 @@
                      Style="{StaticResource SmallText}"
                      TextWrapping="Wrap"
                      Visibility="{Binding HasDuplicateExplorerTarget, Converter={StaticResource BoolToVisibility}}" />
-          <TextBlock Text="{Binding ExplorerStatusText}"
+          <TextBlock x:Name="DuplicateExplorerStatusText"
+                     Text="{Binding ExplorerStatusText}"
                      Style="{StaticResource BodyText}"
                      FontWeight="SemiBold"
                      TextWrapping="Wrap"
