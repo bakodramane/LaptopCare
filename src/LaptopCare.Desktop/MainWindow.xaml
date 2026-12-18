@@ -4,8 +4,8 @@
         Title="{Binding T.AppWindowTitle}"
         Width="1100"
         Height="740"
-        MinWidth="900"
-        MinHeight="560"
+        MinWidth="640"
+        MinHeight="320"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}"
         Foreground="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}"
@@ -13,7 +13,7 @@
         FontSize="14">
   <Grid>
     <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="220" />
+      <ColumnDefinition Width="200" />
       <ColumnDefinition Width="*" />
     </Grid.ColumnDefinitions>
 

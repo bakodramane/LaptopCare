@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-      - freebuff/phase4-revalidation-concurrency-fix
+      - freebuff/windows-validation-milestone
   pull_request:
 
 permissions:
