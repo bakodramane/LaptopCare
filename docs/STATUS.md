@@ -139,6 +139,14 @@
 
 - Windows tests, fixtures and the WPF STA smoke test cannot run on Linux; they ran in Windows CI. No local or CI test recycles, deletes or modifies user files.
 
+### Native browser cache guidance CI
+
+- **Run 50393047721** on implementation and test head `f40491df927b86d492a9b1e6ff97bc0fdc9cba19` (this branch): **success**.
+  - **Linux job** `155475772942`: restore, Release build and 220 portable tests passed.
+  - **Windows job** `155475773028`: restore, Release build, 220 portable tests, Windows adapter/fixture tests, the new `BrowsersTests` fake-clipboard tests and the WPF STA smoke test (including browser guidance and fake-clipboard checks) passed; self-contained win-x64 publish, ZIP creation and artefact upload succeeded.
+  - **CI artefact:** `laptopcare-win-x64-portable`, 62,088,825 bytes, artefact id `17269452710`, API digest `sha256:af29a7a9df7349cc4ca042eda42084d034ce3d5e7d8973b5382f08e72af23085`.
+- Earlier test-only runs failed in the Windows smoke test before final validation: run `50392141783` on `86bb00c` left the Browsers page selected before existing French Apps assertions, and run `50392570753` on `f170c32` held a detached uninstall-note TextBlock after page navigation. Test commits `f170c32` and `f40491d` fixed the test sequence and reference. No product code changed after `86bb00c`; run `50393047721` passed both jobs. The final documentation commit changes only documentation; CI on the final branch head is checked and reported in the task handover.
+
 ### Asynchronous Explorer handoff hardening CI
 
 - **Pre-fix regression evidence:** run `50375166611` on test-only commit `2e5f6b5` passed on Linux and failed on Windows because the stale-context test had not selected a row before starting the handoff. After that test setup fix, run `50375786768` on `306276c` passed on Linux and failed on Windows in the new gated tests: stale status was restored after a context change, overlap changed the pending target and success wording, and disposed commands became executable again. Run `50375786768` ran before any behaviour fix.
@@ -226,7 +234,7 @@ Maintainer reviews and merges the Phase 5 browser cache guidance PR. Then run th
 ## Git and persistence
 
 - Feature branch `freebuff/phase5-browser-cache-guidance` is based on `main` (`eef38c1`, PR #14 merge); `main` was not changed.
-- This branch's implementation commit is recorded in the task handover and on the remote branch; documentation and CI evidence are updated after validation. The previous PR #14 branch `freebuff/phase4-explorer-async-hardening` was merged at `eef38c1`; CI run `50380141756` passed on Linux and Windows. The previous PR #13 branch `freebuff/phase4-explorer-handoff` was merged at `1e13436`; CI run `50370398428` passed on Linux and Windows. The previous PR #12 branch `freebuff/phase4-recycling-execution-design` was merged at `8968eaf`; CI run `50362199206` passed on Linux and Windows.
+- This branch's implementation commit is `86bb00c1257caff2d2608f300dbaecab3d8ccfae` (`Add native browser cache guidance for Phase 5`); test-only smoke-sequence fixes are `f170c32a4a6f665b008e32d7c187db9999c60dbd` and `f40491df927b86d492a9b1e6ff97bc0fdc9cba19`. CI run `50393047721` on `f40491d` passed on Linux and Windows. The previous PR #14 branch `freebuff/phase4-explorer-async-hardening` was merged at `eef38c1`; CI run `50380141756` passed on Linux and Windows. The previous PR #13 branch `freebuff/phase4-explorer-handoff` was merged at `1e13436`; CI run `50370398428` passed on Linux and Windows. The previous PR #12 branch `freebuff/phase4-recycling-execution-design` was merged at `8968eaf`; CI run `50362199206` passed on Linux and Windows.
 - The previous PR #11 branch `freebuff/duplicate-discovery-partial-read-hardening` was merged at `eec86ea`; its code run `50350353040` passed on Linux and Windows.
 - Local `artifacts/` is ignored by Git; CI uploads the portable ZIP as an artefact.
 
