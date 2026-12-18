@@ -3,9 +3,11 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
 using LaptopCare.Application.Abstractions;
+using LaptopCare.Application.Models;
 using LaptopCare.Application.Services;
 using LaptopCare.Core.Actions;
 using LaptopCare.Core.Diagnostics;
+using LaptopCare.Core.Software;
 using LaptopCare.Core.Trends;
 
 namespace LaptopCare.Desktop.ViewModels;
@@ -14,13 +16,17 @@ public sealed class AppsMemoryViewModel : PageViewModel
 {
     private const double TrendWidth = 360;
     private const double TrendHeight = 60;
+    private const string SoftwareAlreadyRunningKey = "Software.AlreadyRunning";
+    private const string SoftwareErrorKey = "Software.ErrorFormat";
 
     private readonly IMemoryInfoProvider _memory;
     private readonly IProcessUsageProvider _processes;
+    private readonly InstalledSoftwareService _software;
     private readonly DispatcherTimer _timer;
     private readonly MemoryTrend _trend = new();
     private readonly List<ActionItemViewModel> _actions;
     private CancellationTokenSource? _pageCts;
+    private CancellationTokenSource? _softwareCts;
     private IReadOnlyList<ProcessUsage> _lastProcesses = [];
     private PointCollection _trendPoints = [];
     private string _trendLatestText = string.Empty;
@@ -28,21 +34,30 @@ public sealed class AppsMemoryViewModel : PageViewModel
     private bool _isSampling;
     private bool _isLoadingProcesses;
     private string _processesErrorMessage = string.Empty;
+    private long _softwareGeneration;
+    private bool _isLoadingSoftware;
+    private InstalledSoftwareInventoryResult? _softwareResult;
+    private string? _softwareErrorKey;
+    private ErrorCategory _softwareErrorCategory = ErrorCategory.None;
 
     public AppsMemoryViewModel(
         LocalizationService localization,
         IMemoryInfoProvider memory,
         IProcessUsageProvider processes,
+        InstalledSoftwareService software,
         MaintenanceActionService service,
         Action onActionCompleted)
         : base(localization)
     {
         _memory = memory;
         _processes = processes;
+        _software = software;
         _actions = ActionCatalog.ForCategory(MaintenanceCategory.AppsAndMemory)
             .Select(action => new ActionItemViewModel(action.Id, service, localization, _ => onActionCompleted()))
             .ToList();
         RefreshProcessesCommand = new AsyncRelayCommand(RefreshProcessesAsync, () => !IsLoadingProcesses);
+        LoadSoftwareCommand = new AsyncRelayCommand(LoadInstalledSoftwareAsync, () => !IsLoadingSoftware && !IsDisposed);
+        CancelSoftwareCommand = new RelayCommand(CancelInstalledSoftware, () => IsLoadingSoftware);
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _timer.Tick += OnTimerTick;
     }
@@ -53,7 +68,17 @@ public sealed class AppsMemoryViewModel : PageViewModel
 
     public ObservableCollection<string> ProcessRows { get; } = [];
 
+    public ObservableCollection<InstalledSoftwareRow> SoftwareRows { get; } = [];
+
+    public ObservableCollection<string> SoftwareSkippedSummaryRows { get; } = [];
+
+    public ObservableCollection<string> SoftwareSkippedItemRows { get; } = [];
+
     public AsyncRelayCommand RefreshProcessesCommand { get; }
+
+    public AsyncRelayCommand LoadSoftwareCommand { get; }
+
+    public RelayCommand CancelSoftwareCommand { get; }
 
     public PointCollection TrendPoints
     {
@@ -100,6 +125,57 @@ public sealed class AppsMemoryViewModel : PageViewModel
     public bool HasProcessesError => !string.IsNullOrEmpty(ProcessesErrorMessage);
 
     public bool ShowProcessesEmpty => !IsLoadingProcesses && !HasProcessRows && string.IsNullOrEmpty(ProcessesErrorMessage);
+
+    public bool IsLoadingSoftware
+    {
+        get => _isLoadingSoftware;
+        private set
+        {
+            if (SetProperty(ref _isLoadingSoftware, value))
+            {
+                OnPropertyChanged(nameof(ShowSoftwareNotLoaded));
+                OnPropertyChanged(nameof(ShowSoftwareNoApplications));
+                LoadSoftwareCommand.RaiseCanExecuteChanged();
+                CancelSoftwareCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public bool HasSoftwareResult => _softwareResult is not null;
+
+    public bool ShowSoftwareNotLoaded => _softwareResult is null && !IsLoadingSoftware;
+
+    public string SoftwareOutcomeText =>
+        _softwareResult is null ? string.Empty : T.InstalledSoftwareOutcomeText(_softwareResult.Outcome);
+
+    public string SoftwareSummaryText =>
+        _softwareResult is null ? string.Empty : T.InstalledSoftwareSummary(_softwareResult);
+
+    public bool HasSoftwareRows => SoftwareRows.Count > 0;
+
+    public bool ShowSoftwareNoApplications =>
+        _softwareResult is { Applications.Count: 0, Outcome: not InstalledSoftwareOutcome.Cancelled } &&
+        !IsLoadingSoftware;
+
+    public bool HasSoftwareSkippedItems => _softwareResult is { SkippedTotalCount: > 0 };
+
+    public bool ShowSoftwareSkippedNone => _softwareResult is { SkippedTotalCount: 0 };
+
+    public bool HasSoftwareSkippedListTruncated => _softwareResult is { SkippedListTruncated: true };
+
+    public string SoftwareSkippedTruncatedText =>
+        _softwareResult is { SkippedListTruncated: true } result
+            ? T.InstalledSoftwareSkippedTruncated(result.SkippedItems.Count, result.SkippedTotalCount)
+            : string.Empty;
+
+    public bool HasSoftwareError => _softwareErrorKey is not null;
+
+    public string SoftwareErrorText =>
+        _softwareErrorKey is null
+            ? string.Empty
+            : string.Equals(_softwareErrorKey, SoftwareAlreadyRunningKey, StringComparison.Ordinal)
+                ? T.Get(_softwareErrorKey)
+                : T.Format(_softwareErrorKey, T.ErrorText(_softwareErrorCategory));
 
     public override void OnActivated()
     {
@@ -249,14 +325,155 @@ public sealed class AppsMemoryViewModel : PageViewModel
         OnPropertyChanged(nameof(ShowProcessesEmpty));
     }
 
+    public async Task LoadInstalledSoftwareAsync()
+    {
+        if (IsLoadingSoftware || IsDisposed)
+        {
+            return;
+        }
+
+        var generation = Interlocked.Increment(ref _softwareGeneration);
+        var cts = new CancellationTokenSource();
+        _softwareCts = cts;
+        _softwareErrorKey = null;
+        _softwareErrorCategory = ErrorCategory.None;
+        ClearSoftwareResult();
+        RaiseSoftwareErrorChanged();
+        IsLoadingSoftware = true;
+
+        try
+        {
+            var result = await _software.GetInventoryAsync(cts.Token);
+            if (IsDisposed || generation != Volatile.Read(ref _softwareGeneration) || !ReferenceEquals(_softwareCts, cts))
+            {
+                return;
+            }
+
+            _softwareResult = result;
+            RebuildSoftwareRows();
+            OnPropertyChanged(string.Empty);
+        }
+        catch (InstalledSoftwareInProgressException)
+        {
+            if (!IsDisposed && ReferenceEquals(_softwareCts, cts))
+            {
+                _softwareErrorKey = SoftwareAlreadyRunningKey;
+                _softwareErrorCategory = ErrorCategory.None;
+                RaiseSoftwareErrorChanged();
+            }
+        }
+        catch (ProviderException ex)
+        {
+            if (!IsDisposed && ReferenceEquals(_softwareCts, cts))
+            {
+                _softwareErrorKey = SoftwareErrorKey;
+                _softwareErrorCategory = ex.Category;
+                RaiseSoftwareErrorChanged();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception)
+        {
+            if (!IsDisposed && ReferenceEquals(_softwareCts, cts))
+            {
+                _softwareErrorKey = SoftwareErrorKey;
+                _softwareErrorCategory = ErrorCategory.ProviderFailed;
+                RaiseSoftwareErrorChanged();
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(_softwareCts, cts))
+            {
+                _softwareCts = null;
+                cts.Dispose();
+                if (!IsDisposed)
+                {
+                    IsLoadingSoftware = false;
+                }
+            }
+        }
+    }
+
+    public void CancelInstalledSoftware()
+    {
+        _softwareCts?.Cancel();
+    }
+
+    private void ClearSoftwareResult()
+    {
+        _softwareResult = null;
+        SoftwareRows.Clear();
+        SoftwareSkippedSummaryRows.Clear();
+        SoftwareSkippedItemRows.Clear();
+        OnPropertyChanged(nameof(HasSoftwareResult));
+        OnPropertyChanged(nameof(ShowSoftwareNotLoaded));
+        OnPropertyChanged(nameof(SoftwareOutcomeText));
+        OnPropertyChanged(nameof(SoftwareSummaryText));
+        OnPropertyChanged(nameof(HasSoftwareRows));
+        OnPropertyChanged(nameof(ShowSoftwareNoApplications));
+        OnPropertyChanged(nameof(HasSoftwareSkippedItems));
+        OnPropertyChanged(nameof(ShowSoftwareSkippedNone));
+        OnPropertyChanged(nameof(HasSoftwareSkippedListTruncated));
+        OnPropertyChanged(nameof(SoftwareSkippedTruncatedText));
+    }
+
+    private void RebuildSoftwareRows()
+    {
+        SoftwareRows.Clear();
+        SoftwareSkippedSummaryRows.Clear();
+        SoftwareSkippedItemRows.Clear();
+        if (_softwareResult is null)
+        {
+            return;
+        }
+
+        foreach (var application in _softwareResult.Applications)
+        {
+            SoftwareRows.Add(new InstalledSoftwareRow(application, T));
+        }
+
+        foreach (var pair in _softwareResult.SkippedCounts.OrderBy(pair => pair.Key))
+        {
+            SoftwareSkippedSummaryRows.Add(T.InstalledSoftwareSkippedCount(pair.Key, pair.Value));
+        }
+
+        foreach (var item in _softwareResult.SkippedItems)
+        {
+            SoftwareSkippedItemRows.Add(T.InstalledSoftwareSkippedItem(item));
+        }
+
+        OnPropertyChanged(nameof(HasSoftwareResult));
+        OnPropertyChanged(nameof(HasSoftwareRows));
+        OnPropertyChanged(nameof(ShowSoftwareNoApplications));
+        OnPropertyChanged(nameof(SoftwareOutcomeText));
+        OnPropertyChanged(nameof(SoftwareSummaryText));
+        OnPropertyChanged(nameof(HasSoftwareSkippedItems));
+        OnPropertyChanged(nameof(ShowSoftwareSkippedNone));
+        OnPropertyChanged(nameof(HasSoftwareSkippedListTruncated));
+        OnPropertyChanged(nameof(SoftwareSkippedTruncatedText));
+    }
+
+    private void RaiseSoftwareErrorChanged()
+    {
+        OnPropertyChanged(nameof(HasSoftwareError));
+        OnPropertyChanged(nameof(SoftwareErrorText));
+    }
+
     protected override void OnLanguageChanged()
     {
         UpdateTrend();
         RebuildProcessRows();
+        RebuildSoftwareRows();
+        RaiseSoftwareErrorChanged();
         if (!string.IsNullOrEmpty(ProcessesErrorMessage))
         {
             ProcessesErrorMessage = T.Format("AppsMemory.ProcessesErrorFormat", T.ErrorText(ErrorCategory.ProviderFailed));
         }
+
+        OnPropertyChanged(string.Empty);
     }
 
     public override void Dispose()
@@ -272,6 +489,8 @@ public sealed class AppsMemoryViewModel : PageViewModel
         _pageCts?.Cancel();
         _pageCts?.Dispose();
         _pageCts = null;
+        Interlocked.Increment(ref _softwareGeneration);
+        _softwareCts?.Cancel();
         foreach (var item in _actions)
         {
             item.Dispose();

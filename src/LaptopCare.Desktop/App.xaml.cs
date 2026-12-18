@@ -47,6 +47,9 @@ public partial class App : System.Windows.Application
                 clock);
             var folderPicker = new WindowsFolderPicker();
             var folderPresenter = new WindowsFolderPresenter();
+            var installedSoftware = new InstalledSoftwareService(
+                new WindowsInstalledSoftwareReader(),
+                clock);
 
             _mainViewModel = new MainViewModel(
                 localization,
@@ -56,6 +59,7 @@ public partial class App : System.Windows.Application
                 actions,
                 memoryProvider,
                 new WindowsProcessUsageProvider(),
+                installedSoftware,
                 folderScope,
                 storageAnalysis,
                 duplicateDiscovery,

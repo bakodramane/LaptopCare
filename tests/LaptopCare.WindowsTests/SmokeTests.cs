@@ -8,6 +8,7 @@ using LaptopCare.Application.Models;
 using LaptopCare.Application.Services;
 using LaptopCare.Core.Actions;
 using LaptopCare.Core.Diagnostics;
+using LaptopCare.Core.Software;
 using LaptopCare.Core.Storage;
 using LaptopCare.Desktop;
 using LaptopCare.Desktop.ViewModels;
@@ -99,6 +100,56 @@ public sealed class SmokeTests
             storageFileSystem,
             hashProvider,
             clock);
+        var installedSoftwareReader = new FakeInstalledSoftwareReader
+        {
+            Result = new InstalledSoftwareReadResult(
+                [
+                    new InstalledSoftwareRecord(
+                        InstalledSoftwareScope.AllUsers,
+                        InstalledSoftwareRegistryView.Registry64,
+                        "FixtureApp",
+                        "Fixture App",
+                        "1.2",
+                        "Test Publisher",
+                        "20260115",
+                        2048,
+                        false,
+                        null,
+                        null),
+                    new InstalledSoftwareRecord(
+                        InstalledSoftwareScope.CurrentUser,
+                        InstalledSoftwareRegistryView.Registry32,
+                        "UserApp",
+                        "User App",
+                        null,
+                        null,
+                        null,
+                        null,
+                        false,
+                        null,
+                        null),
+                    new InstalledSoftwareRecord(
+                        InstalledSoftwareScope.AllUsers,
+                        InstalledSoftwareRegistryView.Registry64,
+                        "UnnamedApp",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        false,
+                        null,
+                        null),
+                ],
+                [
+                    new InstalledSoftwareIssue(
+                        InstalledSoftwareScope.CurrentUser,
+                        InstalledSoftwareRegistryView.Registry64,
+                        null,
+                        InstalledSoftwareSkipReason.AccessDenied),
+                ]),
+        };
+        var installedSoftware = new InstalledSoftwareService(installedSoftwareReader, clock);
 
         var viewModel = new MainViewModel(
             localization,
@@ -108,6 +159,7 @@ public sealed class SmokeTests
             actions,
             memory,
             new FakeProcessUsageProvider(),
+            installedSoftware,
             folderScope,
             storageAnalysis,
             duplicateDiscovery,
@@ -212,6 +264,42 @@ public sealed class SmokeTests
         Assert.True(viewModel.Storage.HasDuplicateExplorerStatus);
         Assert.False(viewModel.Storage.HasScanExplorerStatus);
 
+        // Installed software is explicit, read-only and uses the fake registry reader.
+        viewModel.SelectedPage = viewModel.AppsMemory;
+        PumpDispatcher();
+        Assert.Equal(0, installedSoftwareReader.CallCount);
+        Assert.True(viewModel.AppsMemory.ShowSoftwareNotLoaded);
+        Assert.False(viewModel.AppsMemory.HasSoftwareResult);
+        WaitWithDispatcher(viewModel.AppsMemory.LoadInstalledSoftwareAsync(), "installed software");
+        Assert.Equal(1, installedSoftwareReader.CallCount);
+        Assert.True(viewModel.AppsMemory.HasSoftwareResult);
+        Assert.StartsWith("Partial", viewModel.AppsMemory.SoftwareOutcomeText);
+        Assert.Equal(2, viewModel.AppsMemory.SoftwareRows.Count);
+        var fixtureRow = Assert.Single(viewModel.AppsMemory.SoftwareRows, item => item.Name == "Fixture App");
+        Assert.Equal("1.2", fixtureRow.VersionText);
+        Assert.Equal("Test Publisher", fixtureRow.PublisherText);
+        Assert.Equal("2026-01-15", fixtureRow.InstalledText);
+        Assert.Equal("2 MiB", fixtureRow.EstimatedSizeText);
+        Assert.Equal(localization.Current.InstalledSoftwareScopeText(InstalledSoftwareScope.AllUsers), fixtureRow.ScopeText);
+        Assert.Equal(localization.Current.InstalledSoftwareViewText(InstalledSoftwareRegistryView.Registry64), fixtureRow.ViewText);
+        var userRow = Assert.Single(viewModel.AppsMemory.SoftwareRows, item => item.Name == "User App");
+        Assert.Equal(localization.Current.CommonUnknown, userRow.VersionText);
+        Assert.Equal(localization.Current.CommonUnknown, userRow.PublisherText);
+        Assert.Equal(localization.Current.CommonUnknown, userRow.InstalledText);
+        Assert.Equal(localization.Current.CommonUnknown, userRow.EstimatedSizeText);
+        Assert.Equal(localization.Current.InstalledSoftwareScopeText(InstalledSoftwareScope.CurrentUser), userRow.ScopeText);
+        Assert.Equal(localization.Current.InstalledSoftwareViewText(InstalledSoftwareRegistryView.Registry32), userRow.ViewText);
+        Assert.Contains("Installed applications shown: 2", viewModel.AppsMemory.SoftwareSummaryText);
+        Assert.Contains("Skipped entries or sources: 2", viewModel.AppsMemory.SoftwareSummaryText);
+        Assert.True(viewModel.AppsMemory.HasSoftwareSkippedItems);
+        Assert.False(viewModel.AppsMemory.ShowSoftwareSkippedNone);
+        var softwareGrid = FindVisualChildByName<DataGrid>(window, "InstalledSoftwareGrid");
+        Assert.NotNull(softwareGrid);
+        Assert.Equal(localization.Current.SoftwareColumnName, softwareGrid!.Columns[0].Header?.ToString());
+        Assert.Equal(localization.Current.SoftwareColumnInstalled, softwareGrid.Columns[3].Header?.ToString());
+        Assert.Equal(2, softwareGrid.Items.Count);
+        Assert.Empty(activityStore.Records);
+
         // Switching language re-renders visible strings without throwing.
         localization.SetLanguagePreference("fr");
         PumpDispatcher();
@@ -220,6 +308,17 @@ public sealed class SmokeTests
         Assert.StartsWith("Terminée", viewModel.Storage.DuplicateOutcomeText);
         Assert.Equal(localization.Current.FolderExplorerSuccess, viewModel.Storage.ExplorerStatusText);
         Assert.All(viewModel.Storage.DuplicateRows, item => Assert.Equal(localization.Current.FolderDuplicateStatusConfirmedIdentical, item.StatusText));
+        Assert.StartsWith("Partielle", viewModel.AppsMemory.SoftwareOutcomeText);
+        var frenchUserRow = Assert.Single(viewModel.AppsMemory.SoftwareRows, item => item.Name == "User App");
+        Assert.Equal(localization.Current.CommonUnknown, frenchUserRow.InstalledText);
+        Assert.Equal(localization.Current.InstalledSoftwareScopeText(InstalledSoftwareScope.CurrentUser), frenchUserRow.ScopeText);
+        var frenchSoftwareGrid = FindVisualChildByName<DataGrid>(window, "InstalledSoftwareGrid");
+        Assert.NotNull(frenchSoftwareGrid);
+        Assert.Equal(localization.Current.SoftwareColumnName, frenchSoftwareGrid!.Columns[0].Header?.ToString());
+        Assert.Equal(localization.Current.SoftwareColumnInstalled, frenchSoftwareGrid.Columns[3].Header?.ToString());
+        Assert.Equal(2, frenchSoftwareGrid.Items.Count);
+        viewModel.SelectedPage = viewModel.Storage;
+        PumpDispatcher();
         var grid = FindVisualChildByName<DataGrid>(window, "ResultsGrid");
         Assert.NotNull(grid);
         Assert.Equal(localization.Current.FolderColumnName, grid!.Columns[0].Header?.ToString());

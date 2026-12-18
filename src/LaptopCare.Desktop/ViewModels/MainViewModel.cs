@@ -21,6 +21,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         MaintenanceActionService maintenanceActions,
         IMemoryInfoProvider memoryProvider,
         IProcessUsageProvider processProvider,
+        InstalledSoftwareService installedSoftwareService,
         FolderScopeService folderScopeService,
         StorageAnalysisService storageAnalysisService,
         DuplicateDiscoveryService duplicateDiscoveryService,
@@ -46,7 +47,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             duplicateDiscoveryService,
             folderPicker,
             folderPresenter);
-        AppsMemory = new AppsMemoryViewModel(localization, memoryProvider, processProvider, maintenanceActions, OnActionCompleted);
+        AppsMemory = new AppsMemoryViewModel(localization, memoryProvider, processProvider, installedSoftwareService, maintenanceActions, OnActionCompleted);
         Browsers = new BrowsersViewModel(localization);
         Pages = [Home, Storage, AppsMemory, Browsers, _activity];
         _selectedPage = Home;
