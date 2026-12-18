@@ -279,18 +279,35 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
 
+          <TextBlock x:Name="DuplicateExplorerGuidance"
+                     Text="{Binding T.FolderDuplicateExplorerGuidance}"
+                     Style="{StaticResource SmallText}"
+                     Margin="0,6,0,4" />
           <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-            <Button Content="{Binding T.FolderShowInExplorer}"
+            <Button x:Name="ShowDuplicateInExplorerButton"
+                    Content="{Binding T.FolderShowInExplorer}"
                     Command="{Binding ShowDuplicateInExplorerCommand}"
+                    AutomationProperties.Name="{Binding T.FolderDuplicateExplorerButtonName}"
                     Style="{StaticResource ActionButton}" />
           </StackPanel>
           <TextBlock Text="{Binding T.FolderDuplicateSelectHint}"
                      Style="{StaticResource SmallText}"
                      Visibility="{Binding ShowDuplicateSelectHint, Converter={StaticResource BoolToVisibility}}" />
+          <TextBlock x:Name="DuplicateExplorerTargetText"
+                     Text="{Binding DuplicateExplorerTargetText}"
+                     Style="{StaticResource SmallText}"
+                     TextWrapping="Wrap"
+                     Visibility="{Binding HasDuplicateExplorerTarget, Converter={StaticResource BoolToVisibility}}" />
           <TextBlock Text="{Binding ExplorerStatusText}"
                      Style="{StaticResource BodyText}"
                      FontWeight="SemiBold"
+                     TextWrapping="Wrap"
                      Visibility="{Binding HasDuplicateExplorerStatus, Converter={StaticResource BoolToVisibility}}" />
+          <TextBlock x:Name="DuplicateExplorerFailureGuidance"
+                     Text="{Binding ExplorerFailureGuidanceText}"
+                     Style="{StaticResource SmallText}"
+                     TextWrapping="Wrap"
+                     Visibility="{Binding HasDuplicateExplorerFailure, Converter={StaticResource BoolToVisibility}}" />
 
           <DataGrid x:Name="DuplicateGrid"
                     ItemsSource="{Binding DuplicateRows}"

@@ -51,6 +51,7 @@ public sealed class StorageViewModel : PageViewModel
     private bool _explorerHasStatus;
     private bool _explorerSucceeded;
     private bool _explorerForDuplicates;
+    private string? _explorerDuplicatePath;
     private ErrorCategory _explorerErrorCategory = ErrorCategory.None;
     private bool _isDiscoveringDuplicates;
     private DuplicateDiscoveryProgress _duplicateProgress = new(0, 0, 0);
@@ -439,8 +440,25 @@ public sealed class StorageViewModel : PageViewModel
         !_explorerHasStatus
             ? string.Empty
             : _explorerSucceeded
-                ? T.FolderExplorerSuccess
+                ? _explorerForDuplicates && _explorerDuplicatePath is not null
+                    ? T.FolderDuplicateExplorerSuccess(_explorerDuplicatePath)
+                    : T.FolderExplorerSuccess
                 : T.FolderExplorerFailure(_explorerErrorCategory);
+
+    public bool HasDuplicateExplorerFailure =>
+        _explorerHasStatus && _explorerForDuplicates && !_explorerSucceeded;
+
+    public string ExplorerFailureGuidanceText =>
+        _explorerHasStatus && !_explorerSucceeded
+            ? T.FolderExplorerFailureGuidance(_explorerErrorCategory)
+            : string.Empty;
+
+    public bool HasDuplicateExplorerTarget => SelectedDuplicateFile is not null;
+
+    public string DuplicateExplorerTargetText =>
+        SelectedDuplicateFile is { } selected
+            ? T.FolderDuplicateExplorerTarget(selected.FullPath, selected.IsProposedCandidate)
+            : string.Empty;
 
     public bool HasDuplicateNotice => _duplicateNoticeKey is not null;
 
@@ -539,6 +557,8 @@ public sealed class StorageViewModel : PageViewModel
             if (SetProperty(ref _selectedDuplicateFile, value))
             {
                 OnPropertyChanged(nameof(ShowDuplicateSelectHint));
+                OnPropertyChanged(nameof(HasDuplicateExplorerTarget));
+                OnPropertyChanged(nameof(DuplicateExplorerTargetText));
                 ShowDuplicateInExplorerCommand.RaiseCanExecuteChanged();
             }
         }
@@ -825,6 +845,7 @@ public sealed class StorageViewModel : PageViewModel
             return;
         }
 
+        _explorerDuplicatePath = null;
         await ShowPathInExplorerAsync(selected.FullPath, forDuplicates: false);
     }
 
@@ -835,6 +856,7 @@ public sealed class StorageViewModel : PageViewModel
             return;
         }
 
+        _explorerDuplicatePath = selected.FullPath;
         await ShowPathInExplorerAsync(selected.FullPath, forDuplicates: true);
     }
 
@@ -1074,6 +1096,7 @@ public sealed class StorageViewModel : PageViewModel
         _explorerHasStatus = false;
         _explorerSucceeded = false;
         _explorerForDuplicates = false;
+        _explorerDuplicatePath = null;
         _explorerErrorCategory = ErrorCategory.None;
         RaiseExplorerStatusChanged();
     }
@@ -1083,6 +1106,8 @@ public sealed class StorageViewModel : PageViewModel
         OnPropertyChanged(nameof(HasExplorerStatus));
         OnPropertyChanged(nameof(HasScanExplorerStatus));
         OnPropertyChanged(nameof(HasDuplicateExplorerStatus));
+        OnPropertyChanged(nameof(HasDuplicateExplorerFailure));
+        OnPropertyChanged(nameof(ExplorerFailureGuidanceText));
         OnPropertyChanged(nameof(ExplorerStatusText));
     }
 
@@ -1135,6 +1160,8 @@ public sealed class StorageViewModel : PageViewModel
             : DuplicateRows.FirstOrDefault(row => string.Equals(row.FullPath, selectedPath, StringComparison.OrdinalIgnoreCase));
         OnPropertyChanged(nameof(SelectedDuplicateFile));
         OnPropertyChanged(nameof(ShowDuplicateSelectHint));
+        OnPropertyChanged(nameof(HasDuplicateExplorerTarget));
+        OnPropertyChanged(nameof(DuplicateExplorerTargetText));
         ShowDuplicateInExplorerCommand.RaiseCanExecuteChanged();
     }
 
@@ -1436,6 +1463,7 @@ public sealed class StorageViewModel : PageViewModel
         OnPropertyChanged(nameof(HasProposalNotice));
         OnPropertyChanged(nameof(ProposalNoticeText));
         OnPropertyChanged(nameof(DuplicatePlanSummaryText));
+        OnPropertyChanged(nameof(DuplicateExplorerTargetText));
         OnPropertyChanged(nameof(CanClearProposals));
         OnPropertyChanged(nameof(CanEditDuplicatePlan));
         OnPropertyChanged(nameof(CanCheckProposal));
@@ -1460,6 +1488,8 @@ public sealed class StorageViewModel : PageViewModel
         OnPropertyChanged(nameof(RevalidationProgressText));
         OnPropertyChanged(nameof(RevalidationNoticeText));
         OnPropertyChanged(nameof(ExplorerStatusText));
+        OnPropertyChanged(nameof(ExplorerFailureGuidanceText));
+        OnPropertyChanged(nameof(DuplicateExplorerTargetText));
         OnPropertyChanged(string.Empty);
     }
 

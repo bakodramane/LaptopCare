@@ -435,13 +435,62 @@ public sealed class SmokeTests
         Assert.Equal(localization.Current.FolderDuplicateRevalidationOutcomePassed, viewModel.Storage.RevalidationOutcomeText);
         Assert.Empty(activityStore.Records);
 
+        var duplicateExplorerGuidance = FindVisualChildByName<TextBlock>(window, "DuplicateExplorerGuidance");
+        Assert.NotNull(duplicateExplorerGuidance);
+        Assert.Equal(localization.Current.FolderDuplicateExplorerGuidance, duplicateExplorerGuidance!.Text);
+        var duplicateExplorerButton = FindVisualChildByName<Button>(window, "ShowDuplicateInExplorerButton");
+        Assert.NotNull(duplicateExplorerButton);
+        Assert.Equal(
+            localization.Current.FolderDuplicateExplorerButtonName,
+            System.Windows.Automation.AutomationProperties.GetName(duplicateExplorerButton!));
+        Assert.False(viewModel.Storage.HasDuplicateExplorerTarget);
+        Assert.Equal(string.Empty, viewModel.Storage.DuplicateExplorerTargetText);
+        var proposalSummaryBeforeExplorer = viewModel.Storage.DuplicatePlanSummaryText;
+
         viewModel.Storage.SelectedDuplicateFile = viewModel.Storage.DuplicateRows.Single(item => item.FullPath == copyPath);
+        Assert.True(viewModel.Storage.HasDuplicateExplorerTarget);
+        Assert.Contains(copyPath, viewModel.Storage.DuplicateExplorerTargetText);
+        Assert.Contains("not marked", viewModel.Storage.DuplicateExplorerTargetText, StringComparison.OrdinalIgnoreCase);
         Assert.True(viewModel.Storage.ShowDuplicateInExplorerCommand.CanExecute(null));
         WaitWithDispatcher(viewModel.Storage.ShowDuplicateInExplorerAsync(), "duplicate Show in Explorer");
         Assert.Equal([reportPath, copyPath], folderPresenter.Calls);
-        Assert.Equal(localization.Current.FolderExplorerSuccess, viewModel.Storage.ExplorerStatusText);
+        Assert.Equal(localization.Current.FolderDuplicateExplorerSuccess(copyPath), viewModel.Storage.ExplorerStatusText);
         Assert.True(viewModel.Storage.HasDuplicateExplorerStatus);
         Assert.False(viewModel.Storage.HasScanExplorerStatus);
+        Assert.False(viewModel.Storage.HasDuplicateExplorerFailure);
+        Assert.Equal(string.Empty, viewModel.Storage.ExplorerFailureGuidanceText);
+        Assert.Equal(proposalSummaryBeforeExplorer, viewModel.Storage.DuplicatePlanSummaryText);
+        Assert.True(reportRow.IsProposedCandidate);
+        Assert.False(copyRow.IsProposedCandidate);
+        Assert.Empty(activityStore.Records);
+
+        // A failed handoff reports the structured error and manual guidance without changing proposals.
+        folderPresenter.Handler = (_, _) => Task.FromResult(LaunchResult.Blocked(ErrorCategory.InvalidRequest));
+        WaitWithDispatcher(viewModel.Storage.ShowDuplicateInExplorerAsync(), "blocked duplicate Show in Explorer");
+        Assert.Equal(copyPath, folderPresenter.Calls[^1]);
+        Assert.Equal(localization.Current.FolderExplorerFailure(ErrorCategory.InvalidRequest), viewModel.Storage.ExplorerStatusText);
+        Assert.True(viewModel.Storage.HasDuplicateExplorerFailure);
+        Assert.Equal(
+            localization.Current.FolderExplorerFailureGuidance(ErrorCategory.InvalidRequest),
+            viewModel.Storage.ExplorerFailureGuidanceText);
+        Assert.Contains("safety check", viewModel.Storage.ExplorerFailureGuidanceText, StringComparison.OrdinalIgnoreCase);
+        PumpDispatcher();
+        var failureGuidance = FindVisualChildByName<TextBlock>(window, "DuplicateExplorerFailureGuidance");
+        Assert.NotNull(failureGuidance);
+        Assert.Equal(localization.Current.FolderExplorerFailureGuidance(ErrorCategory.InvalidRequest), failureGuidance!.Text);
+        Assert.Equal(proposalSummaryBeforeExplorer, viewModel.Storage.DuplicatePlanSummaryText);
+        Assert.True(reportRow.IsProposedCandidate);
+        Assert.False(copyRow.IsProposedCandidate);
+        Assert.Empty(activityStore.Records);
+        folderPresenter.Handler = (_, _) => Task.FromResult(LaunchResult.Opened());
+        WaitWithDispatcher(viewModel.Storage.ShowDuplicateInExplorerAsync(), "restored duplicate Show in Explorer");
+        Assert.Equal(localization.Current.FolderDuplicateExplorerSuccess(copyPath), viewModel.Storage.ExplorerStatusText);
+        Assert.False(viewModel.Storage.HasDuplicateExplorerFailure);
+        Assert.Equal(string.Empty, viewModel.Storage.ExplorerFailureGuidanceText);
+        Assert.Equal(proposalSummaryBeforeExplorer, viewModel.Storage.DuplicatePlanSummaryText);
+        Assert.True(reportRow.IsProposedCandidate);
+        Assert.False(copyRow.IsProposedCandidate);
+        Assert.Empty(activityStore.Records);
 
         // Installed software is explicit, read-only and uses the fake registry reader.
         viewModel.SelectedPage = viewModel.AppsMemory;
@@ -494,7 +543,9 @@ public sealed class SmokeTests
         Assert.Equal("LaptopCare — Maintenance de l’ordinateur portable", window.Title);
         Assert.StartsWith("Terminée", viewModel.Storage.OutcomeText);
         Assert.StartsWith("Terminée", viewModel.Storage.DuplicateOutcomeText);
-        Assert.Equal(localization.Current.FolderExplorerSuccess, viewModel.Storage.ExplorerStatusText);
+        Assert.Equal(localization.Current.FolderDuplicateExplorerSuccess(copyPath), viewModel.Storage.ExplorerStatusText);
+        Assert.Equal(localization.Current.FolderDuplicateExplorerGuidance, duplicateExplorerGuidance!.Text);
+        Assert.Contains("non marquée", viewModel.Storage.DuplicateExplorerTargetText, StringComparison.OrdinalIgnoreCase);
         Assert.All(viewModel.Storage.DuplicateRows, item => Assert.Equal(localization.Current.FolderDuplicateStatusConfirmedIdentical, item.StatusText));
         Assert.All(viewModel.Storage.DuplicateRows, item => Assert.True(item.IsProposedCandidate == (item.FullPath == reportPath)));
         Assert.Equal(localization.Current.FolderDuplicatePlanAvailableNote, viewModel.Storage.DuplicatePlanPolicyText);

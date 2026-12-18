@@ -1,6 +1,6 @@
 # Phase 4 supervised recycling execution design
 
-**Status:** design and portable contracts only, validated against a fake execution boundary. No production recycling or deletion exists. Native Windows interactive checks remain blocked/unrun.
+**Status:** design and portable contracts only, validated against a fake execution boundary. No production recycling or deletion exists. The duplicate review now explains the existing single-file Explorer handoff more clearly, but that handoff is not recycling and does not change this design or its guarantees. Native Windows interactive checks remain blocked/unrun.
 
 ## Purpose and scope
 
@@ -52,6 +52,10 @@ Production recycling remains blocked until the product owner chooses one of thes
 3. **Wait for a supported API that meets the contract.** No such documented API is currently identified. Do not substitute an undocumented or driver-level mechanism.
 
 The portable boundary therefore exposes `GuaranteesIdentityBoundRecycling`. The engine refuses every candidate when this is false. No production implementation returns true today.
+
+### Implemented duplicate-review Explorer handoff (not recycling)
+
+The duplicate review now makes the existing supervised Show in Explorer handoff clear and useful. It reuses `WindowsFolderPresenter` and its single-file validation, opens only the currently selected duplicate row, and never changes proposal selections. English and French guidance explains that proposals and passed checks perform no cleanup, and that any file operation in Explorer is controlled by the user and Windows and is not observed, verified or undone by LaptopCare. Failures show the structured error category and manual guidance with no shell command. This is an inspection aid only: it does not implement `IDuplicateRecyclingExecutionBoundary`, does not satisfy the recycling guarantee and does not relax the product decision above. The fake-boundary execution contracts remain not wired into the app.
 
 ## Execution state model
 
