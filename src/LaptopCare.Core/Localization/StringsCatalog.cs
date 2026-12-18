@@ -5,6 +5,7 @@ using LaptopCare.Core.Branding;
 using LaptopCare.Core.Browsers;
 using LaptopCare.Core.Diagnostics;
 using LaptopCare.Core.Measurements;
+using LaptopCare.Core.Software;
 using LaptopCare.Core.Storage;
 
 namespace LaptopCare.Core.Localization;
@@ -159,6 +160,32 @@ public sealed class StringsCatalog
     public string AppsMemoryGuidance4 => Get("AppsMemory.Guidance4");
     public string AppsMemoryGuidance5 => Get("AppsMemory.Guidance5");
     public string AppsMemoryGuidance6 => Get("AppsMemory.Guidance6");
+
+    public string SoftwareHeading => Get("Software.Heading");
+    public string SoftwareIntro => Get("Software.Intro");
+    public string SoftwareSourcesNote => Get("Software.SourcesNote");
+    public string SoftwareSizeNote => Get("Software.SizeNote");
+    public string SoftwareReadOnlyNote => Get("Software.ReadOnlyNote");
+    public string SoftwareLoadButton => Get("Software.LoadButton");
+    public string SoftwareCancelButton => Get("Software.CancelButton");
+    public string SoftwareLoading => Get("Software.Loading");
+    public string SoftwareNotLoaded => Get("Software.NotLoaded");
+    public string SoftwareOutcomeHeading => Get("Software.OutcomeHeading");
+    public string SoftwareOutcomeComplete => Get("Software.Outcome.Complete");
+    public string SoftwareOutcomePartial => Get("Software.Outcome.Partial");
+    public string SoftwareOutcomeCancelled => Get("Software.Outcome.Cancelled");
+    public string SoftwareResultsHeading => Get("Software.ResultsHeading");
+    public string SoftwareNoApplications => Get("Software.NoApplications");
+    public string SoftwareColumnName => Get("Software.ColumnName");
+    public string SoftwareColumnVersion => Get("Software.ColumnVersion");
+    public string SoftwareColumnPublisher => Get("Software.ColumnPublisher");
+    public string SoftwareColumnInstalled => Get("Software.ColumnInstalled");
+    public string SoftwareColumnSize => Get("Software.ColumnSize");
+    public string SoftwareColumnScope => Get("Software.ColumnScope");
+    public string SoftwareColumnView => Get("Software.ColumnView");
+    public string SoftwareSkippedHeading => Get("Software.SkippedHeading");
+    public string SoftwareSkippedNone => Get("Software.SkippedNone");
+    public string SoftwareAlreadyRunning => Get("Software.AlreadyRunning");
 
     public string BrowsersTitle => Get("Browsers.Title");
     public string BrowsersIntro => Get("Browsers.Intro");
@@ -338,4 +365,58 @@ public sealed class StringsCatalog
             group.Files.Count,
             FormatBytes(group.LogicalBytes),
             FolderDuplicateComparisonText(group.ComparisonStatus));
+
+    public string InstalledSoftwareOutcomeText(InstalledSoftwareOutcome outcome) => outcome switch
+    {
+        InstalledSoftwareOutcome.Complete => SoftwareOutcomeComplete,
+        InstalledSoftwareOutcome.Partial => SoftwareOutcomePartial,
+        _ => SoftwareOutcomeCancelled,
+    };
+
+    public string InstalledSoftwareScopeText(InstalledSoftwareScope scope) => scope switch
+    {
+        InstalledSoftwareScope.CurrentUser => Get("Software.Scope.CurrentUser"),
+        _ => Get("Software.Scope.AllUsers"),
+    };
+
+    public string InstalledSoftwareViewText(InstalledSoftwareRegistryView view) => view switch
+    {
+        InstalledSoftwareRegistryView.Registry64 => Get("Software.View.Registry64"),
+        _ => Get("Software.View.Registry32"),
+    };
+
+    public string InstalledSoftwareSkipReasonText(InstalledSoftwareSkipReason reason) => reason switch
+    {
+        InstalledSoftwareSkipReason.Unnamed => Get("Software.Skip.Unnamed"),
+        InstalledSoftwareSkipReason.SystemComponent => Get("Software.Skip.SystemComponent"),
+        InstalledSoftwareSkipReason.UpdateEntry => Get("Software.Skip.UpdateEntry"),
+        InstalledSoftwareSkipReason.AccessDenied => Get("Software.Skip.AccessDenied"),
+        InstalledSoftwareSkipReason.ReadFailed => Get("Software.Skip.ReadFailed"),
+        _ => Get("Software.Skip.Unknown"),
+    };
+
+    public string InstalledSoftwareSummary(InstalledSoftwareInventoryResult result) =>
+        Format(
+            "Software.SummaryFormat",
+            result.Applications.Count,
+            result.MissingInstallDateCount,
+            result.MissingEstimatedSizeCount,
+            result.SkippedTotalCount,
+            result.DuplicateViewAliasCount);
+
+    public string InstalledSoftwareSkippedCount(InstalledSoftwareSkipReason reason, int count) =>
+        Format("Software.SkippedCountFormat", InstalledSoftwareSkipReasonText(reason), count);
+
+    public string InstalledSoftwareSkippedItem(InstalledSoftwareIssue issue)
+    {
+        var scope = InstalledSoftwareScopeText(issue.Scope);
+        var view = InstalledSoftwareViewText(issue.View);
+        var reason = InstalledSoftwareSkipReasonText(issue.Reason);
+        return string.IsNullOrWhiteSpace(issue.KeyName)
+            ? Format("Software.SkippedSourceFormat", scope, view, reason)
+            : Format("Software.SkippedEntryFormat", scope, view, reason, issue.KeyName);
+    }
+
+    public string InstalledSoftwareSkippedTruncated(int shown, int total) =>
+        Format("Software.SkippedTruncatedFormat", shown, total);
 }

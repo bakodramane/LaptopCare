@@ -4,6 +4,7 @@ using LaptopCare.Core.Activity;
 using LaptopCare.Core.Actions;
 using LaptopCare.Core.Diagnostics;
 using LaptopCare.Core.Measurements;
+using LaptopCare.Core.Software;
 
 namespace LaptopCare.UnitTests.Fakes;
 
@@ -47,6 +48,22 @@ public sealed class FakeProcessUsageProvider : IProcessUsageProvider
 
     public async Task<IReadOnlyList<ProcessUsage>> GetTopProcessesAsync(int maximumCount, CancellationToken cancellationToken) =>
         await Handler(maximumCount, cancellationToken).ConfigureAwait(false);
+}
+
+public sealed class FakeInstalledSoftwareReader : IInstalledSoftwareReader
+{
+    public InstalledSoftwareReadResult Result { get; set; } = new([], []);
+
+    public Func<CancellationToken, InstalledSoftwareReadResult>? Handler { get; set; }
+
+    public int CallCount { get; private set; }
+
+    public InstalledSoftwareReadResult Read(CancellationToken cancellationToken)
+    {
+        CallCount++;
+        cancellationToken.ThrowIfCancellationRequested();
+        return Handler is null ? Result : Handler(cancellationToken);
+    }
 }
 
 /// <summary>

@@ -6,6 +6,7 @@ using LaptopCare.Core.Actions;
 using LaptopCare.Core.Browsers;
 using LaptopCare.Core.Diagnostics;
 using LaptopCare.Core.Localization;
+using LaptopCare.Core.Software;
 using LaptopCare.Core.Storage;
 using Xunit;
 
@@ -19,7 +20,7 @@ public sealed class LocalizationTests
     private static readonly string[] KeyPrefixes =
     [
         "App.", "Nav.", "Common.", "Home.", "Error.", "Action.", "Storage.", "Folder.",
-        "AppsMemory.", "Browsers.", "Activity.", "Outcome.",
+        "AppsMemory.", "Software.", "Browsers.", "Activity.", "Outcome.",
     ];
 
     [Fact]
@@ -140,6 +141,33 @@ public sealed class LocalizationTests
             foreach (var status in Enum.GetValues<DuplicateComparisonStatus>())
             {
                 AssertLocalized(catalog.FolderDuplicateComparisonText(status), status);
+            }
+        }
+    }
+
+    [Fact]
+    public void InstalledSoftwareEnums_AreLocalizedInBothLanguages()
+    {
+        foreach (var catalog in new[] { new StringsCatalog(English), new StringsCatalog(French) })
+        {
+            foreach (var scope in Enum.GetValues<InstalledSoftwareScope>())
+            {
+                AssertLocalized(catalog.InstalledSoftwareScopeText(scope), scope);
+            }
+
+            foreach (var view in Enum.GetValues<InstalledSoftwareRegistryView>())
+            {
+                AssertLocalized(catalog.InstalledSoftwareViewText(view), view);
+            }
+
+            foreach (var outcome in Enum.GetValues<InstalledSoftwareOutcome>())
+            {
+                AssertLocalized(catalog.InstalledSoftwareOutcomeText(outcome), outcome);
+            }
+
+            foreach (var reason in Enum.GetValues<InstalledSoftwareSkipReason>())
+            {
+                AssertLocalized(catalog.InstalledSoftwareSkipReasonText(reason), reason);
             }
         }
     }

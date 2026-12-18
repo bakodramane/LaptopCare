@@ -264,4 +264,45 @@
   <data name="Duplicate.SkippedHeading" xml:space="preserve"><value>Fichiers ignorés pendant la recherche de doublons</value></data>
   <data name="Duplicate.SkippedNone" xml:space="preserve"><value>Aucun fichier n’a été ignoré pendant la recherche de doublons.</value></data>
   <data name="Duplicate.Explanation" xml:space="preserve"><value>Un fichier n’est signalé qu’après la vérification octet par octet de tout son contenu. Un contenu identique ne montre pas qu’une copie est inutile. Les liens physiques, les fichiers clairsemés ou compressés et d’autres références influent sur l’espace réellement récupérable ; aucune économie garantie n’est donc affichée. LaptopCare ne désigne pas d’original, ne présélectionne aucune copie et ne supprime ni ne recycle aucun fichier.</value></data>
+  <data name="Software.Heading" xml:space="preserve"><value>Applications installées (lecture seule)</value></data>
+  <data name="Software.Intro" xml:space="preserve"><value>Liste les applications enregistrées dans les emplacements de désinstallation Windows standard pour tous les utilisateurs et l’utilisateur actuel. LaptopCare lit seulement cette liste ; il ne désinstalle et ne modifie rien.</value></data>
+  <data name="Software.SourcesNote" xml:space="preserve"><value>Sources : les vues du registre de désinstallation 64 bits et 32 bits pour tous les utilisateurs et l’utilisateur actuel, accessibles à un compte standard. Cette liste peut omettre les applications Store/MSIX qui n’écrivent pas ces entrées, les applications portables, les pilotes et les mises à jour ; Paramètres Windows (Applications installées) peut en afficher davantage. Les entrées sans nom d’affichage, les composants système et les entrées de mise à jour ne sont pas listés.</value></data>
+  <data name="Software.SizeNote" xml:space="preserve"><value>La taille estimée est la valeur écrite par le programme d’installation dans le registre (en Ko). Ce n’est qu’une estimation : elle peut omettre des fichiers partagés ou des données utilisateur et ne représente pas un espace garanti récupérable. Les tailles et dates d’installation manquantes sont affichées comme Inconnu. Les dates sont affichées telles qu’écrites par le programme d’installation, au format AAAAMMJJ.</value></data>
+  <data name="Software.ReadOnlyNote" xml:space="preserve"><value>Lecture seule : LaptopCare ne désinstalle pas d’applications, n’écrit pas dans le registre, ne supprime pas de fichiers, ne demande pas d’élévation, n’utilise pas le réseau et n’enregistre pas les noms d’applications dans l’historique d’activité.</value></data>
+  <data name="Software.LoadButton" xml:space="preserve"><value>Lister les applications installées</value></data>
+  <data name="Software.CancelButton" xml:space="preserve"><value>Annuler la liste</value></data>
+  <data name="Software.Loading" xml:space="preserve"><value>Lecture des entrées d’applications installées dans le registre…</value></data>
+  <data name="Software.NotLoaded" xml:space="preserve"><value>Les applications installées ne sont pas encore chargées. Choisissez Lister les applications installées ; rien n’est lu automatiquement.</value></data>
+  <data name="Software.OutcomeHeading" xml:space="preserve"><value>Résultat des applications installées</value></data>
+  <data name="Software.Outcome.Complete" xml:space="preserve"><value>Terminée — les sources du registre prises en charge ont été lues sans erreur d’accès.</value></data>
+  <data name="Software.Outcome.Partial" xml:space="preserve"><value>Partielle — certaines sources ou entrées du registre n’ont pas pu être lues.</value></data>
+  <data name="Software.Outcome.Cancelled" xml:space="preserve"><value>Annulée — la liste des applications installées est incomplète.</value></data>
+  <data name="Software.SummaryFormat" xml:space="preserve"><value>Applications installées affichées : {0}. Dates d’installation manquantes : {1}. Tailles estimées manquantes : {2}. Entrées ou sources ignorées : {3}. Entrées dupliquées entre vues fusionnées : {4}.</value></data>
+  <data name="Software.ResultsHeading" xml:space="preserve"><value>Applications installées</value></data>
+  <data name="Software.NoApplications" xml:space="preserve"><value>Aucune application installée n’a été trouvée dans les sources du registre prises en charge.</value></data>
+  <data name="Software.ColumnName" xml:space="preserve"><value>Nom</value></data>
+  <data name="Software.ColumnVersion" xml:space="preserve"><value>Version</value></data>
+  <data name="Software.ColumnPublisher" xml:space="preserve"><value>Éditeur</value></data>
+  <data name="Software.ColumnInstalled" xml:space="preserve"><value>Installée le</value></data>
+  <data name="Software.ColumnSize" xml:space="preserve"><value>Taille estimée</value></data>
+  <data name="Software.ColumnScope" xml:space="preserve"><value>Portée</value></data>
+  <data name="Software.ColumnView" xml:space="preserve"><value>Vue du registre</value></data>
+  <data name="Software.Scope.CurrentUser" xml:space="preserve"><value>Utilisateur actuel</value></data>
+  <data name="Software.Scope.AllUsers" xml:space="preserve"><value>Tous les utilisateurs</value></data>
+  <data name="Software.View.Registry64" xml:space="preserve"><value>64 bits</value></data>
+  <data name="Software.View.Registry32" xml:space="preserve"><value>32 bits</value></data>
+  <data name="Software.SkippedHeading" xml:space="preserve"><value>Entrées et sources du registre ignorées</value></data>
+  <data name="Software.SkippedNone" xml:space="preserve"><value>Aucune entrée ni source du registre n’a été ignorée.</value></data>
+  <data name="Software.Skip.Unnamed" xml:space="preserve"><value>Entrée sans nom d’affichage</value></data>
+  <data name="Software.Skip.SystemComponent" xml:space="preserve"><value>Marquée comme composant système</value></data>
+  <data name="Software.Skip.UpdateEntry" xml:space="preserve"><value>Mise à jour ou entrée enfant</value></data>
+  <data name="Software.Skip.AccessDenied" xml:space="preserve"><value>Accès refusé par Windows</value></data>
+  <data name="Software.Skip.ReadFailed" xml:space="preserve"><value>Entrée ou clé du registre illisible</value></data>
+  <data name="Software.Skip.Unknown" xml:space="preserve"><value>Ignorée pour une raison inconnue</value></data>
+  <data name="Software.SkippedCountFormat" xml:space="preserve"><value>{0} : {1}</value></data>
+  <data name="Software.SkippedEntryFormat" xml:space="preserve"><value>{0}, {1} — {2} ({3})</value></data>
+  <data name="Software.SkippedSourceFormat" xml:space="preserve"><value>{0}, {1} — {2}</value></data>
+  <data name="Software.SkippedTruncatedFormat" xml:space="preserve"><value>Seules les {0} premières entrées ou sources ignorées sur {1} sont listées.</value></data>
+  <data name="Software.AlreadyRunning" xml:space="preserve"><value>Une liste des applications installées est déjà en cours.</value></data>
+  <data name="Software.ErrorFormat" xml:space="preserve"><value>Impossible de lire les applications installées : {0}</value></data>
 </root>
