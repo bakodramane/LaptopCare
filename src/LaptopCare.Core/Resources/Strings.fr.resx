@@ -121,20 +121,31 @@
   <data name="AppsMemory.Guidance5" xml:space="preserve"><value>La mémoire libre seule est une mauvaise mesure de performance. Windows utilise la mémoire libre comme cache et la libère lorsque les applications en ont besoin.</value></data>
   <data name="AppsMemory.Guidance6" xml:space="preserve"><value>Ne désactivez pas la sécurité, la sauvegarde, l’accessibilité ou les agents gérés pour économiser la mémoire.</value></data>
   <data name="Browsers.Title" xml:space="preserve"><value>Navigateurs</value></data>
-  <data name="Browsers.Intro" xml:space="preserve"><value>Videz les caches dans chaque navigateur. LaptopCare ne lit jamais les données des navigateurs.</value></data>
-  <data name="Browsers.Step1" xml:space="preserve"><value>Ouvrez le navigateur et sélectionnez le profil à nettoyer.</value></data>
-  <data name="Browsers.Step2" xml:space="preserve"><value>Appuyez sur Ctrl+Maj+Suppr pour ouvrir la boîte de dialogue Effacer les données de navigation.</value></data>
-  <data name="Browsers.Step3" xml:space="preserve"><value>Choisissez Images et fichiers en cache pour libérer de l’espace.</value></data>
-  <data name="Browsers.Step4" xml:space="preserve"><value>Effacer les cookies peut vous déconnecter de sites web. Effacer des données peut aussi affecter les données synchronisées sur d’autres appareils.</value></data>
-  <data name="Browsers.ExtensionsHeading" xml:space="preserve"><value>Page des extensions</value></data>
-  <data name="Browsers.ExtensionsNote" xml:space="preserve"><value>Ouvrez cette adresse interne dans le navigateur pour examiner les extensions. Les adresses internes peuvent devoir être collées manuellement. Supprimez les extensions dans le navigateur. Les organisations peuvent gérer les extensions et LaptopCare le respecte.</value></data>
-  <data name="Browsers.AddressLabel" xml:space="preserve"><value>Adresse interne</value></data>
+  <data name="Browsers.Intro" xml:space="preserve"><value>Utilisez les contrôles propres à chaque navigateur pour effacer les fichiers en cache. LaptopCare affiche des étapes hors ligne et copie uniquement des adresses internes fixes ; il ne lit jamais les profils, ne détecte aucune activité de navigation, n’estime pas la taille du cache, ne ferme pas les navigateurs et n’efface aucune donnée.</value></data>
+  <data name="Browsers.CacheHeading" xml:space="preserve"><value>Effacer le cache avec les contrôles du navigateur</value></data>
+  <data name="Browsers.Step1" xml:space="preserve"><value>1. Ouvrez le navigateur et choisissez le profil à examiner. LaptopCare ne lit pas les profils et ne détecte pas l’activité de navigation.</value></data>
+  <data name="Browsers.Step2" xml:space="preserve"><value>2. Ouvrez les contrôles d’effacement des données de navigation du navigateur. Appuyez sur Ctrl+Maj+Suppr, utilisez le menu du navigateur indiqué ci-dessous ou collez son adresse interne fixe dans la barre d’adresse.</value></data>
+  <data name="Browsers.Step3" xml:space="preserve"><value>3. Sélectionnez UNIQUEMENT les images et fichiers en cache : Edge et Chrome utilisent Images et fichiers en cache. Firefox : choisissez Tout à côté de Quand et cochez uniquement Fichiers et pages en cache temporaire. Les libellés peuvent varier selon la version du navigateur.</value></data>
+  <data name="Browsers.Step4" xml:space="preserve"><value>4. Cliquez vous-même sur le bouton Effacer ou Supprimer du navigateur. LaptopCare n’effectue, n’observe et ne vérifie aucun nettoyage et ne prétend pas qu’un espace a été récupéré.</value></data>
+  <data name="Browsers.DataHeading" xml:space="preserve"><value>Le cache et les données personnelles sont différents</value></data>
+  <data name="Browsers.DataDistinction" xml:space="preserve"><value>Les images et fichiers en cache sont des copies temporaires de pages, d’images et de scripts qui accélèrent l’ouverture des pages. Les cookies et données de site enregistrent l’état de connexion, les préférences et le stockage des sites. L’historique de navigation, l’historique et les fichiers téléchargés, les mots de passe enregistrés, les données de saisie automatique et de formulaire, les favoris et les paramètres sont aussi distincts. Pour libérer de l’espace, ne sélectionnez pas ces catégories sans rapport. Effacer les cookies ou les données de site peut vous déconnecter et affecter les données synchronisées sur d’autres appareils.</value></data>
+  <data name="Browsers.CacheEffects" xml:space="preserve"><value>Effacer le cache peut ralentir temporairement le chargement des pages le temps que le navigateur télécharge à nouveau leur contenu. Cela ne garantit aucune quantité précise d’espace récupéré : le résultat dépend du navigateur, du profil et de l’activité, et LaptopCare n’estime pas la taille du cache.</value></data>
+  <data name="Browsers.ControlsHeading" xml:space="preserve"><value>Contrôles et extensions des navigateurs</value></data>
+  <data name="Browsers.ControlsNote" xml:space="preserve"><value>Suivez les instructions ou copiez une adresse interne fixe du navigateur, puis collez-la dans sa barre d’adresse. Les adresses internes peuvent devoir être collées manuellement, et certaines organisations gèrent ou bloquent les paramètres des navigateurs. LaptopCare n’ouvre jamais de navigateur, ne lance aucune URL et n’exécute aucune ligne de commande pour ces étapes. Supprimez les extensions dans le navigateur ; les organisations peuvent gérer les extensions et LaptopCare le respecte.</value></data>
+  <data name="Browsers.ExtensionsLabel" xml:space="preserve"><value>Extensions</value></data>
+  <data name="Browsers.CacheControlsLabel" xml:space="preserve"><value>Contrôles du cache</value></data>
+  <data name="Browsers.AddressLabel" xml:space="preserve"><value>Adresse de la page des extensions</value></data>
+  <data name="Browsers.CacheAddressLabel" xml:space="preserve"><value>Adresse des contrôles du cache</value></data>
+  <data name="Browsers.CopyButtonNameFormat" xml:space="preserve"><value>Copier {0}</value></data>
   <data name="Browsers.Edge.Title" xml:space="preserve"><value>Microsoft Edge</value></data>
   <data name="Browsers.Edge.Menu" xml:space="preserve"><value>Menu : Paramètres et plus (…) → Extensions → Gérer les extensions</value></data>
+  <data name="Browsers.Edge.CacheMenu" xml:space="preserve"><value>Menu : Paramètres et plus (…) → Paramètres → Confidentialité, recherche et services → Effacer les données de navigation → Choisir les éléments à effacer. Dans les versions antérieures, cherchez Effacer les données de navigation.</value></data>
   <data name="Browsers.Chrome.Title" xml:space="preserve"><value>Google Chrome</value></data>
   <data name="Browsers.Chrome.Menu" xml:space="preserve"><value>Menu : Personnaliser et contrôler Google Chrome (⋮) → Extensions → Gérer les extensions</value></data>
+  <data name="Browsers.Chrome.CacheMenu" xml:space="preserve"><value>Menu : Personnaliser et contrôler Google Chrome (⋮) → Supprimer les données de navigation. Versions antérieures : Plus d’outils → Effacer les données de navigation.</value></data>
   <data name="Browsers.Firefox.Title" xml:space="preserve"><value>Mozilla Firefox</value></data>
   <data name="Browsers.Firefox.Menu" xml:space="preserve"><value>Menu : Menu d’application (≡) → Modules complémentaires et thèmes → Extensions</value></data>
+  <data name="Browsers.Firefox.CacheMenu" xml:space="preserve"><value>Menu : Menu d’application (≡) → Historique → Effacer l’historique récent… — ou Paramètres → Vie privée et sécurité → Cookies et données de site (ou Données de navigation dans les versions récentes) → Effacer les données de navigation.</value></data>
   <data name="Activity.Title" xml:space="preserve"><value>Activité et paramètres</value></data>
   <data name="Activity.LanguageHeading" xml:space="preserve"><value>Langue</value></data>
   <data name="Activity.LanguageLabel" xml:space="preserve"><value>Langue d’affichage</value></data>

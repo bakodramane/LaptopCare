@@ -213,13 +213,20 @@ public sealed class StringsCatalog
 
     public string BrowsersTitle => Get("Browsers.Title");
     public string BrowsersIntro => Get("Browsers.Intro");
+    public string BrowsersCacheHeading => Get("Browsers.CacheHeading");
     public string BrowsersStep1 => Get("Browsers.Step1");
     public string BrowsersStep2 => Get("Browsers.Step2");
     public string BrowsersStep3 => Get("Browsers.Step3");
     public string BrowsersStep4 => Get("Browsers.Step4");
-    public string BrowsersExtensionsHeading => Get("Browsers.ExtensionsHeading");
-    public string BrowsersExtensionsNote => Get("Browsers.ExtensionsNote");
+    public string BrowsersDataHeading => Get("Browsers.DataHeading");
+    public string BrowsersDataDistinction => Get("Browsers.DataDistinction");
+    public string BrowsersCacheEffects => Get("Browsers.CacheEffects");
+    public string BrowsersControlsHeading => Get("Browsers.ControlsHeading");
+    public string BrowsersControlsNote => Get("Browsers.ControlsNote");
+    public string BrowsersExtensionsLabel => Get("Browsers.ExtensionsLabel");
+    public string BrowsersCacheControlsLabel => Get("Browsers.CacheControlsLabel");
     public string BrowsersAddressLabel => Get("Browsers.AddressLabel");
+    public string BrowsersCacheAddressLabel => Get("Browsers.CacheAddressLabel");
 
     public string ActivityTitle => Get("Activity.Title");
     public string ActivityLanguageHeading => Get("Activity.LanguageHeading");
@@ -236,6 +243,8 @@ public sealed class StringsCatalog
 
     public string GetBrowserTitle(BrowserGuide guide) => Get(guide.TitleKey);
     public string GetBrowserMenu(BrowserGuide guide) => Get(guide.MenuKey);
+    public string GetBrowserCacheMenu(BrowserGuide guide) => Get(guide.CacheMenuKey);
+    public string BrowserCopyButtonName(string address) => Format("Browsers.CopyButtonNameFormat", address);
 
     public string ActionTitle(MaintenanceActionId id) => Get($"Action.{id}.Title");
     public string ActionDescription(MaintenanceActionId id) => Get($"Action.{id}.Description");

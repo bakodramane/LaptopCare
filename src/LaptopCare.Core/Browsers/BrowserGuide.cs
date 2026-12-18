@@ -2,7 +2,13 @@ using System.Collections.Frozen;
 
 namespace LaptopCare.Core.Browsers;
 
-public sealed record BrowserGuide(string Id, string TitleKey, string MenuKey, string InternalAddress);
+public sealed record BrowserGuide(
+    string Id,
+    string TitleKey,
+    string MenuKey,
+    string InternalAddress,
+    string CacheMenuKey,
+    string CacheInternalAddress);
 
 /// <summary>
 /// Fixed offline guidance for supported browsers. Internal addresses are constants,
@@ -12,9 +18,27 @@ public static class BrowserGuides
 {
     public static readonly IReadOnlyList<BrowserGuide> All =
     [
-        new("edge", "Browsers.Edge.Title", "Browsers.Edge.Menu", "edge://extensions"),
-        new("chrome", "Browsers.Chrome.Title", "Browsers.Chrome.Menu", "chrome://extensions"),
-        new("firefox", "Browsers.Firefox.Title", "Browsers.Firefox.Menu", "about:addons"),
+        new(
+            "edge",
+            "Browsers.Edge.Title",
+            "Browsers.Edge.Menu",
+            "edge://extensions",
+            "Browsers.Edge.CacheMenu",
+            "edge://settings/clearBrowserData"),
+        new(
+            "chrome",
+            "Browsers.Chrome.Title",
+            "Browsers.Chrome.Menu",
+            "chrome://extensions",
+            "Browsers.Chrome.CacheMenu",
+            "chrome://settings/clearBrowserData"),
+        new(
+            "firefox",
+            "Browsers.Firefox.Title",
+            "Browsers.Firefox.Menu",
+            "about:addons",
+            "Browsers.Firefox.CacheMenu",
+            "about:preferences#privacy"),
     ];
 
     private static readonly FrozenDictionary<string, BrowserGuide> ById =
