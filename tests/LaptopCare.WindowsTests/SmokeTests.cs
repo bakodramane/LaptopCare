@@ -220,7 +220,7 @@ public sealed class SmokeTests
         Assert.StartsWith("Terminée", viewModel.Storage.DuplicateOutcomeText);
         Assert.Equal(localization.Current.FolderExplorerSuccess, viewModel.Storage.ExplorerStatusText);
         Assert.All(viewModel.Storage.DuplicateRows, item => Assert.Equal(localization.Current.FolderDuplicateStatusConfirmedIdentical, item.StatusText));
-        var grid = FindVisualChild<DataGrid>(window);
+        var grid = FindVisualChildByName<DataGrid>(window, "ResultsGrid");
         Assert.NotNull(grid);
         Assert.Equal(localization.Current.FolderColumnName, grid!.Columns[0].Header?.ToString());
         Assert.Equal(3, viewModel.Storage.FileRows.Count);
