@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-      - freebuff/phase4-recycling-execution-design
+      - freebuff/phase4-explorer-handoff
   pull_request:
 
 permissions:

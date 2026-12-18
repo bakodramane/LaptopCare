@@ -269,6 +269,75 @@ public sealed class LocalizationTests
     }
 
     [Fact]
+    public void DuplicateExplorerHandoffGuidance_IsLocalizedAndMakesNoCleanupOrObservationClaim()
+    {
+        var english = new StringsCatalog(English);
+        var french = new StringsCatalog(French);
+        var englishFailureGuidance = string.Join(
+            " ",
+            Enum.GetValues<ErrorCategory>().Select(english.FolderExplorerFailureGuidance));
+        var frenchFailureGuidance = string.Join(
+            " ",
+            Enum.GetValues<ErrorCategory>().Select(french.FolderExplorerFailureGuidance));
+        var englishText = string.Join(
+            " ",
+            english.FolderDuplicateExplorerGuidance,
+            english.FolderDuplicateExplorerButtonName,
+            english.FolderDuplicateExplorerTarget("C:\\Scope\\copy.bin", true),
+            english.FolderDuplicateExplorerTarget("C:\\Scope\\copy.bin", false),
+            english.FolderDuplicateExplorerSuccess("C:\\Scope\\copy.bin"),
+            englishFailureGuidance);
+        var frenchText = string.Join(
+            " ",
+            french.FolderDuplicateExplorerGuidance,
+            french.FolderDuplicateExplorerButtonName,
+            french.FolderDuplicateExplorerTarget("C:\\Scope\\copy.bin", true),
+            french.FolderDuplicateExplorerTarget("C:\\Scope\\copy.bin", false),
+            french.FolderDuplicateExplorerSuccess("C:\\Scope\\copy.bin"),
+            frenchFailureGuidance);
+
+        Assert.Contains("currently selected row", english.FolderDuplicateExplorerGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("separate from the proposed recycling candidates", english.FolderDuplicateExplorerGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("never marks, unmarks or clears", english.FolderDuplicateExplorerGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("passed checks perform no cleanup", english.FolderDuplicateExplorerGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("controlled by you and Windows", english.FolderDuplicateExplorerGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("does not observe, verify or undo", english.FolderDuplicateExplorerGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("marked as a proposed recycling candidate", english.FolderDuplicateExplorerTarget("C:\\Scope\\copy.bin", true), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("not marked as a proposed recycling candidate", english.FolderDuplicateExplorerTarget("C:\\Scope\\copy.bin", false), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Proposal selections were not changed", english.FolderDuplicateExplorerSuccess("C:\\Scope\\copy.bin"), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Show the selected duplicate row in Explorer", english.FolderDuplicateExplorerButtonName, StringComparison.OrdinalIgnoreCase);
+
+        Assert.Contains("ligne actuellement sélectionnée", french.FolderDuplicateExplorerGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("distincte des candidats proposés au recyclage", french.FolderDuplicateExplorerGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("ne coche, ne décoche et n’efface aucun candidat", french.FolderDuplicateExplorerGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("vérifications réussies n’effectuent aucun nettoyage", french.FolderDuplicateExplorerGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("contrôlée par vous et Windows", french.FolderDuplicateExplorerGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("ne peut pas annuler", french.FolderDuplicateExplorerGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("candidate proposée au recyclage", french.FolderDuplicateExplorerTarget("C:\\Scope\\copy.bin", true), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("non marquée comme candidate proposée au recyclage", french.FolderDuplicateExplorerTarget("C:\\Scope\\copy.bin", false), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("sélections de candidats n’ont pas été modifiées", french.FolderDuplicateExplorerSuccess("C:\\Scope\\copy.bin"), StringComparison.OrdinalIgnoreCase);
+
+        foreach (var category in Enum.GetValues<ErrorCategory>())
+        {
+            AssertLocalized(english.FolderExplorerFailureGuidance(category), category);
+            AssertLocalized(french.FolderExplorerFailureGuidance(category), category);
+        }
+
+        Assert.Contains("File Explorer yourself", englishFailureGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Explorateur de fichiers", frenchFailureGuidance, StringComparison.OrdinalIgnoreCase);
+
+        foreach (var text in new[] { englishText, frenchText })
+        {
+            Assert.DoesNotContain("recycled successfully", text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("space freed", text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("powershell", text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("cmd.exe", text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("explorer.exe /select", text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("Start-Process", text, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
     public void DuplicateRevalidationGuidance_IsLocalizedAndClaimsOnlyAPointInTimeCheck()
     {
         var english = new StringsCatalog(English);

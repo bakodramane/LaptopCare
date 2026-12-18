@@ -139,6 +139,8 @@ public sealed class StringsCatalog
     public string FolderDuplicateColumnSize => Get("Duplicate.ColumnSize");
     public string FolderDuplicateColumnStatus => Get("Duplicate.ColumnStatus");
     public string FolderDuplicateSelectHint => Get("Duplicate.SelectHint");
+    public string FolderDuplicateExplorerGuidance => Get("Duplicate.ExplorerGuidance");
+    public string FolderDuplicateExplorerButtonName => Get("Duplicate.ExplorerButtonName");
     public string FolderDuplicateExplanation => Get("Duplicate.Explanation");
     public string FolderDuplicateReadsNote => Get("Duplicate.ReadsNote");
     public string FolderDuplicateStatusConfirmedIdentical => Get("Duplicate.Status.ConfirmedIdentical");
@@ -352,6 +354,24 @@ public sealed class StringsCatalog
 
     public string FolderExplorerFailure(ErrorCategory category) =>
         Format("Folder.ExplorerFailureFormat", ErrorText(category));
+
+    public string FolderExplorerFailureGuidance(ErrorCategory category) => Get(category switch
+    {
+        ErrorCategory.NotFound => "Folder.ExplorerGuidance.NotFound",
+        ErrorCategory.AccessDenied => "Folder.ExplorerGuidance.AccessDenied",
+        ErrorCategory.Cancelled => "Folder.ExplorerGuidance.Cancelled",
+        ErrorCategory.Blocked or ErrorCategory.InvalidRequest => "Folder.ExplorerGuidance.Blocked",
+        _ => "Folder.ExplorerGuidance.Generic",
+    });
+
+    public string FolderDuplicateExplorerTarget(string path, bool isProposed) =>
+        Format(
+            "Duplicate.ExplorerTargetFormat",
+            path,
+            Get(isProposed ? "Duplicate.ExplorerTargetProposed" : "Duplicate.ExplorerTargetUnselected"));
+
+    public string FolderDuplicateExplorerSuccess(string path) =>
+        Format("Duplicate.ExplorerSuccessFormat", path);
 
     public string FolderDuplicateOutcomeText(DuplicateDiscoveryOutcome outcome) => outcome switch
     {

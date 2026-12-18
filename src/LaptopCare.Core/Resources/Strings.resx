@@ -211,6 +211,11 @@
   <data name="Folder.ShowInExplorer" xml:space="preserve"><value>Show in Explorer</value></data>
   <data name="Folder.ExplorerSuccess" xml:space="preserve"><value>Asked Windows Explorer to show the selected file.</value></data>
   <data name="Folder.ExplorerFailureFormat" xml:space="preserve"><value>Could not show the file in Explorer: {0}</value></data>
+  <data name="Folder.ExplorerGuidance.Cancelled" xml:space="preserve"><value>The Explorer handoff was cancelled. Select the row and press Show in Explorer again, or open File Explorer yourself and navigate to the file's folder. Nothing in the proposal was changed.</value></data>
+  <data name="Folder.ExplorerGuidance.NotFound" xml:space="preserve"><value>The file may have moved, been renamed or been removed. Run Find duplicates again to refresh the result, or open File Explorer yourself and check the file's folder. Nothing in the proposal was changed.</value></data>
+  <data name="Folder.ExplorerGuidance.AccessDenied" xml:space="preserve"><value>Windows denied access to this file. You can open File Explorer yourself with your normal account to inspect it; LaptopCare does not request elevation. Nothing in the proposal was changed.</value></data>
+  <data name="Folder.ExplorerGuidance.Blocked" xml:space="preserve"><value>LaptopCare did not open Explorer because the file failed a safety check or is no longer at the validated location. You can open File Explorer yourself and navigate to the file's folder to inspect it. Nothing in the proposal was changed.</value></data>
+  <data name="Folder.ExplorerGuidance.Generic" xml:space="preserve"><value>Windows could not open Explorer for this file. You can open File Explorer yourself and navigate to the file's folder to inspect it. Nothing in the proposal was changed.</value></data>
   <data name="Folder.SelectFileHint" xml:space="preserve"><value>Select a file in the results to use Show in Explorer.</value></data>
   <data name="Folder.Reject.EmptyPath" xml:space="preserve"><value>No folder was selected.</value></data>
   <data name="Folder.Reject.RelativePath" xml:space="preserve"><value>Enter a full path on a local fixed drive.</value></data>
@@ -261,6 +266,12 @@
   <data name="Duplicate.ColumnSize" xml:space="preserve"><value>Size</value></data>
   <data name="Duplicate.ColumnStatus" xml:space="preserve"><value>Comparison status</value></data>
   <data name="Duplicate.SelectHint" xml:space="preserve"><value>Select a confirmed duplicate file to use Show in Explorer.</value></data>
+  <data name="Duplicate.ExplorerGuidance" xml:space="preserve"><value>Show in Explorer opens Windows Explorer with the currently selected row in the duplicate table below. The selected row is separate from the proposed recycling candidates: opening Explorer never marks, unmarks or clears a candidate. Only that one validated copy is requested in Explorer. Proposals and passed checks perform no cleanup. Any file operation you perform in Explorer is controlled by you and Windows. LaptopCare does not observe, verify or undo actions in Explorer.</value></data>
+  <data name="Duplicate.ExplorerButtonName" xml:space="preserve"><value>Show the selected duplicate row in Explorer</value></data>
+  <data name="Duplicate.ExplorerTargetFormat" xml:space="preserve"><value>Explorer will show the currently selected row: {0} — {1}. Opening Explorer does not change proposal selections.</value></data>
+  <data name="Duplicate.ExplorerTargetProposed" xml:space="preserve"><value>marked as a proposed recycling candidate</value></data>
+  <data name="Duplicate.ExplorerTargetUnselected" xml:space="preserve"><value>not marked as a proposed recycling candidate</value></data>
+  <data name="Duplicate.ExplorerSuccessFormat" xml:space="preserve"><value>Asked Windows Explorer to show the currently selected row: {0}. Proposal selections were not changed. Any action you take in Explorer is controlled by you and Windows; LaptopCare does not observe, verify or undo it.</value></data>
   <data name="Duplicate.SkippedHeading" xml:space="preserve"><value>Files skipped during duplicate search</value></data>
   <data name="Duplicate.SkippedNone" xml:space="preserve"><value>No files were skipped during duplicate search.</value></data>
   <data name="Duplicate.Explanation" xml:space="preserve"><value>A file is reported only after its full contents match byte for byte. Equal content does not show that a copy is unnecessary. Hard links, sparse files, compressed files and other references affect how much space could actually be reclaimed, so no guaranteed savings are shown. LaptopCare does not choose an original, preselect copies or delete or recycle files.</value></data>
