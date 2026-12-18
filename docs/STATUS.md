@@ -130,6 +130,15 @@
 
 - Windows tests, fixtures and the WPF STA smoke test cannot run on Linux; they ran in Windows CI. No local or CI test recycles, deletes or modifies user files.
 
+### Asynchronous Explorer handoff hardening CI
+
+- **Pre-fix regression evidence:** run `50375166611` on test-only commit `2e5f6b5` passed on Linux and failed on Windows because the stale-context test had not selected a row before starting the handoff. After that test setup fix, run `50375786768` on `306276c` passed on Linux and failed on Windows in the new gated tests: stale status was restored after a context change, overlap changed the pending target and success wording, and disposed commands became executable again. Run `50375786768` ran before any behaviour fix.
+- **Post-fix run 50379545787** on code commit `17f5ed0` and documentation head `568c7cbc6e9c02e29c5cf72e2ca540673a58cc45` (this branch): **success**.
+  - **Linux job** `155428068654`: restore, Release build and 219 portable tests passed.
+  - **Windows job** `155428068032`: restore, Release build, 219 portable tests, Windows adapter/fixture tests, the new gated `ExplorerHandoffTests` and the WPF STA smoke test passed; self-contained win-x64 publish, ZIP creation and artefact upload succeeded.
+  - **CI artefact:** `laptopcare-win-x64-portable`, 62,085,478 bytes, artefact id `17264195162`, API digest `sha256:9656d58d0649bb5c75f6ecac09445b65ee433a62be13e9534d7ce037a851d012`.
+- Run `50378566359` on `17f5ed0` failed in infrastructure before tests because GitHub returned HTTP 503 during checkout. The subsequent run above passed both jobs. The final documentation commit changes only documentation; CI on the final branch head is checked and reported in the task handover.
+
 ### Duplicate review Explorer handoff CI
 
 - **Run 50369786500** on code and test head `6cdc9e1f2641e9fbe4076b2c8b467333ea78c01c` (this branch): **success**.
