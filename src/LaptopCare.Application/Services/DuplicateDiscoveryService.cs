@@ -393,8 +393,8 @@ public sealed class DuplicateDiscoveryService
                 int secondRead;
                 try
                 {
-                    firstRead = await firstStream.Content
-                        .ReadAsync(firstBuffer.AsMemory(0, ContentBufferBytes), cancellationToken)
+                    firstRead = await BoundedContentReader
+                        .ReadChunkAsync(firstStream.Content, firstBuffer, ContentBufferBytes, cancellationToken)
                         .ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
@@ -408,8 +408,8 @@ public sealed class DuplicateDiscoveryService
 
                 try
                 {
-                    secondRead = await secondStream.Content
-                        .ReadAsync(secondBuffer.AsMemory(0, ContentBufferBytes), cancellationToken)
+                    secondRead = await BoundedContentReader
+                        .ReadChunkAsync(secondStream.Content, secondBuffer, ContentBufferBytes, cancellationToken)
                         .ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)

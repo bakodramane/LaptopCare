@@ -1,3 +1,4 @@
+using System.IO;
 using System.Security.Cryptography;
 using LaptopCare.Application.Abstractions;
 using LaptopCare.Application.Models;
@@ -312,6 +313,159 @@ public sealed class DuplicateDiscoveryTests
         Assert.False(service.IsRunning);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(DuplicateDiscoveryService.ContentBufferBytes)]
+    [InlineData(DuplicateDiscoveryService.ContentBufferBytes + 1)]
+    [InlineData(DuplicateDiscoveryService.ContentBufferBytes * 2 + 13)]
+    public async Task Discover_ConfirmsIdenticalContentWithUnevenPartialReads(int length)
+    {
+        var fake = CreateFake();
+        var content = CreatePattern(length);
+        AddContentFile(fake, "a.bin", content, 1);
+        AddContentFile(fake, "b.bin", content, 2);
+        fake.ContentOpenHandler = (file, _, _) =>
+            new PartialReadContentStream(content, file.Name == "a.bin" ? 7 : 11);
+        var service = CreateService(fake, new FakeFileHashProvider());
+
+        var result = await service.DiscoverAsync(
+            new DuplicateDiscoveryRequest(Root, StorageExclusionSet.Empty, MaxConcurrency: 2),
+            null,
+            CancellationToken.None);
+
+        Assert.Equal(DuplicateDiscoveryOutcome.Complete, result.Outcome);
+        var group = Assert.Single(result.Groups);
+        Assert.Equal(
+            length == 0 ? DuplicateComparisonStatus.ConfirmedEmpty : DuplicateComparisonStatus.ConfirmedIdentical,
+            group.ComparisonStatus);
+        Assert.Equal(length, group.LogicalBytes);
+        Assert.Equal(["a.bin", "b.bin"], group.Files.Select(file => file.Name));
+        Assert.Equal(0, result.SkippedTotalCount);
+        Assert.Equal(0, fake.ActiveContentStreams);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task Discover_DetectsContentMismatchNearBufferBoundaryWithUnevenPartialReads(int offset)
+    {
+        var declaredLength = DuplicateDiscoveryService.ContentBufferBytes * 2 + 5;
+        var firstContent = CreatePattern(declaredLength);
+        var secondContent = firstContent.ToArray();
+        secondContent[DuplicateDiscoveryService.ContentBufferBytes + offset] ^= 0xFF;
+        var fake = CreateFake();
+        AddContentFile(fake, "a.bin", firstContent, 1);
+        AddContentFile(fake, "b.bin", secondContent, 2);
+        fake.ContentOpenHandler = (file, _, _) =>
+            new PartialReadContentStream(
+                file.Name == "a.bin" ? firstContent : secondContent,
+                file.Name == "a.bin" ? 7 : 11);
+        var hasher = new FakeFileHashProvider { Handler = CollideAsync };
+        var service = CreateService(fake, hasher);
+
+        var result = await service.DiscoverAsync(
+            new DuplicateDiscoveryRequest(Root, StorageExclusionSet.Empty, MaxConcurrency: 2),
+            null,
+            CancellationToken.None);
+
+        Assert.Equal(DuplicateDiscoveryOutcome.Complete, result.Outcome);
+        Assert.Empty(result.Groups);
+        Assert.Equal(1, result.HashCollisionBucketCount);
+        Assert.Equal(0, result.ConfirmedFileCount);
+        Assert.Equal(0, result.SkippedTotalCount);
+        Assert.Equal(0, fake.ActiveContentStreams);
+    }
+
+    [Fact]
+    public async Task Discover_DetectsUnequalActualLengthsWithUnevenPartialReads()
+    {
+        var declaredLength = DuplicateDiscoveryService.ContentBufferBytes * 2 + 5;
+        var firstContent = CreatePattern(declaredLength);
+        var secondContent = firstContent[..(declaredLength - 1)];
+        var fake = CreateFake();
+        AddContentFile(fake, "a.bin", firstContent, 1);
+        AddContentFile(fake, "b.bin", firstContent, 2);
+        fake.ContentOpenHandler = (file, _, _) =>
+            new PartialReadContentStream(
+                file.Name == "a.bin" ? firstContent : secondContent,
+                file.Name == "a.bin" ? 7 : 11);
+        var hasher = new FakeFileHashProvider { Handler = CollideAsync };
+        var service = CreateService(fake, hasher);
+
+        var result = await service.DiscoverAsync(
+            new DuplicateDiscoveryRequest(Root, StorageExclusionSet.Empty, MaxConcurrency: 2),
+            null,
+            CancellationToken.None);
+
+        Assert.Equal(DuplicateDiscoveryOutcome.Complete, result.Outcome);
+        Assert.Empty(result.Groups);
+        Assert.Equal(1, result.HashCollisionBucketCount);
+        Assert.Equal(0, result.SkippedTotalCount);
+        Assert.Equal(0, fake.ActiveContentStreams);
+    }
+
+    [Fact]
+    public async Task Discover_ReadFailureDuringByteComparisonSkipsFailedFileAndDisposesStreams()
+    {
+        var fake = CreateFake();
+        byte[] content = [1, 2, 3, 4];
+        AddContentFile(fake, "a.bin", content, 1);
+        AddContentFile(fake, "b.bin", content, 2);
+        var opensForB = 0;
+        fake.ContentOpenHandler = (file, _, _) =>
+        {
+            if (file.Name == "b.bin" && Interlocked.Increment(ref opensForB) == 2)
+            {
+                return new PartialReadContentStream(content, maxBytesPerRead: 2, failAtRead: 0);
+            }
+
+            return new PartialReadContentStream(content, maxBytesPerRead: 2);
+        };
+        var service = CreateService(fake, new FakeFileHashProvider());
+
+        var result = await service.DiscoverAsync(
+            new DuplicateDiscoveryRequest(Root, StorageExclusionSet.Empty, MaxConcurrency: 2),
+            null,
+            CancellationToken.None);
+
+        Assert.Equal(DuplicateDiscoveryOutcome.Partial, result.Outcome);
+        Assert.Empty(result.Groups);
+        Assert.Equal(1, result.SkippedCounts[StorageSkipReason.FileAccessFailed]);
+        Assert.Contains(
+            result.SkippedItems,
+            item => item.FullPath == WindowsPath.Combine(Root, "b.bin") && item.Reason == StorageSkipReason.FileAccessFailed);
+        Assert.Equal(0, fake.ActiveContentStreams);
+    }
+
+    [Fact]
+    public async Task Discover_CancellationDuringPartialReadByteComparisonReturnsCancelledAndDisposesStreams()
+    {
+        var fake = CreateFake();
+        var content = CreatePattern(1024);
+        AddContentFile(fake, "a.bin", content, 1);
+        AddContentFile(fake, "b.bin", content, 2);
+        using var cts = new CancellationTokenSource();
+        fake.ContentOpenHandler = (_, _, _) =>
+            new PartialReadContentStream(content, maxBytesPerRead: 5, cts, cancelAfterBytes: 127);
+        var hasher = new FakeFileHashProvider
+        {
+            Handler = (_, _) => Task.FromResult(ConstantDigest),
+        };
+        var service = CreateService(fake, hasher);
+
+        var result = await service.DiscoverAsync(
+            new DuplicateDiscoveryRequest(Root, StorageExclusionSet.Empty, MaxConcurrency: 2),
+            null,
+            cts.Token);
+
+        Assert.Equal(DuplicateDiscoveryOutcome.Cancelled, result.Outcome);
+        Assert.Empty(result.Groups);
+        Assert.Equal(0, fake.ActiveContentStreams);
+        Assert.False(service.IsRunning);
+    }
+
     [Fact]
     public async Task Discover_BoundsConcurrentContentReadsAndBuffers()
     {
@@ -490,6 +644,129 @@ public sealed class DuplicateDiscoveryTests
         var path = WindowsPath.Combine(Root, relativePath);
         fake.AddFile(path, content.Length, content.Length, identity: identity);
         fake.SetContent(path, content);
+    }
+
+    private static byte[] CreatePattern(int length)
+    {
+        var content = new byte[length];
+        for (var index = 0; index < content.Length; index++)
+        {
+            content[index] = (byte)((index * 31 + 7) & 0xFF);
+        }
+
+        return content;
+    }
+
+    private sealed class PartialReadContentStream : IStorageContentStream
+    {
+        private readonly MemoryStream _inner;
+        private readonly PartialReadStream _stream;
+
+        public PartialReadContentStream(
+            byte[] content,
+            int maxBytesPerRead,
+            CancellationTokenSource? cancelAfter = null,
+            long cancelAfterBytes = long.MaxValue,
+            int failAtRead = -1)
+        {
+            _inner = new MemoryStream(content, writable: false);
+            _stream = new PartialReadStream(_inner, maxBytesPerRead, cancelAfter, cancelAfterBytes, failAtRead);
+        }
+
+        public Stream Content => _stream;
+
+        public void VerifyUnchanged()
+        {
+        }
+
+        public void Dispose() => _inner.Dispose();
+    }
+
+    private sealed class PartialReadStream : Stream
+    {
+        private readonly Stream _inner;
+        private readonly int _maxBytesPerRead;
+        private readonly CancellationTokenSource? _cancelAfter;
+        private readonly long _cancelAfterBytes;
+        private readonly int _failAtRead;
+        private int _readCount;
+        private long _bytesRead;
+
+        public PartialReadStream(
+            Stream inner,
+            int maxBytesPerRead,
+            CancellationTokenSource? cancelAfter,
+            long cancelAfterBytes,
+            int failAtRead)
+        {
+            _inner = inner;
+            _maxBytesPerRead = maxBytesPerRead;
+            _cancelAfter = cancelAfter;
+            _cancelAfterBytes = cancelAfterBytes;
+            _failAtRead = failAtRead;
+        }
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override async ValueTask<int> ReadAsync(
+            Memory<byte> buffer,
+            CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (_failAtRead >= 0 && _readCount >= _failAtRead)
+            {
+                throw new IOException("Synthetic read failure.");
+            }
+
+            var read = await _inner
+                .ReadAsync(buffer[..Math.Min(buffer.Length, _maxBytesPerRead)], cancellationToken)
+                .ConfigureAwait(false);
+            RecordRead(read);
+            return read;
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            if (_failAtRead >= 0 && _readCount >= _failAtRead)
+            {
+                throw new IOException("Synthetic read failure.");
+            }
+
+            var read = _inner.Read(buffer, offset, Math.Min(count, _maxBytesPerRead));
+            RecordRead(read);
+            return read;
+        }
+
+        private void RecordRead(int read)
+        {
+            if (read <= 0)
+            {
+                return;
+            }
+
+            _readCount++;
+            _bytesRead += read;
+            if (_cancelAfter is not null && _bytesRead >= _cancelAfterBytes)
+            {
+                _cancelAfter.Cancel();
+            }
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     private static async Task<byte[]> CollideAsync(Stream stream, CancellationToken cancellationToken)
