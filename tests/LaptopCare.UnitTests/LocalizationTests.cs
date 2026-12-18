@@ -218,6 +218,57 @@ public sealed class LocalizationTests
     }
 
     [Fact]
+    public void DuplicateRecyclingPlanGuidance_IsLocalizedAndMakesNoRecyclingClaim()
+    {
+        var english = new StringsCatalog(English);
+        var french = new StringsCatalog(French);
+        var englishGuidance = string.Join(
+            " ",
+            english.FolderDuplicatePlanHeading,
+            english.FolderDuplicatePlanProposalNotice,
+            english.FolderDuplicatePlanExplanation,
+            english.FolderDuplicatePlanAvailableNote,
+            english.FolderDuplicatePlanNoSelections);
+        var frenchGuidance = string.Join(
+            " ",
+            french.FolderDuplicatePlanHeading,
+            french.FolderDuplicatePlanProposalNotice,
+            french.FolderDuplicatePlanExplanation,
+            french.FolderDuplicatePlanAvailableNote,
+            french.FolderDuplicatePlanNoSelections);
+
+        Assert.Contains("proposal", englishGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Nothing has been recycled, deleted or changed", englishGuidance, StringComparison.Ordinal);
+        Assert.Contains("Identical content does not prove", englishGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("not guaranteed recoverable space", englishGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("at least one unselected copy", englishGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("does not choose an original", englishGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("logical bytes; not guaranteed recoverable", english.FolderDuplicatePlanSummary(1, 1, 1024), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("partial", english.FolderDuplicatePlanPolicyText(DuplicateDiscoveryOutcome.Partial), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("complete duplicate search", english.FolderDuplicatePlanPolicyText(DuplicateDiscoveryOutcome.Partial), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("cancelled", english.FolderDuplicatePlanPolicyText(DuplicateDiscoveryOutcome.Cancelled), StringComparison.OrdinalIgnoreCase);
+
+        Assert.Contains("proposition", frenchGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Aucun fichier n’a été recyclé, supprimé ou modifié", frenchGuidance, StringComparison.Ordinal);
+        Assert.Contains("Un contenu identique ne prouve pas", frenchGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("pas un espace garanti récupérable", frenchGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("au moins une copie non sélectionnée", frenchGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("ne désigne pas d’original", frenchGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("octets logiques ; pas un espace garanti récupérable", french.FolderDuplicatePlanSummary(1, 1, 1024), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("partielle", french.FolderDuplicatePlanPolicyText(DuplicateDiscoveryOutcome.Partial), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("recherche complète", french.FolderDuplicatePlanPolicyText(DuplicateDiscoveryOutcome.Partial), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("annulée", french.FolderDuplicatePlanPolicyText(DuplicateDiscoveryOutcome.Cancelled), StringComparison.OrdinalIgnoreCase);
+
+        foreach (var guidance in new[] { englishGuidance, frenchGuidance })
+        {
+            Assert.DoesNotContain("recycled successfully", guidance, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("space freed", guidance, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("powershell", guidance, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("cmd.exe", guidance, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
     public void UnknownKeyReturnsKeyAndUnknownCultureFallsBackToEnglish()
     {
         Assert.Equal("missing.key", Strings.Get("missing.key", English));

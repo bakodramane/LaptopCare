@@ -53,6 +53,8 @@ public sealed class StorageViewModel : PageViewModel
     private DuplicateDiscoveryProgress _duplicateProgress = new(0, 0, 0);
     private string? _duplicateNoticeKey;
     private DuplicateDiscoveryResult? _duplicateResult;
+    private readonly DuplicateRecyclingPlanSession _planSession = new();
+    private string? _proposalNoticeKey;
     private DuplicateMemberRow? _selectedDuplicateFile;
 
     public StorageViewModel(
@@ -80,6 +82,7 @@ public sealed class StorageViewModel : PageViewModel
         CancelScanCommand = new RelayCommand(CancelScan, () => IsScanning);
         FindDuplicatesCommand = new AsyncRelayCommand(FindDuplicatesAsync, () => CanFindDuplicates);
         CancelDuplicatesCommand = new RelayCommand(CancelDuplicates, () => IsDiscoveringDuplicates);
+        ClearProposedCommand = new RelayCommand(ClearProposedCandidates, () => CanClearProposals);
         ShowInExplorerCommand = new AsyncRelayCommand(ShowInExplorerAsync, () => SelectedFile is not null && !IsBusy && !_isShowingInExplorer);
         ShowDuplicateInExplorerCommand = new AsyncRelayCommand(
             ShowDuplicateInExplorerAsync,
@@ -114,6 +117,8 @@ public sealed class StorageViewModel : PageViewModel
     public AsyncRelayCommand FindDuplicatesCommand { get; }
 
     public RelayCommand CancelDuplicatesCommand { get; }
+
+    public RelayCommand ClearProposedCommand { get; }
 
     public AsyncRelayCommand ShowInExplorerCommand { get; }
 
@@ -171,6 +176,8 @@ public sealed class StorageViewModel : PageViewModel
                 OnPropertyChanged(nameof(ShowDuplicateNotStarted));
                 OnPropertyChanged(nameof(DuplicateProgressText));
                 OnPropertyChanged(nameof(ShowDuplicateSelectHint));
+                OnPropertyChanged(nameof(CanEditDuplicatePlan));
+                OnPropertyChanged(nameof(CanClearProposals));
                 OnPropertyChanged(nameof(CanStartScan));
                 OnPropertyChanged(nameof(CanFindDuplicates));
                 RaiseCommandStates();
@@ -420,6 +427,26 @@ public sealed class StorageViewModel : PageViewModel
     public string DuplicateSummaryText =>
         _duplicateResult is null ? string.Empty : T.FolderDuplicateSummary(_duplicateResult);
 
+    public bool HasDuplicatePlan => ShowDuplicateResultDetails && _planSession.Current is not null;
+
+    public bool CanEditDuplicatePlan =>
+        !IsDisposed && !IsBusy && _planSession.Current is { CanPropose: true };
+
+    public bool CanClearProposals => CanEditDuplicatePlan && _planSession.Current is { SelectedCount: > 0 };
+
+    public string DuplicatePlanPolicyText =>
+        _duplicateResult is null ? string.Empty : T.FolderDuplicatePlanPolicyText(_duplicateResult.Outcome);
+
+    public bool HasProposalNotice => _proposalNoticeKey is not null;
+
+    public string ProposalNoticeText =>
+        _proposalNoticeKey is null ? string.Empty : T.Get(_proposalNoticeKey);
+
+    public string DuplicatePlanSummaryText =>
+        _planSession.Current is { } plan
+            ? T.FolderDuplicatePlanSummary(plan.SelectedCount, plan.SelectedGroupCount, plan.ProposedLogicalBytes)
+            : string.Empty;
+
     public bool ShowDuplicateNoGroups =>
         _duplicateResult is { Groups.Count: 0 } && ShowDuplicateResultDetails;
 
@@ -593,6 +620,8 @@ public sealed class StorageViewModel : PageViewModel
             }
 
             _duplicateResult = result;
+            _planSession.SetResult(result);
+            _proposalNoticeKey = null;
             _lastResult = result.Scan;
             _duplicateNoticeKey = null;
             ResetExplorerStatus();
@@ -803,6 +832,8 @@ public sealed class StorageViewModel : PageViewModel
     private void ClearDuplicateResult()
     {
         _duplicateResult = null;
+        _planSession.Clear();
+        _proposalNoticeKey = null;
         _selectedDuplicateFile = null;
         DuplicateGroupHeaderRows.Clear();
         DuplicateRows.Clear();
@@ -815,6 +846,13 @@ public sealed class StorageViewModel : PageViewModel
         OnPropertyChanged(nameof(HasDuplicateRejection));
         OnPropertyChanged(nameof(DuplicateRejectionText));
         OnPropertyChanged(nameof(DuplicateSummaryText));
+        OnPropertyChanged(nameof(HasDuplicatePlan));
+        OnPropertyChanged(nameof(CanEditDuplicatePlan));
+        OnPropertyChanged(nameof(CanClearProposals));
+        OnPropertyChanged(nameof(DuplicatePlanPolicyText));
+        OnPropertyChanged(nameof(HasProposalNotice));
+        OnPropertyChanged(nameof(ProposalNoticeText));
+        OnPropertyChanged(nameof(DuplicatePlanSummaryText));
         OnPropertyChanged(nameof(ShowDuplicateNoGroups));
         OnPropertyChanged(nameof(HasDuplicateSkippedItems));
         OnPropertyChanged(nameof(ShowDuplicateSkippedNone));
@@ -869,12 +907,13 @@ public sealed class StorageViewModel : PageViewModel
         DuplicateRows.Clear();
         if (_duplicateResult is not null)
         {
+            var plan = _planSession.Current;
             foreach (var group in _duplicateResult.Groups)
             {
                 DuplicateGroupHeaderRows.Add(T.FolderDuplicateGroupText(group));
                 foreach (var file in group.Files)
                 {
-                    DuplicateRows.Add(new DuplicateMemberRow(group, file, T));
+                    DuplicateRows.Add(new DuplicateMemberRow(group, file, T, plan, TrySetDuplicateProposal));
                 }
             }
         }
@@ -1105,8 +1144,69 @@ public sealed class StorageViewModel : PageViewModel
         CancelScanCommand.RaiseCanExecuteChanged();
         FindDuplicatesCommand.RaiseCanExecuteChanged();
         CancelDuplicatesCommand.RaiseCanExecuteChanged();
+        ClearProposedCommand.RaiseCanExecuteChanged();
         ShowInExplorerCommand.RaiseCanExecuteChanged();
         ShowDuplicateInExplorerCommand.RaiseCanExecuteChanged();
+    }
+
+    private bool TrySetDuplicateProposal(DuplicateMemberRow row, bool proposed)
+    {
+        if (IsDisposed || _planSession.Current is not { } plan || !ReferenceEquals(row.Plan, plan))
+        {
+            return false;
+        }
+
+        var outcome = plan.SetProposed(row.GroupIndex, row.File, proposed);
+        switch (outcome)
+        {
+            case DuplicatePlanChangeOutcome.Selected:
+            case DuplicatePlanChangeOutcome.Deselected:
+                _proposalNoticeKey = null;
+                break;
+            case DuplicatePlanChangeOutcome.Unchanged:
+                break;
+            case DuplicatePlanChangeOutcome.KeepOneCopyRequired:
+                _proposalNoticeKey = "DuplicatePlan.KeepOneRequired";
+                break;
+            case DuplicatePlanChangeOutcome.Unavailable:
+                _proposalNoticeKey = "DuplicatePlan.UnavailableGeneric";
+                break;
+            case DuplicatePlanChangeOutcome.MissingIdentity:
+                _proposalNoticeKey = "DuplicatePlan.UnavailableGeneric";
+                break;
+            default:
+                return false;
+        }
+
+        RaiseProposalChanged();
+        return plan.IsProposed(row.GroupIndex, row.File);
+    }
+
+    private void ClearProposedCandidates()
+    {
+        if (IsDisposed || _planSession.Current is not { CanPropose: true } plan)
+        {
+            return;
+        }
+
+        plan.Clear();
+        _proposalNoticeKey = null;
+        foreach (var row in DuplicateRows)
+        {
+            row.SyncProposalState();
+        }
+
+        RaiseProposalChanged();
+    }
+
+    private void RaiseProposalChanged()
+    {
+        OnPropertyChanged(nameof(HasProposalNotice));
+        OnPropertyChanged(nameof(ProposalNoticeText));
+        OnPropertyChanged(nameof(DuplicatePlanSummaryText));
+        OnPropertyChanged(nameof(CanClearProposals));
+        OnPropertyChanged(nameof(CanEditDuplicatePlan));
+        ClearProposedCommand.RaiseCanExecuteChanged();
     }
 
     protected override void OnLanguageChanged()
@@ -1117,6 +1217,9 @@ public sealed class StorageViewModel : PageViewModel
         RebuildDuplicateRows();
         OnPropertyChanged(nameof(DuplicateNoticeText));
         OnPropertyChanged(nameof(DuplicateProgressText));
+        OnPropertyChanged(nameof(DuplicatePlanPolicyText));
+        OnPropertyChanged(nameof(ProposalNoticeText));
+        OnPropertyChanged(nameof(DuplicatePlanSummaryText));
         OnPropertyChanged(nameof(ExplorerStatusText));
         OnPropertyChanged(string.Empty);
     }

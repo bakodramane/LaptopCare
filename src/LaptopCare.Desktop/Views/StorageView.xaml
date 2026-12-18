@@ -191,6 +191,36 @@
           <TextBlock Text="{Binding DuplicateSummaryText}" Style="{StaticResource BodyText}" />
           <TextBlock Text="{Binding T.FolderDuplicateExplanation}" Style="{StaticResource SmallText}" Margin="0,6,0,0" />
 
+          <StackPanel Visibility="{Binding HasDuplicatePlan, Converter={StaticResource BoolToVisibility}}"
+                      Margin="0,10,0,0">
+            <TextBlock Text="{Binding T.FolderDuplicatePlanHeading}" Style="{StaticResource SectionHeading}" />
+            <TextBlock x:Name="DuplicatePlanProposalNotice"
+                       Text="{Binding T.FolderDuplicatePlanProposalNotice}"
+                       Style="{StaticResource BodyText}"
+                       FontWeight="SemiBold" />
+            <TextBlock x:Name="DuplicatePlanExplanation"
+                       Text="{Binding T.FolderDuplicatePlanExplanation}"
+                       Style="{StaticResource SmallText}"
+                       Margin="0,4,0,0" />
+            <TextBlock x:Name="DuplicatePlanPolicyText"
+                       Text="{Binding DuplicatePlanPolicyText}"
+                       Style="{StaticResource SmallText}"
+                       Margin="0,4,0,0" />
+            <TextBlock x:Name="DuplicatePlanSummaryText"
+                       Text="{Binding DuplicatePlanSummaryText}"
+                       Style="{StaticResource BodyText}"
+                       Margin="0,4,0,0" />
+            <TextBlock x:Name="DuplicatePlanNoticeText"
+                       Text="{Binding ProposalNoticeText}"
+                       Style="{StaticResource ErrorText}"
+                       Visibility="{Binding HasProposalNotice, Converter={StaticResource BoolToVisibility}}"
+                       Margin="0,4,0,0" />
+            <Button Content="{Binding T.FolderDuplicatePlanClear}"
+                    Command="{Binding ClearProposedCommand}"
+                    Style="{StaticResource ActionButton}"
+                    Margin="0,6,0,0" />
+          </StackPanel>
+
           <TextBlock Text="{Binding T.FolderDuplicateGroupsHeading}" Style="{StaticResource SectionHeading}" Margin="0,10,0,0" />
           <TextBlock Text="{Binding T.FolderDuplicateNoGroups}"
                      Style="{StaticResource BodyText}"
@@ -220,7 +250,7 @@
                     ItemsSource="{Binding DuplicateRows}"
                     SelectedItem="{Binding SelectedDuplicateFile, Mode=TwoWay}"
                     AutoGenerateColumns="False"
-                    IsReadOnly="True"
+                    IsReadOnly="False"
                     CanUserSortColumns="False"
                     CanUserAddRows="False"
                     CanUserDeleteRows="False"
@@ -233,17 +263,33 @@
                     Margin="0,8,0,0"
                     AutomationProperties.Name="{Binding T.FolderDuplicateGroupsHeading}">
             <DataGrid.Columns>
+              <DataGridTemplateColumn x:Name="DuplicateProposalColumn"
+                                      Width="2*"
+                                      IsReadOnly="False">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate>
+                    <CheckBox IsChecked="{Binding IsProposedCandidate, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                              IsEnabled="{Binding CanPropose}"
+                              AutomationProperties.Name="{Binding ProposalCheckboxName}"
+                              Margin="4,2" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
               <DataGridTextColumn x:Name="DuplicateGroupColumn"
                                   Binding="{Binding GroupText}"
+                                  IsReadOnly="True"
                                   Width="70" />
               <DataGridTextColumn x:Name="DuplicatePathColumn"
                                   Binding="{Binding FullPath}"
+                                  IsReadOnly="True"
                                   Width="3*" />
               <DataGridTextColumn x:Name="DuplicateSizeColumn"
                                   Binding="{Binding SizeText}"
+                                  IsReadOnly="True"
                                   Width="110" />
               <DataGridTextColumn x:Name="DuplicateStatusColumn"
                                   Binding="{Binding StatusText}"
+                                  IsReadOnly="True"
                                   Width="2*" />
             </DataGrid.Columns>
           </DataGrid>

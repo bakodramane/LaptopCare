@@ -256,6 +256,43 @@ public sealed class SmokeTests
         Assert.Null(viewModel.Storage.SelectedFile);
         Assert.False(viewModel.Storage.ShowInExplorerCommand.CanExecute(null));
 
+        // The recycling plan starts empty, labels itself as a proposal and enforces keep-one.
+        Assert.True(viewModel.Storage.HasDuplicatePlan);
+        Assert.True(viewModel.Storage.CanEditDuplicatePlan);
+        Assert.All(viewModel.Storage.DuplicateRows, item => Assert.True(item.CanPropose));
+        Assert.All(viewModel.Storage.DuplicateRows, item => Assert.False(item.IsProposedCandidate));
+        Assert.Contains("No copies are marked", viewModel.Storage.DuplicatePlanSummaryText);
+        Assert.Equal(localization.Current.FolderDuplicatePlanAvailableNote, viewModel.Storage.DuplicatePlanPolicyText);
+        Assert.False(viewModel.Storage.HasProposalNotice);
+        var proposalNoticeText = FindVisualChildByName<TextBlock>(window, "DuplicatePlanProposalNotice");
+        Assert.NotNull(proposalNoticeText);
+        Assert.Equal(localization.Current.FolderDuplicatePlanProposalNotice, proposalNoticeText!.Text);
+        var planExplanationText = FindVisualChildByName<TextBlock>(window, "DuplicatePlanExplanation");
+        Assert.NotNull(planExplanationText);
+        Assert.Equal(localization.Current.FolderDuplicatePlanExplanation, planExplanationText!.Text);
+        var planGrid = FindVisualChildByName<DataGrid>(window, "DuplicateGrid");
+        Assert.NotNull(planGrid);
+        Assert.Equal(localization.Current.FolderDuplicatePlanColumnPropose, planGrid!.Columns[0].Header?.ToString());
+        var copyRow = viewModel.Storage.DuplicateRows.Single(item => item.FullPath == copyPath);
+        var reportRow = viewModel.Storage.DuplicateRows.Single(item => item.FullPath == reportPath);
+        copyRow.IsProposedCandidate = true;
+        Assert.True(copyRow.IsProposedCandidate);
+        Assert.False(reportRow.IsProposedCandidate);
+        Assert.Contains("Proposed recycling candidates: 1 in 1 group(s)", viewModel.Storage.DuplicatePlanSummaryText);
+        Assert.Contains("not guaranteed recoverable", viewModel.Storage.DuplicatePlanSummaryText, StringComparison.OrdinalIgnoreCase);
+        reportRow.IsProposedCandidate = true;
+        Assert.False(reportRow.IsProposedCandidate);
+        Assert.True(viewModel.Storage.HasProposalNotice);
+        Assert.Equal(localization.Current.FolderDuplicatePlanKeepOneRequired, viewModel.Storage.ProposalNoticeText);
+        Assert.Equal(1, viewModel.Storage.DuplicateRows.Count(item => item.IsProposedCandidate));
+        Assert.True(viewModel.Storage.ClearProposedCommand.CanExecute(null));
+        viewModel.Storage.ClearProposedCommand.Execute(null);
+        Assert.All(viewModel.Storage.DuplicateRows, item => Assert.False(item.IsProposedCandidate));
+        Assert.False(viewModel.Storage.HasProposalNotice);
+        Assert.Contains("No copies are marked", viewModel.Storage.DuplicatePlanSummaryText);
+        reportRow.IsProposedCandidate = true;
+        Assert.True(reportRow.IsProposedCandidate);
+
         viewModel.Storage.SelectedDuplicateFile = viewModel.Storage.DuplicateRows.Single(item => item.FullPath == copyPath);
         Assert.True(viewModel.Storage.ShowDuplicateInExplorerCommand.CanExecute(null));
         WaitWithDispatcher(viewModel.Storage.ShowDuplicateInExplorerAsync(), "duplicate Show in Explorer");
@@ -317,6 +354,8 @@ public sealed class SmokeTests
         Assert.StartsWith("Terminée", viewModel.Storage.DuplicateOutcomeText);
         Assert.Equal(localization.Current.FolderExplorerSuccess, viewModel.Storage.ExplorerStatusText);
         Assert.All(viewModel.Storage.DuplicateRows, item => Assert.Equal(localization.Current.FolderDuplicateStatusConfirmedIdentical, item.StatusText));
+        Assert.All(viewModel.Storage.DuplicateRows, item => Assert.True(item.IsProposedCandidate == (item.FullPath == reportPath)));
+        Assert.Equal(localization.Current.FolderDuplicatePlanAvailableNote, viewModel.Storage.DuplicatePlanPolicyText);
         Assert.StartsWith("Partielle", viewModel.AppsMemory.SoftwareOutcomeText);
         var frenchUserRow = Assert.Single(viewModel.AppsMemory.SoftwareRows, item => item.Name == "User App");
         Assert.Equal(localization.Current.CommonUnknown, frenchUserRow.InstalledText);
@@ -338,9 +377,42 @@ public sealed class SmokeTests
         Assert.Equal(3, viewModel.Storage.FileRows.Count);
         var duplicateGrid = FindVisualChildByName<DataGrid>(window, "DuplicateGrid");
         Assert.NotNull(duplicateGrid);
-        Assert.Equal(localization.Current.FolderDuplicateColumnPath, duplicateGrid!.Columns[1].Header?.ToString());
-        Assert.Equal(localization.Current.FolderDuplicateColumnStatus, duplicateGrid.Columns[3].Header?.ToString());
+        Assert.Equal(localization.Current.FolderDuplicatePlanColumnPropose, duplicateGrid!.Columns[0].Header?.ToString());
+        Assert.Equal(localization.Current.FolderDuplicateColumnPath, duplicateGrid.Columns[2].Header?.ToString());
+        Assert.Equal(localization.Current.FolderDuplicateColumnStatus, duplicateGrid.Columns[4].Header?.ToString());
         Assert.Equal(2, duplicateGrid.Items.Count);
+
+        // Changing exclusions clears the result and the in-memory plan; stale rows cannot reattach.
+        var staleRow = viewModel.Storage.DuplicateRows.Single(item => item.FullPath == reportPath);
+        Assert.True(staleRow.IsProposedCandidate);
+        viewModel.Storage.ExclusionsText = "skip.txt";
+        PumpDispatcher();
+        Assert.False(viewModel.Storage.HasDuplicateResult);
+        Assert.False(viewModel.Storage.HasDuplicatePlan);
+        Assert.False(viewModel.Storage.CanEditDuplicatePlan);
+        Assert.Equal(string.Empty, viewModel.Storage.DuplicatePlanSummaryText);
+        staleRow.IsProposedCandidate = true;
+        Assert.False(staleRow.IsProposedCandidate);
+
+        // A partial result may be reviewed but candidate marking stays unavailable.
+        viewModel.Storage.ExclusionsText = string.Empty;
+        PumpDispatcher();
+        var unknownIdentityPath = WindowsPath.Combine(documentRoot, "unknown-identity.txt");
+        storageFileSystem.AddFile(unknownIdentityPath, 1234, 4096, identity: null);
+        storageFileSystem.SetContent(unknownIdentityPath, reportContent.ToArray());
+        WaitWithDispatcher(viewModel.Storage.FindDuplicatesAsync(), "partial duplicate search");
+        Assert.True(viewModel.Storage.HasDuplicateResult);
+        Assert.StartsWith("Partial", viewModel.Storage.DuplicateOutcomeText);
+        Assert.True(viewModel.Storage.HasDuplicatePlan);
+        Assert.False(viewModel.Storage.CanEditDuplicatePlan);
+        Assert.Equal(localization.Current.FolderDuplicatePlanUnavailablePartial, viewModel.Storage.DuplicatePlanPolicyText);
+        Assert.All(viewModel.Storage.DuplicateRows, item => Assert.False(item.CanPropose));
+        Assert.All(viewModel.Storage.DuplicateRows, item => Assert.False(item.IsProposedCandidate));
+        var partialRow = viewModel.Storage.DuplicateRows[0];
+        partialRow.IsProposedCandidate = true;
+        Assert.False(partialRow.IsProposedCandidate);
+        Assert.Contains("No copies are marked", viewModel.Storage.DuplicatePlanSummaryText);
+        Assert.False(viewModel.Storage.ClearProposedCommand.CanExecute(null));
 
         // No maintenance action was invoked during navigation, scan or Explorer handoff.
         Assert.Empty(launcher.Calls);
