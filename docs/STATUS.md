@@ -122,6 +122,14 @@
 
 - Windows tests, fixtures and the WPF STA smoke test cannot run on Linux; they ran in Windows CI. No local or CI test recycles, deletes or modifies user files.
 
+### Duplicate review Explorer handoff CI
+
+- **Run 50369786500** on code and test head `6cdc9e1f2641e9fbe4076b2c8b467333ea78c01c` (this branch): **success**.
+  - **Linux job** `155393359131`: restore, Release build and 219 portable tests passed.
+  - **Windows job** `155393359627`: restore, Release build, 219 portable tests, Windows adapter/fixture tests and the WPF STA smoke test passed; self-contained win-x64 publish, ZIP creation and artefact upload succeeded.
+  - **CI artefact:** `laptopcare-win-x64-portable`, 62,085,501 bytes, artefact id `17258914186`, API digest `sha256:d8eab777c77c5658e8ddf71c8cbafd3de93422b36c4f8070b8f88aae82591447`.
+- The earlier run `50369248505` on `9508ad6` passed on Linux but failed the Windows smoke test because the French language-switch assertion read a detached guidance text block after page navigation. The assertion now looks up the guidance again after returning to the Storage page; run `50369786500` passed. The final documentation commit changes only documentation; CI on the final branch head is checked and reported in the task handover.
+
 ### Duplicate discovery partial-read hardening CI
 
 - **Run 50350353040** on code head `f4f11c0da3c19c64d67237bc01e62b9c6048d547` (this branch): **success**.
@@ -190,7 +198,7 @@ Maintainer reviews and merges the duplicate-review Explorer handoff PR. Record t
 ## Git and persistence
 
 - Feature branch `freebuff/phase4-explorer-handoff` is based on `main` (`8968eaf`, PR #12 merge); `main` was not changed.
-- The code, test, documentation and CI changes are recorded in the task handover together with the pushed branch ref and CI run. The previous PR #12 branch `freebuff/phase4-recycling-execution-design` was merged at `8968eaf`; CI run `50362199206` passed on Linux and Windows.
+- This branch's code, test and documentation commit is `9508ad6` (`Clarify duplicate review Explorer handoff guidance`); test fix commit is `6cdc9e1`; CI run `50369786500` passed on Linux and Windows for `6cdc9e1`. Final documentation commit and external checkpoint are recorded in the task handover. The previous PR #12 branch `freebuff/phase4-recycling-execution-design` was merged at `8968eaf`; CI run `50362199206` passed on Linux and Windows.
 - The previous PR #11 branch `freebuff/duplicate-discovery-partial-read-hardening` was merged at `eec86ea`; its code run `50350353040` passed on Linux and Windows.
 - Local `artifacts/` is ignored by Git; CI uploads the portable ZIP as an artefact.
 

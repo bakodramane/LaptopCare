@@ -20,7 +20,7 @@ Use a standard (non-administrator) account and a disposable VM where possible. D
 
 Automated tests use fake services, an in-memory registry fixture or disposable filesystem fixtures. They are not interactive GUI evidence and do not change the blocked status below.
 
-**Duplicate-review Explorer handoff guidance (2026-12-18):** no interactive Windows desktop or VM was available for this branch either. New checks 57–59 remain **blocked/unrun** with checks 1–56. The Release build passed with 0 warnings and 0 errors, and 219 portable tests passed locally on Linux; Windows CI results are recorded in `docs/STATUS.md` and the task handover. WPF smoke tests use `FakeFolderPresenter` only and do not open Explorer or modify user files.
+**Duplicate-review Explorer handoff guidance (2026-12-18):** no interactive Windows desktop or VM was available for this branch either. New checks 57–59 remain **blocked/unrun** with checks 1–56. The Release build passed with 0 warnings and 0 errors, and 219 portable tests passed locally on Linux. Windows CI run `50369786500` on `6cdc9e1` passed on Linux and Windows; details are recorded in `docs/STATUS.md` and the task handover. WPF smoke tests use `FakeFolderPresenter` only and do not open Explorer or modify user files.
 
 ### Interactive checks (blocked, not executed)
 
