@@ -196,7 +196,7 @@
 - Direct uninstall execution, queued uninstall, leftover cleanup and file recycling are not implemented. The portable recycling execution model is designed and tested only against a fake boundary; no production boundary, cross-process writer lock, crash reconciliation, UI or persistence exists. Supported Windows Shell recycling APIs cannot guarantee identity/scope/reparse/keep-one safety across path replacement or prevent permanent fallback, so production recycling remains blocked pending the product decision in [PHASE4_RECYCLING_EXECUTION_DESIGN.md](PHASE4_RECYCLING_EXECUTION_DESIGN.md).
 - Duplicate discovery and folder analysis remain read-only with the earlier limitations: no deletion, recycling, original designation or guaranteed savings.
 - The UI remains English/French only; interactive GUI and accessibility checks are outstanding. The portable ZIP is an unsigned development artefact, not a signed release.
-- PR creation may not be possible from this environment (branch push through the connected Git integration works, but no `gh` client or GitHub token is available); if so, the compare URL is `https://github.com/bakodramane/LaptopCare/compare/main...freebuff/phase4-explorer-handoff?expand=1`.
+- PR creation may not be possible from this environment (branch push through the connected Git integration works, but no `gh` client or GitHub token is available); if so, the compare URL is `https://github.com/bakodramane/LaptopCare/compare/main...freebuff/phase4-explorer-async-hardening?expand=1`.
 - The 200% scaling layout changes passed an automated WPF sizing smoke test in Windows CI, but no human viewed the pages at 200% scaling, high contrast or in French. Automated sizing is not a substitute for the interactive checks in items 12, 24, 33, 38, 42, 49 and 55.
 
 ## Next concrete task
@@ -205,8 +205,9 @@ Maintainer reviews and merges the asynchronous Explorer handoff hardening PR. Re
 
 ## Git and persistence
 
-- Feature branch `freebuff/phase4-explorer-handoff` is based on `main` (`8968eaf`, PR #12 merge); `main` was not changed.
-- This branch's code, test and documentation commit is `9508ad6` (`Clarify duplicate review Explorer handoff guidance`); test fix commit is `6cdc9e1`; CI run `50369786500` passed on Linux and Windows for `6cdc9e1`. Final documentation commit and external checkpoint are recorded in the task handover. The previous PR #12 branch `freebuff/phase4-recycling-execution-design` was merged at `8968eaf`; CI run `50362199206` passed on Linux and Windows.
+- Feature branch `freebuff/phase4-explorer-async-hardening` is based on `main` (`1e13436`, PR #13 merge); `main` was not changed.
+- This branch's regression commits are `2e5f6b5` (`Add gated regressions for asynchronous Explorer handoff`) and `306276c` (`Select pending target rows in stale-context regressions`), which failed on base `1e13436` for the confirmed gaps; the fix commit is `17f5ed0` (`Harden asynchronous Explorer handoff state handling`). Validation evidence and the external checkpoint are recorded in the task handover.
+- The previous PR #13 branch `freebuff/phase4-explorer-handoff` was merged at `1e13436`; CI run `50370398428` passed on Linux and Windows. The previous PR #12 branch `freebuff/phase4-recycling-execution-design` was merged at `8968eaf`; CI run `50362199206` passed on Linux and Windows.
 - The previous PR #11 branch `freebuff/duplicate-discovery-partial-read-hardening` was merged at `eec86ea`; its code run `50350353040` passed on Linux and Windows.
 - Local `artifacts/` is ignored by Git; CI uploads the portable ZIP as an artefact.
 
