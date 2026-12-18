@@ -95,6 +95,39 @@
       </StackPanel>
     </Border>
 
+    <Border Style="{StaticResource Card}">
+      <StackPanel>
+        <TextBlock Text="{Binding T.FolderDuplicateHeading}" Style="{StaticResource SectionHeading}" />
+        <TextBlock Text="{Binding T.FolderDuplicateIntro}" Style="{StaticResource BodyText}" Margin="0,0,0,4" />
+        <TextBlock Text="{Binding T.FolderDuplicateReadsNote}" Style="{StaticResource SmallText}" Margin="0,0,0,6" />
+        <StackPanel Orientation="Horizontal">
+          <Button Content="{Binding T.FolderFindDuplicates}"
+                  Command="{Binding FindDuplicatesCommand}"
+                  Style="{StaticResource ActionButton}" />
+          <Button Content="{Binding T.FolderCancelDuplicates}"
+                  Command="{Binding CancelDuplicatesCommand}"
+                  Style="{StaticResource ActionButton}"
+                  Visibility="{Binding IsDiscoveringDuplicates, Converter={StaticResource BoolToVisibility}}" />
+        </StackPanel>
+        <TextBlock Text="{Binding DuplicateNoticeText}"
+                   Style="{StaticResource ErrorText}"
+                   Visibility="{Binding HasDuplicateNotice, Converter={StaticResource BoolToVisibility}}"
+                   Margin="0,4,0,0" />
+        <StackPanel Visibility="{Binding IsDiscoveringDuplicates, Converter={StaticResource BoolToVisibility}}"
+                    Margin="0,6,0,0">
+          <ProgressBar IsIndeterminate="True" Height="6" />
+          <TextBlock Text="{Binding DuplicateProgressText}" Style="{StaticResource SmallText}" Margin="0,4,0,0" />
+        </StackPanel>
+        <TextBlock Text="{Binding T.FolderDuplicateNotStarted}"
+                   Style="{StaticResource BodyText}"
+                   Margin="0,8,0,0"
+                   Visibility="{Binding ShowDuplicateNotStarted, Converter={StaticResource BoolToVisibility}}" />
+        <TextBlock Text="{Binding T.FolderDuplicateExplanation}"
+                   Style="{StaticResource SmallText}"
+                   Margin="0,8,0,0" />
+      </StackPanel>
+    </Border>
+
     <Border Style="{StaticResource Card}"
             Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
       <StackPanel>
@@ -141,6 +174,103 @@
                    Style="{StaticResource SmallText}"
                    Margin="0,4,0,0"
                    Visibility="{Binding HasSkippedListTruncated, Converter={StaticResource BoolToVisibility}}" />
+      </StackPanel>
+    </Border>
+
+    <Border Style="{StaticResource Card}"
+            Visibility="{Binding HasDuplicateResult, Converter={StaticResource BoolToVisibility}}">
+      <StackPanel>
+        <TextBlock Text="{Binding T.FolderDuplicateOutcomeHeading}" Style="{StaticResource SectionHeading}" />
+        <TextBlock Text="{Binding DuplicateOutcomeText}" Style="{StaticResource BodyText}" FontWeight="SemiBold" />
+        <TextBlock Text="{Binding DuplicateRejectionText}"
+                   Style="{StaticResource ErrorText}"
+                   Visibility="{Binding HasDuplicateRejection, Converter={StaticResource BoolToVisibility}}" />
+
+        <StackPanel Visibility="{Binding ShowDuplicateResultDetails, Converter={StaticResource BoolToVisibility}}"
+                    Margin="0,8,0,0">
+          <TextBlock Text="{Binding DuplicateSummaryText}" Style="{StaticResource BodyText}" />
+          <TextBlock Text="{Binding T.FolderDuplicateExplanation}" Style="{StaticResource SmallText}" Margin="0,6,0,0" />
+
+          <TextBlock Text="{Binding T.FolderDuplicateGroupsHeading}" Style="{StaticResource SectionHeading}" Margin="0,10,0,0" />
+          <TextBlock Text="{Binding T.FolderDuplicateNoGroups}"
+                     Style="{StaticResource BodyText}"
+                     Visibility="{Binding ShowDuplicateNoGroups, Converter={StaticResource BoolToVisibility}}" />
+          <ItemsControl ItemsSource="{Binding DuplicateGroupHeaderRows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <TextBlock Text="{Binding}" Style="{StaticResource SmallText}" FontWeight="SemiBold" Margin="0,3,0,1" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+            <Button Content="{Binding T.FolderShowInExplorer}"
+                    Command="{Binding ShowDuplicateInExplorerCommand}"
+                    Style="{StaticResource ActionButton}" />
+          </StackPanel>
+          <TextBlock Text="{Binding T.FolderDuplicateSelectHint}"
+                     Style="{StaticResource SmallText}"
+                     Visibility="{Binding ShowDuplicateSelectHint, Converter={StaticResource BoolToVisibility}}" />
+          <TextBlock Text="{Binding ExplorerStatusText}"
+                     Style="{StaticResource BodyText}"
+                     FontWeight="SemiBold"
+                     Visibility="{Binding HasDuplicateExplorerStatus, Converter={StaticResource BoolToVisibility}}" />
+
+          <DataGrid x:Name="DuplicateGrid"
+                    ItemsSource="{Binding DuplicateRows}"
+                    SelectedItem="{Binding SelectedDuplicateFile, Mode=TwoWay}"
+                    AutoGenerateColumns="False"
+                    IsReadOnly="True"
+                    CanUserSortColumns="False"
+                    CanUserAddRows="False"
+                    CanUserDeleteRows="False"
+                    SelectionMode="Single"
+                    SelectionUnit="FullRow"
+                    HeadersVisibility="Column"
+                    GridLinesVisibility="Horizontal"
+                    MinHeight="120"
+                    MaxHeight="300"
+                    Margin="0,8,0,0"
+                    AutomationProperties.Name="{Binding T.FolderDuplicateGroupsHeading}">
+            <DataGrid.Columns>
+              <DataGridTextColumn x:Name="DuplicateGroupColumn"
+                                  Binding="{Binding GroupText}"
+                                  Width="70" />
+              <DataGridTextColumn x:Name="DuplicatePathColumn"
+                                  Binding="{Binding FullPath}"
+                                  Width="3*" />
+              <DataGridTextColumn x:Name="DuplicateSizeColumn"
+                                  Binding="{Binding SizeText}"
+                                  Width="110" />
+              <DataGridTextColumn x:Name="DuplicateStatusColumn"
+                                  Binding="{Binding StatusText}"
+                                  Width="2*" />
+            </DataGrid.Columns>
+          </DataGrid>
+
+          <TextBlock Text="{Binding T.FolderDuplicateSkippedHeading}" Style="{StaticResource SectionHeading}" Margin="0,12,0,0" />
+          <TextBlock Text="{Binding T.FolderDuplicateSkippedNone}"
+                     Style="{StaticResource BodyText}"
+                     Visibility="{Binding ShowDuplicateSkippedNone, Converter={StaticResource BoolToVisibility}}" />
+          <ItemsControl ItemsSource="{Binding DuplicateSkippedSummaryRows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <TextBlock Text="{Binding}" Style="{StaticResource BodyText}" Margin="0,2" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <ItemsControl ItemsSource="{Binding DuplicateSkippedItemRows}" Margin="0,4,0,0">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <TextBlock Text="{Binding}" Style="{StaticResource SmallText}" Margin="0,1" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Text="{Binding DuplicateSkippedTruncatedText}"
+                     Style="{StaticResource SmallText}"
+                     Margin="0,4,0,0"
+                     Visibility="{Binding HasDuplicateSkippedListTruncated, Converter={StaticResource BoolToVisibility}}" />
+        </StackPanel>
       </StackPanel>
     </Border>
 
@@ -240,7 +370,7 @@
         <TextBlock Text="{Binding ExplorerStatusText}"
                    Style="{StaticResource BodyText}"
                    FontWeight="SemiBold"
-                   Visibility="{Binding HasExplorerStatus, Converter={StaticResource BoolToVisibility}}" />
+                   Visibility="{Binding HasScanExplorerStatus, Converter={StaticResource BoolToVisibility}}" />
 
         <TextBlock Text="{Binding T.FolderNoResults}"
                    Style="{StaticResource BodyText}"

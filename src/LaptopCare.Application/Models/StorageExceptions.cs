@@ -7,3 +7,11 @@ public sealed class StorageScanInProgressException : Exception
     {
     }
 }
+
+public sealed class DuplicateDiscoveryInProgressException : Exception
+{
+    public DuplicateDiscoveryInProgressException()
+        : base("A duplicate search is already running.")
+    {
+    }
+}

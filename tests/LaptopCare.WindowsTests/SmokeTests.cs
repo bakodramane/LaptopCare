@@ -78,12 +78,27 @@ public sealed class SmokeTests
         };
         var documentRoot = "C:\\Users\\Test\\Documents";
         var reportPath = WindowsPath.Combine(documentRoot, "report.txt");
+        var copyPath = WindowsPath.Combine(documentRoot, "copy.txt");
+        var uniquePath = WindowsPath.Combine(documentRoot, "unique.txt");
+        var reportContent = Enumerable.Repeat((byte)7, 1234).ToArray();
         storageFileSystem.AddFolder(documentRoot);
         storageFileSystem.AddFile(reportPath, 1234, 4096, identity: new FileIdentity(1, 0, 1));
+        storageFileSystem.AddFile(copyPath, 1234, 4096, identity: new FileIdentity(1, 0, 2));
+        storageFileSystem.AddFile(uniquePath, 10, 10, identity: new FileIdentity(1, 0, 3));
+        storageFileSystem.SetContent(reportPath, reportContent);
+        storageFileSystem.SetContent(copyPath, reportContent.ToArray());
+        storageFileSystem.SetContent(uniquePath, Enumerable.Repeat((byte)9, 10).ToArray());
+        var hashProvider = new FakeFileHashProvider();
         var folderPicker = new FakeFolderPicker { NextFolder = documentRoot };
         var folderPresenter = new FakeFolderPresenter();
         var folderScope = new FolderScopeService(storageFileSystem);
         var storageAnalysis = new StorageAnalysisService(storageFileSystem, clock);
+        var duplicateDiscovery = new DuplicateDiscoveryService(
+            storageFileSystem,
+            storageAnalysis,
+            storageFileSystem,
+            hashProvider,
+            clock);
 
         var viewModel = new MainViewModel(
             localization,
@@ -95,6 +110,7 @@ public sealed class SmokeTests
             new FakeProcessUsageProvider(),
             folderScope,
             storageAnalysis,
+            duplicateDiscovery,
             folderPicker,
             folderPresenter,
             clock);
@@ -121,54 +137,98 @@ public sealed class SmokeTests
         Assert.False(viewModel.Storage.HasResult);
         Assert.False(viewModel.Storage.CanStartScan);
         Assert.False(viewModel.Storage.StartScanCommand.CanExecute(null));
+        Assert.False(viewModel.Storage.FindDuplicatesCommand.CanExecute(null));
         Assert.Equal(0, storageFileSystem.MetadataReadCount);
+        Assert.Equal(0, storageFileSystem.ContentOpenCount);
+        Assert.Equal(0, hashProvider.CallCount);
 
         WaitWithDispatcher(viewModel.Storage.PickFolderAsync(), "folder pick");
         Assert.Equal(documentRoot, folderPicker.NextFolder);
         Assert.True(viewModel.Storage.HasSelectedFolder);
         Assert.True(viewModel.Storage.CanStartScan);
+        Assert.True(viewModel.Storage.CanFindDuplicates);
+        Assert.True(viewModel.Storage.FindDuplicatesCommand.CanExecute(null));
         Assert.Contains(documentRoot, viewModel.Storage.SelectedScopeText);
         Assert.Contains("None", viewModel.Storage.ExclusionsSummaryText);
         Assert.False(viewModel.Storage.HasResult);
+        Assert.False(viewModel.Storage.HasDuplicateResult);
+        Assert.True(viewModel.Storage.ShowDuplicateNotStarted);
         Assert.Equal(0, storageFileSystem.MetadataReadCount);
+        Assert.Equal(0, storageFileSystem.ContentOpenCount);
+        Assert.Equal(0, hashProvider.CallCount);
 
         WaitWithDispatcher(viewModel.Storage.StartScanAsync(), "folder scan");
         Assert.True(viewModel.Storage.HasResult);
         Assert.StartsWith("Complete", viewModel.Storage.OutcomeText);
         Assert.Equal("Complete", viewModel.Storage.OutcomeText.Split(' ')[0]);
-        var row = Assert.Single(viewModel.Storage.FileRows);
-        Assert.Equal("report.txt", row.Name);
+        Assert.Equal(3, viewModel.Storage.FileRows.Count);
+        var row = Assert.Single(viewModel.Storage.FileRows, item => item.Name == "report.txt");
         Assert.Equal("1.2 KiB", row.LogicalSizeText);
         Assert.Equal("4 KiB", row.AllocatedSizeText);
-        Assert.Equal("1.2 KiB", viewModel.Storage.TotalsLogicalText.Replace("Logical size: ", string.Empty));
+        Assert.Equal("2.4 KiB", viewModel.Storage.TotalsLogicalText.Replace("Logical size: ", string.Empty));
+        Assert.Equal(0, storageFileSystem.ContentOpenCount);
+        Assert.Equal(0, hashProvider.CallCount);
 
         viewModel.Storage.FilterExtensions = ".jpg";
         Assert.Empty(viewModel.Storage.FileRows);
         Assert.True(viewModel.Storage.ShowNoResults);
         viewModel.Storage.FilterExtensions = "bad*.txt";
         Assert.True(viewModel.Storage.HasFilterError);
-        Assert.Single(viewModel.Storage.FileRows);
+        Assert.Equal(3, viewModel.Storage.FileRows.Count);
         viewModel.Storage.ClearFiltersCommand.Execute(null);
         Assert.Empty(viewModel.Storage.FilterExtensions);
         Assert.False(viewModel.Storage.HasFilterError);
-        Assert.Single(viewModel.Storage.FileRows);
+        Assert.Equal(3, viewModel.Storage.FileRows.Count);
 
-        viewModel.Storage.SelectedFile = viewModel.Storage.FileRows[0];
+        viewModel.Storage.SelectedFile = viewModel.Storage.FileRows.Single(item => item.Name == "report.txt");
         Assert.True(viewModel.Storage.ShowInExplorerCommand.CanExecute(null));
         WaitWithDispatcher(viewModel.Storage.ShowInExplorerAsync(), "Show in Explorer");
         Assert.Equal(reportPath, Assert.Single(folderPresenter.Calls));
         Assert.Equal(localization.Current.FolderExplorerSuccess, viewModel.Storage.ExplorerStatusText);
+        Assert.True(viewModel.Storage.HasScanExplorerStatus);
+        Assert.False(viewModel.Storage.HasDuplicateExplorerStatus);
+
+        // Duplicate discovery is explicit: nothing was hashed before this action.
+        WaitWithDispatcher(viewModel.Storage.FindDuplicatesAsync(), "duplicate search");
+        Assert.True(viewModel.Storage.HasDuplicateResult);
+        Assert.Equal("Complete", viewModel.Storage.DuplicateOutcomeText.Split(' ')[0]);
+        Assert.Single(viewModel.Storage.DuplicateGroupHeaderRows);
+        Assert.Equal(2, viewModel.Storage.DuplicateRows.Count);
+        Assert.Equal(["copy.txt", "report.txt"], viewModel.Storage.DuplicateRows.Select(item => System.IO.Path.GetFileName(item.FullPath)).OrderBy(name => name));
+        Assert.All(viewModel.Storage.DuplicateRows, item => Assert.Equal("1.2 KiB", item.SizeText));
+        Assert.All(viewModel.Storage.DuplicateRows, item => Assert.Equal(localization.Current.FolderDuplicateStatusConfirmedIdentical, item.StatusText));
+        Assert.Contains("Confirmed duplicate groups: 1", viewModel.Storage.DuplicateSummaryText);
+        Assert.True(viewModel.Storage.ShowDuplicateSkippedNone);
+        Assert.True(storageFileSystem.ContentOpenCount >= 3);
+        Assert.True(hashProvider.CallCount >= 2);
+        Assert.Null(viewModel.Storage.SelectedFile);
+        Assert.False(viewModel.Storage.ShowInExplorerCommand.CanExecute(null));
+
+        viewModel.Storage.SelectedDuplicateFile = viewModel.Storage.DuplicateRows.Single(item => item.FullPath == copyPath);
+        Assert.True(viewModel.Storage.ShowDuplicateInExplorerCommand.CanExecute(null));
+        WaitWithDispatcher(viewModel.Storage.ShowDuplicateInExplorerAsync(), "duplicate Show in Explorer");
+        Assert.Equal([reportPath, copyPath], folderPresenter.Calls);
+        Assert.Equal(localization.Current.FolderExplorerSuccess, viewModel.Storage.ExplorerStatusText);
+        Assert.True(viewModel.Storage.HasDuplicateExplorerStatus);
+        Assert.False(viewModel.Storage.HasScanExplorerStatus);
 
         // Switching language re-renders visible strings without throwing.
         localization.SetLanguagePreference("fr");
         PumpDispatcher();
         Assert.Equal("LaptopCare — Maintenance de l’ordinateur portable", window.Title);
         Assert.StartsWith("Terminée", viewModel.Storage.OutcomeText);
+        Assert.StartsWith("Terminée", viewModel.Storage.DuplicateOutcomeText);
         Assert.Equal(localization.Current.FolderExplorerSuccess, viewModel.Storage.ExplorerStatusText);
-        var grid = FindVisualChild<DataGrid>(window);
+        Assert.All(viewModel.Storage.DuplicateRows, item => Assert.Equal(localization.Current.FolderDuplicateStatusConfirmedIdentical, item.StatusText));
+        var grid = FindVisualChildByName<DataGrid>(window, "ResultsGrid");
         Assert.NotNull(grid);
         Assert.Equal(localization.Current.FolderColumnName, grid!.Columns[0].Header?.ToString());
-        Assert.Single(viewModel.Storage.FileRows);
+        Assert.Equal(3, viewModel.Storage.FileRows.Count);
+        var duplicateGrid = FindVisualChildByName<DataGrid>(window, "DuplicateGrid");
+        Assert.NotNull(duplicateGrid);
+        Assert.Equal(localization.Current.FolderDuplicateColumnPath, duplicateGrid!.Columns[1].Header?.ToString());
+        Assert.Equal(localization.Current.FolderDuplicateColumnStatus, duplicateGrid.Columns[3].Header?.ToString());
+        Assert.Equal(2, duplicateGrid.Items.Count);
 
         // No maintenance action was invoked during navigation, scan or Explorer handoff.
         Assert.Empty(launcher.Calls);
@@ -282,6 +342,27 @@ public sealed class SmokeTests
 
         Assert.True(task.IsCompleted, $"{description} timed out.");
         task.GetAwaiter().GetResult();
+    }
+
+    private static T? FindVisualChildByName<T>(DependencyObject parent, string name)
+        where T : FrameworkElement
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child is T match && match.Name == name)
+            {
+                return match;
+            }
+
+            var nested = FindVisualChildByName<T>(child, name);
+            if (nested is not null)
+            {
+                return nested;
+            }
+        }
+
+        return null;
     }
 
     private static T? FindVisualChild<T>(DependencyObject parent)

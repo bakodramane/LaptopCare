@@ -14,14 +14,17 @@ public sealed class StorageViewModel : PageViewModel
     private const string ScanAlreadyRunningKey = "Folder.ScanAlreadyRunning";
     private readonly FolderScopeService _scopeService;
     private readonly StorageAnalysisService _analysisService;
+    private readonly DuplicateDiscoveryService _duplicateService;
     private readonly IFolderPicker _folderPicker;
     private readonly IFolderPresenter _folderPresenter;
     private readonly List<ActionItemViewModel> _actions;
 
     private CancellationTokenSource? _scopeCts;
     private CancellationTokenSource? _scanCts;
+    private CancellationTokenSource? _duplicateCts;
     private long _scopeGeneration;
     private long _scanGeneration;
+    private long _duplicateGeneration;
     private FolderScopeValidation? _scopeValidation;
     private string? _selectedFolderPath;
     private string _exclusionsText = string.Empty;
@@ -44,7 +47,13 @@ public sealed class StorageViewModel : PageViewModel
     private bool _isShowingInExplorer;
     private bool _explorerHasStatus;
     private bool _explorerSucceeded;
+    private bool _explorerForDuplicates;
     private ErrorCategory _explorerErrorCategory = ErrorCategory.None;
+    private bool _isDiscoveringDuplicates;
+    private DuplicateDiscoveryProgress _duplicateProgress = new(0, 0, 0);
+    private string? _duplicateNoticeKey;
+    private DuplicateDiscoveryResult? _duplicateResult;
+    private DuplicateMemberRow? _selectedDuplicateFile;
 
     public StorageViewModel(
         LocalizationService localization,
@@ -52,22 +61,29 @@ public sealed class StorageViewModel : PageViewModel
         Action onActionCompleted,
         FolderScopeService scopeService,
         StorageAnalysisService analysisService,
+        DuplicateDiscoveryService duplicateService,
         IFolderPicker folderPicker,
         IFolderPresenter folderPresenter)
         : base(localization)
     {
         _scopeService = scopeService;
         _analysisService = analysisService;
+        _duplicateService = duplicateService;
         _folderPicker = folderPicker;
         _folderPresenter = folderPresenter;
         _actions = ActionCatalog.ForCategory(MaintenanceCategory.Storage)
             .Select(action => new ActionItemViewModel(action.Id, service, localization, _ => onActionCompleted()))
             .ToList();
 
-        PickFolderCommand = new AsyncRelayCommand(PickFolderAsync, () => !IsScanning && !_isValidatingScope);
+        PickFolderCommand = new AsyncRelayCommand(PickFolderAsync, () => !IsBusy && !_isValidatingScope);
         StartScanCommand = new AsyncRelayCommand(StartScanAsync, () => CanStartScan);
         CancelScanCommand = new RelayCommand(CancelScan, () => IsScanning);
-        ShowInExplorerCommand = new AsyncRelayCommand(ShowInExplorerAsync, () => SelectedFile is not null && !IsScanning && !_isShowingInExplorer);
+        FindDuplicatesCommand = new AsyncRelayCommand(FindDuplicatesAsync, () => CanFindDuplicates);
+        CancelDuplicatesCommand = new RelayCommand(CancelDuplicates, () => IsDiscoveringDuplicates);
+        ShowInExplorerCommand = new AsyncRelayCommand(ShowInExplorerAsync, () => SelectedFile is not null && !IsBusy && !_isShowingInExplorer);
+        ShowDuplicateInExplorerCommand = new AsyncRelayCommand(
+            ShowDuplicateInExplorerAsync,
+            () => SelectedDuplicateFile is not null && !IsBusy && !_isShowingInExplorer);
         ClearFiltersCommand = new RelayCommand(ClearFilters);
     }
 
@@ -81,13 +97,27 @@ public sealed class StorageViewModel : PageViewModel
 
     public ObservableCollection<string> SkippedItemRows { get; } = [];
 
+    public ObservableCollection<string> DuplicateGroupHeaderRows { get; } = [];
+
+    public ObservableCollection<DuplicateMemberRow> DuplicateRows { get; } = [];
+
+    public ObservableCollection<string> DuplicateSkippedSummaryRows { get; } = [];
+
+    public ObservableCollection<string> DuplicateSkippedItemRows { get; } = [];
+
     public AsyncRelayCommand PickFolderCommand { get; }
 
     public AsyncRelayCommand StartScanCommand { get; }
 
     public RelayCommand CancelScanCommand { get; }
 
+    public AsyncRelayCommand FindDuplicatesCommand { get; }
+
+    public RelayCommand CancelDuplicatesCommand { get; }
+
     public AsyncRelayCommand ShowInExplorerCommand { get; }
+
+    public AsyncRelayCommand ShowDuplicateInExplorerCommand { get; }
 
     public RelayCommand ClearFiltersCommand { get; }
 
@@ -100,6 +130,11 @@ public sealed class StorageViewModel : PageViewModel
                 !_suppressExclusionValidation &&
                 !IsDisposed)
             {
+                if (_duplicateResult is not null)
+                {
+                    ClearDuplicateResult();
+                }
+
                 _ = ValidateScopeAsync();
             }
         }
@@ -112,17 +147,40 @@ public sealed class StorageViewModel : PageViewModel
         {
             if (SetProperty(ref _isScanning, value))
             {
+                OnPropertyChanged(nameof(IsBusy));
                 OnPropertyChanged(nameof(IsScopeEditable));
                 OnPropertyChanged(nameof(ShowNotScanned));
                 OnPropertyChanged(nameof(ScanStatusText));
                 OnPropertyChanged(nameof(ShowSelectFileHint));
                 OnPropertyChanged(nameof(CanStartScan));
+                OnPropertyChanged(nameof(CanFindDuplicates));
                 RaiseCommandStates();
             }
         }
     }
 
-    public bool IsScopeEditable => !IsScanning;
+    public bool IsDiscoveringDuplicates
+    {
+        get => _isDiscoveringDuplicates;
+        private set
+        {
+            if (SetProperty(ref _isDiscoveringDuplicates, value))
+            {
+                OnPropertyChanged(nameof(IsBusy));
+                OnPropertyChanged(nameof(IsScopeEditable));
+                OnPropertyChanged(nameof(ShowDuplicateNotStarted));
+                OnPropertyChanged(nameof(DuplicateProgressText));
+                OnPropertyChanged(nameof(ShowDuplicateSelectHint));
+                OnPropertyChanged(nameof(CanStartScan));
+                OnPropertyChanged(nameof(CanFindDuplicates));
+                RaiseCommandStates();
+            }
+        }
+    }
+
+    public bool IsBusy => IsScanning || IsDiscoveringDuplicates;
+
+    public bool IsScopeEditable => !IsBusy;
 
     public bool HasSelectedFolder => _selectedFolderPath is not null;
 
@@ -169,7 +227,10 @@ public sealed class StorageViewModel : PageViewModel
     }
 
     public bool CanStartScan =>
-        _scopeValidation is { IsValid: true } && !IsScanning && !_isValidatingScope && !IsDisposed;
+        _scopeValidation is { IsValid: true } && !IsBusy && !_isValidatingScope && !IsDisposed;
+
+    public bool CanFindDuplicates =>
+        _scopeValidation is { IsValid: true } && !IsBusy && !_isValidatingScope && !IsDisposed;
 
     public string ScanStatusText
     {
@@ -184,7 +245,7 @@ public sealed class StorageViewModel : PageViewModel
         }
     }
 
-    public bool ShowNotScanned => _lastResult is null && !IsScanning;
+    public bool ShowNotScanned => _lastResult is null && !IsBusy;
 
     public bool HasResult => _lastResult is not null;
 
@@ -315,6 +376,10 @@ public sealed class StorageViewModel : PageViewModel
 
     public bool HasExplorerStatus => _explorerHasStatus;
 
+    public bool HasScanExplorerStatus => _explorerHasStatus && !_explorerForDuplicates;
+
+    public bool HasDuplicateExplorerStatus => _explorerHasStatus && _explorerForDuplicates;
+
     public string ExplorerStatusText =>
         !_explorerHasStatus
             ? string.Empty
@@ -322,9 +387,72 @@ public sealed class StorageViewModel : PageViewModel
                 ? T.FolderExplorerSuccess
                 : T.FolderExplorerFailure(_explorerErrorCategory);
 
+    public bool HasDuplicateNotice => _duplicateNoticeKey is not null;
+
+    public string DuplicateNoticeText => _duplicateNoticeKey is null ? string.Empty : T.Get(_duplicateNoticeKey);
+
+    public string DuplicateProgressText =>
+        IsDiscoveringDuplicates
+            ? _duplicateProgress.CandidateFileCount > 0
+                ? T.FolderDuplicateProgress(_duplicateProgress)
+                : T.CommonScanning
+            : string.Empty;
+
+    public bool ShowDuplicateNotStarted => _duplicateResult is null && !IsDiscoveringDuplicates;
+
+    public bool HasDuplicateResult => _duplicateResult is not null;
+
+    public bool ShowDuplicateResultDetails =>
+        _duplicateResult is { Outcome: not DuplicateDiscoveryOutcome.Inaccessible };
+
+    public string DuplicateOutcomeText =>
+        _duplicateResult is null ? string.Empty : T.FolderDuplicateOutcomeText(_duplicateResult.Outcome);
+
+    public bool HasDuplicateRejection =>
+        _duplicateResult is { Outcome: DuplicateDiscoveryOutcome.Inaccessible, RejectionReason: not FolderScopeRejectionReason.None };
+
+    public string DuplicateRejectionText =>
+        _duplicateResult is { Outcome: DuplicateDiscoveryOutcome.Inaccessible, RejectionReason: var reason } &&
+        reason != FolderScopeRejectionReason.None
+            ? T.FolderScopeRejectionText(reason)
+            : string.Empty;
+
+    public string DuplicateSummaryText =>
+        _duplicateResult is null ? string.Empty : T.FolderDuplicateSummary(_duplicateResult);
+
+    public bool ShowDuplicateNoGroups =>
+        _duplicateResult is { Groups.Count: 0 } && ShowDuplicateResultDetails;
+
+    public bool HasDuplicateSkippedItems => _duplicateResult is { SkippedTotalCount: > 0 };
+
+    public bool ShowDuplicateSkippedNone =>
+        _duplicateResult is { SkippedTotalCount: 0 } && ShowDuplicateResultDetails;
+
+    public bool HasDuplicateSkippedListTruncated => _duplicateResult is { SkippedListTruncated: true };
+
+    public string DuplicateSkippedTruncatedText =>
+        _duplicateResult is { SkippedListTruncated: true } result
+            ? T.FolderSkippedTruncated(result.SkippedItems.Count, result.SkippedTotalCount)
+            : string.Empty;
+
+    public DuplicateMemberRow? SelectedDuplicateFile
+    {
+        get => _selectedDuplicateFile;
+        set
+        {
+            if (SetProperty(ref _selectedDuplicateFile, value))
+            {
+                OnPropertyChanged(nameof(ShowDuplicateSelectHint));
+                ShowDuplicateInExplorerCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public bool ShowDuplicateSelectHint => ShowDuplicateResultDetails && SelectedDuplicateFile is null;
+
     public async Task PickFolderAsync()
     {
-        if (IsScanning || IsDisposed)
+        if (IsBusy || IsDisposed)
         {
             return;
         }
@@ -347,18 +475,19 @@ public sealed class StorageViewModel : PageViewModel
         }
 
         ClearResult();
+        ClearDuplicateResult();
         await ValidateScopeAsync();
     }
 
     public async Task StartScanAsync()
     {
-        if (IsScanning || IsDisposed || _selectedFolderPath is null)
+        if (IsBusy || IsDisposed || _selectedFolderPath is null)
         {
             return;
         }
 
         await ValidateScopeAsync();
-        if (IsDisposed || _scopeValidation is not { IsValid: true } validation || IsScanning)
+        if (IsDisposed || _scopeValidation is not { IsValid: true } validation || IsBusy)
         {
             return;
         }
@@ -370,6 +499,7 @@ public sealed class StorageViewModel : PageViewModel
         _lastProgress = new StorageScanProgress(0, 0, 0);
         IsScanning = true;
         ClearResult();
+        ClearDuplicateResult();
 
         var progress = new Progress<StorageScanProgress>(value => OnScanProgress(generation, value));
         try
@@ -430,21 +560,126 @@ public sealed class StorageViewModel : PageViewModel
         _scanCts?.Cancel();
     }
 
+    public async Task FindDuplicatesAsync()
+    {
+        if (IsBusy || IsDisposed || _selectedFolderPath is null)
+        {
+            return;
+        }
+
+        await ValidateScopeAsync();
+        if (IsDisposed || _scopeValidation is not { IsValid: true } validation || IsBusy)
+        {
+            return;
+        }
+
+        var generation = Interlocked.Increment(ref _duplicateGeneration);
+        var cts = new CancellationTokenSource();
+        _duplicateCts = cts;
+        _duplicateNoticeKey = null;
+        _duplicateProgress = new DuplicateDiscoveryProgress(0, 0, 0);
+        IsDiscoveringDuplicates = true;
+        ClearDuplicateResult();
+        ClearResult();
+
+        var progress = new Progress<DuplicateDiscoveryProgress>(value => OnDuplicateProgress(generation, value));
+        try
+        {
+            var request = new DuplicateDiscoveryRequest(validation.NormalizedPath, validation.Exclusions);
+            var result = await _duplicateService.DiscoverAsync(request, progress, cts.Token);
+            if (IsDisposed || generation != Volatile.Read(ref _duplicateGeneration) || !ReferenceEquals(_duplicateCts, cts))
+            {
+                return;
+            }
+
+            _duplicateResult = result;
+            _lastResult = result.Scan;
+            _duplicateNoticeKey = null;
+            ResetExplorerStatus();
+            UpdateSkippedRows();
+            UpdateDuplicateSkippedRows();
+            ApplyFilters();
+            RebuildDuplicateRows();
+            OnPropertyChanged(string.Empty);
+            RaiseCommandStates();
+        }
+        catch (Exception ex) when (ex is DuplicateDiscoveryInProgressException or StorageScanInProgressException)
+        {
+            if (!IsDisposed && ReferenceEquals(_duplicateCts, cts))
+            {
+                _duplicateNoticeKey = "Duplicate.AlreadyRunning";
+                OnPropertyChanged(nameof(HasDuplicateNotice));
+                OnPropertyChanged(nameof(DuplicateNoticeText));
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception)
+        {
+            if (!IsDisposed && ReferenceEquals(_duplicateCts, cts))
+            {
+                _duplicateNoticeKey = "Error.ProviderFailed";
+                OnPropertyChanged(nameof(HasDuplicateNotice));
+                OnPropertyChanged(nameof(DuplicateNoticeText));
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(_duplicateCts, cts))
+            {
+                _duplicateCts = null;
+                cts.Dispose();
+                if (!IsDisposed)
+                {
+                    IsDiscoveringDuplicates = false;
+                    OnPropertyChanged(nameof(DuplicateProgressText));
+                }
+            }
+        }
+    }
+
+    public void CancelDuplicates()
+    {
+        _duplicateCts?.Cancel();
+    }
+
     public async Task ShowInExplorerAsync()
     {
-        if (IsDisposed || IsScanning || _isShowingInExplorer || SelectedFile is not { } selected)
+        if (SelectedFile is not { } selected)
+        {
+            return;
+        }
+
+        await ShowPathInExplorerAsync(selected.FullPath, forDuplicates: false);
+    }
+
+    public async Task ShowDuplicateInExplorerAsync()
+    {
+        if (SelectedDuplicateFile is not { } selected)
+        {
+            return;
+        }
+
+        await ShowPathInExplorerAsync(selected.FullPath, forDuplicates: true);
+    }
+
+    private async Task ShowPathInExplorerAsync(string fullPath, bool forDuplicates)
+    {
+        if (IsDisposed || IsBusy || _isShowingInExplorer)
         {
             return;
         }
 
         _isShowingInExplorer = true;
         _explorerHasStatus = false;
-        OnPropertyChanged(nameof(HasExplorerStatus));
-        OnPropertyChanged(nameof(ExplorerStatusText));
+        _explorerForDuplicates = forDuplicates;
+        RaiseExplorerStatusChanged();
         ShowInExplorerCommand.RaiseCanExecuteChanged();
+        ShowDuplicateInExplorerCommand.RaiseCanExecuteChanged();
         try
         {
-            var result = await _folderPresenter.ShowInExplorerAsync(selected.FullPath, CancellationToken.None);
+            var result = await _folderPresenter.ShowInExplorerAsync(fullPath, CancellationToken.None);
             if (IsDisposed)
             {
                 return;
@@ -470,9 +705,9 @@ public sealed class StorageViewModel : PageViewModel
             _isShowingInExplorer = false;
             if (!IsDisposed)
             {
-                OnPropertyChanged(nameof(HasExplorerStatus));
-                OnPropertyChanged(nameof(ExplorerStatusText));
+                RaiseExplorerStatusChanged();
                 ShowInExplorerCommand.RaiseCanExecuteChanged();
+                ShowDuplicateInExplorerCommand.RaiseCanExecuteChanged();
             }
         }
     }
@@ -493,6 +728,8 @@ public sealed class StorageViewModel : PageViewModel
         RaiseCommandStates();
         OnPropertyChanged(nameof(ScopeStatusText));
         OnPropertyChanged(nameof(CanStartScan));
+        OnPropertyChanged(nameof(CanFindDuplicates));
+        RaiseCommandStates();
 
         try
         {
@@ -544,6 +781,7 @@ public sealed class StorageViewModel : PageViewModel
                 OnPropertyChanged(nameof(ScopeStatusText));
                 OnPropertyChanged(nameof(HasSelectedFolder));
                 OnPropertyChanged(nameof(CanStartScan));
+                OnPropertyChanged(nameof(CanFindDuplicates));
                 RaiseCommandStates();
             }
         }
@@ -554,14 +792,99 @@ public sealed class StorageViewModel : PageViewModel
         _lastResult = null;
         _filteredFiles = [];
         _selectedFile = null;
-        _explorerHasStatus = false;
-        _explorerSucceeded = false;
-        _explorerErrorCategory = ErrorCategory.None;
+        ResetExplorerStatus();
         SkippedSummaryRows.Clear();
         SkippedItemRows.Clear();
         RebuildFileRows();
         OnPropertyChanged(string.Empty);
         RaiseCommandStates();
+    }
+
+    private void ClearDuplicateResult()
+    {
+        _duplicateResult = null;
+        _selectedDuplicateFile = null;
+        DuplicateGroupHeaderRows.Clear();
+        DuplicateRows.Clear();
+        DuplicateSkippedSummaryRows.Clear();
+        DuplicateSkippedItemRows.Clear();
+        OnPropertyChanged(nameof(HasDuplicateResult));
+        OnPropertyChanged(nameof(ShowDuplicateResultDetails));
+        OnPropertyChanged(nameof(ShowDuplicateNotStarted));
+        OnPropertyChanged(nameof(DuplicateOutcomeText));
+        OnPropertyChanged(nameof(HasDuplicateRejection));
+        OnPropertyChanged(nameof(DuplicateRejectionText));
+        OnPropertyChanged(nameof(DuplicateSummaryText));
+        OnPropertyChanged(nameof(ShowDuplicateNoGroups));
+        OnPropertyChanged(nameof(HasDuplicateSkippedItems));
+        OnPropertyChanged(nameof(ShowDuplicateSkippedNone));
+        OnPropertyChanged(nameof(HasDuplicateSkippedListTruncated));
+        OnPropertyChanged(nameof(DuplicateSkippedTruncatedText));
+        OnPropertyChanged(nameof(SelectedDuplicateFile));
+        OnPropertyChanged(nameof(ShowDuplicateSelectHint));
+        RaiseCommandStates();
+    }
+
+    private void ResetExplorerStatus()
+    {
+        _explorerHasStatus = false;
+        _explorerSucceeded = false;
+        _explorerForDuplicates = false;
+        _explorerErrorCategory = ErrorCategory.None;
+        RaiseExplorerStatusChanged();
+    }
+
+    private void RaiseExplorerStatusChanged()
+    {
+        OnPropertyChanged(nameof(HasExplorerStatus));
+        OnPropertyChanged(nameof(HasScanExplorerStatus));
+        OnPropertyChanged(nameof(HasDuplicateExplorerStatus));
+        OnPropertyChanged(nameof(ExplorerStatusText));
+    }
+
+    private void UpdateDuplicateSkippedRows()
+    {
+        DuplicateSkippedSummaryRows.Clear();
+        DuplicateSkippedItemRows.Clear();
+        if (_duplicateResult is null)
+        {
+            return;
+        }
+
+        foreach (var pair in _duplicateResult.SkippedCounts.OrderBy(pair => pair.Key))
+        {
+            DuplicateSkippedSummaryRows.Add(T.FolderSkippedCount(pair.Key, pair.Value));
+        }
+
+        foreach (var item in _duplicateResult.SkippedItems)
+        {
+            DuplicateSkippedItemRows.Add(T.FolderSkippedItem(item));
+        }
+    }
+
+    private void RebuildDuplicateRows()
+    {
+        var selectedPath = _selectedDuplicateFile?.FullPath;
+        DuplicateGroupHeaderRows.Clear();
+        DuplicateRows.Clear();
+        if (_duplicateResult is not null)
+        {
+            foreach (var group in _duplicateResult.Groups)
+            {
+                DuplicateGroupHeaderRows.Add(T.FolderDuplicateGroupText(group));
+                foreach (var file in group.Files)
+                {
+                    DuplicateRows.Add(new DuplicateMemberRow(group, file, T));
+                }
+            }
+        }
+
+        _selectedDuplicateFile = selectedPath is null
+            ? null
+            : DuplicateRows.FirstOrDefault(row => string.Equals(row.FullPath, selectedPath, StringComparison.OrdinalIgnoreCase));
+        OnPropertyChanged(nameof(SelectedDuplicateFile));
+        OnPropertyChanged(nameof(ShowDuplicateSelectHint));
+        ShowDuplicateInExplorerCommand.RaiseCanExecuteChanged();
     }
 
     private void ApplyFilters()
@@ -764,18 +1087,37 @@ public sealed class StorageViewModel : PageViewModel
         OnPropertyChanged(nameof(ScanStatusText));
     }
 
+    private void OnDuplicateProgress(long generation, DuplicateDiscoveryProgress progress)
+    {
+        if (IsDisposed || !IsDiscoveringDuplicates || generation != Volatile.Read(ref _duplicateGeneration))
+        {
+            return;
+        }
+
+        _duplicateProgress = progress;
+        OnPropertyChanged(nameof(DuplicateProgressText));
+    }
+
     private void RaiseCommandStates()
     {
         PickFolderCommand.RaiseCanExecuteChanged();
         StartScanCommand.RaiseCanExecuteChanged();
         CancelScanCommand.RaiseCanExecuteChanged();
+        FindDuplicatesCommand.RaiseCanExecuteChanged();
+        CancelDuplicatesCommand.RaiseCanExecuteChanged();
         ShowInExplorerCommand.RaiseCanExecuteChanged();
+        ShowDuplicateInExplorerCommand.RaiseCanExecuteChanged();
     }
 
     protected override void OnLanguageChanged()
     {
         UpdateSkippedRows();
+        UpdateDuplicateSkippedRows();
         RebuildFileRows();
+        RebuildDuplicateRows();
+        OnPropertyChanged(nameof(DuplicateNoticeText));
+        OnPropertyChanged(nameof(DuplicateProgressText));
+        OnPropertyChanged(nameof(ExplorerStatusText));
         OnPropertyChanged(string.Empty);
     }
 
@@ -788,8 +1130,10 @@ public sealed class StorageViewModel : PageViewModel
 
         Interlocked.Increment(ref _scopeGeneration);
         Interlocked.Increment(ref _scanGeneration);
+        Interlocked.Increment(ref _duplicateGeneration);
         _scopeCts?.Cancel();
         _scanCts?.Cancel();
+        _duplicateCts?.Cancel();
 
         foreach (var item in _actions)
         {

@@ -38,20 +38,32 @@ public sealed class StorageAnalysisService
         IProgress<StorageScanProgress>? progress,
         CancellationToken cancellationToken)
     {
-        if (Interlocked.CompareExchange(ref _scanning, 1, 0) != 0)
+        if (!TryReserveOperation())
         {
             throw new StorageScanInProgressException();
         }
 
-        var startedAt = _clock.UtcNow;
         try
         {
-            return await ScanCoreAsync(request, progress, startedAt, cancellationToken).ConfigureAwait(false);
+            return await ScanReservedAsync(request, progress, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
-            Volatile.Write(ref _scanning, 0);
+            ReleaseOperation();
         }
+    }
+
+    internal bool TryReserveOperation() => Interlocked.CompareExchange(ref _scanning, 1, 0) == 0;
+
+    internal void ReleaseOperation() => Volatile.Write(ref _scanning, 0);
+
+    internal async Task<StorageScanResult> ScanReservedAsync(
+        StorageScanRequest request,
+        IProgress<StorageScanProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        var startedAt = _clock.UtcNow;
+        return await ScanCoreAsync(request, progress, startedAt, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<StorageScanResult> ScanCoreAsync(
