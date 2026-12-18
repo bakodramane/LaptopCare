@@ -42,20 +42,36 @@ public sealed class FileResultRow
 
 /// <summary>
 /// One confirmed duplicate member. A group has no original or recommended copy.
+/// Marking a member only proposes a recycling candidate in memory.
 /// </summary>
-public sealed class DuplicateMemberRow
+public sealed class DuplicateMemberRow : ObservableObject
 {
-    public DuplicateMemberRow(DuplicateGroup group, ScannedFile file, StringsCatalog catalog)
+    private readonly Func<DuplicateMemberRow, bool, bool>? _setProposal;
+    private bool _isProposedCandidate;
+
+    public DuplicateMemberRow(
+        DuplicateGroup group,
+        ScannedFile file,
+        StringsCatalog catalog,
+        DuplicateRecyclingPlan? plan = null,
+        Func<DuplicateMemberRow, bool, bool>? setProposal = null)
     {
         File = file;
+        Plan = plan;
         GroupIndex = group.Index;
         GroupText = group.Index.ToString(catalog.Culture);
         FullPath = file.FullPath;
         SizeText = catalog.FormatBytes(file.LogicalBytes);
         StatusText = catalog.FolderDuplicateComparisonText(group.ComparisonStatus);
+        CanPropose = plan is { CanPropose: true } && file.Identity is not null;
+        ProposalCheckboxName = catalog.FolderDuplicatePlanCheckboxName(file);
+        _isProposedCandidate = plan?.IsProposed(group.Index, file) ?? false;
+        _setProposal = setProposal;
     }
 
     public ScannedFile File { get; }
+
+    public DuplicateRecyclingPlan? Plan { get; }
 
     public int GroupIndex { get; }
 
@@ -66,4 +82,42 @@ public sealed class DuplicateMemberRow
     public string SizeText { get; }
 
     public string StatusText { get; }
+
+    public bool CanPropose { get; }
+
+    public string ProposalCheckboxName { get; }
+
+    public bool IsProposedCandidate
+    {
+        get => _isProposedCandidate;
+        set
+        {
+            if (_isProposedCandidate == value)
+            {
+                return;
+            }
+
+            var effective = _setProposal is null ? _isProposedCandidate : _setProposal(this, value);
+            if (_isProposedCandidate != effective)
+            {
+                _isProposedCandidate = effective;
+                OnPropertyChanged();
+            }
+            else if (effective != value)
+            {
+                // A rejected change must refresh the bound check box back to the effective state.
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public void SyncProposalState()
+    {
+        var effective = Plan?.IsProposed(GroupIndex, File) ?? false;
+        if (_isProposedCandidate != effective)
+        {
+            _isProposedCandidate = effective;
+            OnPropertyChanged(nameof(IsProposedCandidate));
+        }
+    }
 }

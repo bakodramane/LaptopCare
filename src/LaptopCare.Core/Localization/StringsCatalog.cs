@@ -143,6 +143,17 @@ public sealed class StringsCatalog
     public string FolderDuplicateReadsNote => Get("Duplicate.ReadsNote");
     public string FolderDuplicateStatusConfirmedIdentical => Get("Duplicate.Status.ConfirmedIdentical");
     public string FolderDuplicateStatusConfirmedEmpty => Get("Duplicate.Status.ConfirmedEmpty");
+    public string FolderDuplicatePlanHeading => Get("DuplicatePlan.Heading");
+    public string FolderDuplicatePlanProposalNotice => Get("DuplicatePlan.ProposalNotice");
+    public string FolderDuplicatePlanExplanation => Get("DuplicatePlan.Explanation");
+    public string FolderDuplicatePlanAvailableNote => Get("DuplicatePlan.AvailableNote");
+    public string FolderDuplicatePlanUnavailablePartial => Get("DuplicatePlan.UnavailablePartial");
+    public string FolderDuplicatePlanUnavailableCancelled => Get("DuplicatePlan.UnavailableCancelled");
+    public string FolderDuplicatePlanUnavailableGeneric => Get("DuplicatePlan.UnavailableGeneric");
+    public string FolderDuplicatePlanKeepOneRequired => Get("DuplicatePlan.KeepOneRequired");
+    public string FolderDuplicatePlanColumnPropose => Get("DuplicatePlan.ColumnPropose");
+    public string FolderDuplicatePlanNoSelections => Get("DuplicatePlan.NoSelections");
+    public string FolderDuplicatePlanClear => Get("DuplicatePlan.Clear");
 
     public string AppsMemoryTitle => Get("AppsMemory.Title");
     public string AppsMemoryIntro => Get("AppsMemory.Intro");
@@ -366,6 +377,22 @@ public sealed class StringsCatalog
             group.Files.Count,
             FormatBytes(group.LogicalBytes),
             FolderDuplicateComparisonText(group.ComparisonStatus));
+
+    public string FolderDuplicatePlanPolicyText(DuplicateDiscoveryOutcome outcome) => outcome switch
+    {
+        DuplicateDiscoveryOutcome.Complete => FolderDuplicatePlanAvailableNote,
+        DuplicateDiscoveryOutcome.Partial => FolderDuplicatePlanUnavailablePartial,
+        DuplicateDiscoveryOutcome.Cancelled => FolderDuplicatePlanUnavailableCancelled,
+        _ => FolderDuplicatePlanUnavailableGeneric,
+    };
+
+    public string FolderDuplicatePlanCheckboxName(ScannedFile file) =>
+        Format("DuplicatePlan.CheckboxNameFormat", file.FullPath);
+
+    public string FolderDuplicatePlanSummary(int candidateCount, int groupCount, long logicalBytes) =>
+        candidateCount == 0
+            ? FolderDuplicatePlanNoSelections
+            : Format("DuplicatePlan.SummaryFormat", candidateCount, groupCount, FormatBytes(logicalBytes));
 
     public string InstalledSoftwareOutcomeText(InstalledSoftwareOutcome outcome) => outcome switch
     {
