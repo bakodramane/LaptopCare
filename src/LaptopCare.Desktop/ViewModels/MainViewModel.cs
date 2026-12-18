@@ -28,6 +28,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         DuplicateProposalRevalidationService duplicateRevalidationService,
         IFolderPicker folderPicker,
         IFolderPresenter folderPresenter,
+        IClipboard clipboard,
         IClock clock)
     {
         _localization = localization;
@@ -50,7 +51,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             folderPicker,
             folderPresenter);
         AppsMemory = new AppsMemoryViewModel(localization, memoryProvider, processProvider, installedSoftwareService, maintenanceActions, OnActionCompleted);
-        Browsers = new BrowsersViewModel(localization);
+        Browsers = new BrowsersViewModel(localization, clipboard);
         Pages = [Home, Storage, AppsMemory, Browsers, _activity];
         _selectedPage = Home;
         _localization.Changed += OnLocalizationChanged;

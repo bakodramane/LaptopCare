@@ -93,6 +93,7 @@ public sealed class SmokeTests
         var hashProvider = new FakeFileHashProvider();
         var folderPicker = new FakeFolderPicker { NextFolder = documentRoot };
         var folderPresenter = new FakeFolderPresenter();
+        var clipboard = new FakeClipboard();
         var folderScope = new FolderScopeService(storageFileSystem);
         var storageAnalysis = new StorageAnalysisService(storageFileSystem, clock);
         var duplicateDiscovery = new DuplicateDiscoveryService(
@@ -172,6 +173,7 @@ public sealed class SmokeTests
             duplicateRevalidation,
             folderPicker,
             folderPresenter,
+            clipboard,
             clock);
 
         var window = new MainWindow { DataContext = viewModel };
@@ -546,6 +548,60 @@ public sealed class SmokeTests
         Assert.Equal(2, softwareGrid.Items.Count);
         Assert.Empty(activityStore.Records);
 
+        // Browser cache guidance uses fixed internal destinations and a fake clipboard only.
+        viewModel.SelectedPage = viewModel.Browsers;
+        PumpDispatcher();
+        Assert.Equal(3, viewModel.Browsers.Cards.Count);
+        var browserIntro = FindVisualChildByName<TextBlock>(window, "BrowsersIntroText");
+        Assert.NotNull(browserIntro);
+        Assert.Equal(localization.Current.BrowsersIntro, browserIntro!.Text);
+        var browserCacheHeading = FindVisualChildByName<TextBlock>(window, "BrowsersCacheHeadingText");
+        Assert.NotNull(browserCacheHeading);
+        Assert.Equal(localization.Current.BrowsersCacheHeading, browserCacheHeading!.Text);
+        var browserDataText = FindVisualChildByName<TextBlock>(window, "BrowsersDataDistinctionText");
+        Assert.NotNull(browserDataText);
+        Assert.Equal(localization.Current.BrowsersDataDistinction, browserDataText!.Text);
+        var browserEffectsText = FindVisualChildByName<TextBlock>(window, "BrowsersCacheEffectsText");
+        Assert.NotNull(browserEffectsText);
+        Assert.Equal(localization.Current.BrowsersCacheEffects, browserEffectsText!.Text);
+        var browserControlsNote = FindVisualChildByName<TextBlock>(window, "BrowsersControlsNoteText");
+        Assert.NotNull(browserControlsNote);
+        Assert.Equal(localization.Current.BrowsersControlsNote, browserControlsNote!.Text);
+        var browserAddressBoxes = FindVisualChildren<TextBox>(window)
+            .Where(box => box.DataContext is BrowserCardViewModel)
+            .ToList();
+        Assert.Equal(6, browserAddressBoxes.Count);
+        Assert.Contains(browserAddressBoxes, box => box.Text == "edge://settings/clearBrowserData");
+        Assert.Contains(browserAddressBoxes, box => box.Text == "chrome://settings/clearBrowserData");
+        Assert.Contains(browserAddressBoxes, box => box.Text == "about:preferences#privacy");
+        Assert.All(browserAddressBoxes, box => Assert.True(box.IsReadOnly));
+        var browserButtons = FindVisualChildren<Button>(window)
+            .Where(button => button.DataContext is BrowserCardViewModel)
+            .ToList();
+        Assert.Equal(6, browserButtons.Count);
+        var edgeCard = Assert.Single(viewModel.Browsers.Cards, card => card.Guide.Id == "edge");
+        var edgeCacheButton = Assert.Single(browserButtons, button => button.Command == edgeCard.CacheCopyCommand);
+        Assert.Equal(
+            localization.Current.BrowserCopyButtonName(edgeCard.CacheInternalAddress),
+            System.Windows.Automation.AutomationProperties.GetName(edgeCacheButton));
+        edgeCard.CacheCopyCommand.Execute(null);
+        PumpDispatcher();
+        Assert.Equal(["edge://settings/clearBrowserData"], clipboard.Texts);
+        Assert.Equal(localization.Current.CommonCopied, viewModel.Browsers.CopyStatus);
+        var browserCopyStatus = FindVisualChildByName<TextBlock>(window, "BrowserCopyStatusText");
+        Assert.NotNull(browserCopyStatus);
+        Assert.Equal(localization.Current.CommonCopied, browserCopyStatus!.Text);
+        Assert.Empty(activityStore.Records);
+        clipboard.Failure = new InvalidOperationException("clipboard locked for test");
+        edgeCard.CopyCommand.Execute(null);
+        PumpDispatcher();
+        Assert.Single(clipboard.Texts);
+        Assert.Equal(localization.Current.CommonCopyFailed, viewModel.Browsers.CopyStatus);
+        Assert.Equal(localization.Current.CommonCopyFailed, browserCopyStatus.Text);
+        clipboard.Failure = null;
+        viewModel.SelectedPage = viewModel.AppsMemory;
+        PumpDispatcher();
+
         // Switching language re-renders visible strings without throwing.
         localization.SetLanguagePreference("fr");
         PumpDispatcher();
@@ -571,10 +627,27 @@ public sealed class SmokeTests
         Assert.Equal(localization.Current.SoftwareColumnName, frenchSoftwareGrid!.Columns[0].Header?.ToString());
         Assert.Equal(localization.Current.SoftwareColumnInstalled, frenchSoftwareGrid.Columns[3].Header?.ToString());
         Assert.Equal(2, frenchSoftwareGrid.Items.Count);
-        Assert.Equal(localization.Current.SoftwareUninstallNote, uninstallNote!.Text);
+        var frenchUninstallNote = FindVisualChildByName<TextBlock>(window, "SoftwareUninstallNoteText");
+        Assert.NotNull(frenchUninstallNote);
+        Assert.Equal(localization.Current.SoftwareUninstallNote, frenchUninstallNote!.Text);
         Assert.Equal(localization.Current.ActionTitle(MaintenanceActionId.OpenInstalledApps), installedAppsAction.Title);
         Assert.Equal(localization.Current.ActionDescription(MaintenanceActionId.OpenInstalledApps), installedAppsAction.Description);
         Assert.Equal(localization.Current.ActionSteps(MaintenanceActionId.OpenInstalledApps), installedAppsAction.StepsText);
+        viewModel.SelectedPage = viewModel.Browsers;
+        PumpDispatcher();
+        var frenchBrowserIntro = FindVisualChildByName<TextBlock>(window, "BrowsersIntroText");
+        Assert.NotNull(frenchBrowserIntro);
+        Assert.Equal(localization.Current.BrowsersIntro, frenchBrowserIntro!.Text);
+        var frenchEdgeCard = Assert.Single(viewModel.Browsers.Cards, card => card.Guide.Id == "edge");
+        Assert.Equal(localization.Current.GetBrowserCacheMenu(frenchEdgeCard.Guide), frenchEdgeCard.CacheMenu);
+        Assert.Contains("Confidentialité", frenchEdgeCard.CacheMenu, StringComparison.Ordinal);
+        var frenchCacheAddressBox = Assert.Single(
+            FindVisualChildren<TextBox>(window).Where(box => box.DataContext is BrowserCardViewModel),
+            box => box.Text == "edge://settings/clearBrowserData");
+        Assert.Equal(
+            localization.Current.BrowsersCacheAddressLabel,
+            System.Windows.Automation.AutomationProperties.GetName(frenchCacheAddressBox));
+        Assert.Equal(localization.Current.CommonCopyFailed, viewModel.Browsers.CopyStatus);
         viewModel.SelectedPage = viewModel.Storage;
         PumpDispatcher();
         var grid = FindVisualChildByName<DataGrid>(window, "ResultsGrid");

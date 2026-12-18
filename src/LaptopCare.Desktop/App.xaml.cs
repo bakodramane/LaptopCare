@@ -71,6 +71,7 @@ public partial class App : System.Windows.Application
                 duplicateRevalidation,
                 folderPicker,
                 folderPresenter,
+                new SystemClipboard(),
                 clock);
 
             var window = new MainWindow { DataContext = _mainViewModel };

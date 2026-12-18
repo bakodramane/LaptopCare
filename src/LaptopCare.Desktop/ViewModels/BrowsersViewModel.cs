@@ -1,4 +1,3 @@
-using System.Windows;
 using System.Windows.Input;
 using LaptopCare.Core.Browsers;
 
@@ -15,6 +14,7 @@ public sealed class BrowserCardViewModel : ObservableObject, IDisposable
         _localization = localization;
         _copy = copy;
         CopyCommand = new RelayCommand(() => _copy(Guide.InternalAddress));
+        CacheCopyCommand = new RelayCommand(() => _copy(Guide.CacheInternalAddress));
         _localization.Changed += OnLanguageChanged;
     }
 
@@ -24,20 +24,42 @@ public sealed class BrowserCardViewModel : ObservableObject, IDisposable
 
     public string Menu => _localization.Current.GetBrowserMenu(Guide);
 
+    public string CacheMenu => _localization.Current.GetBrowserCacheMenu(Guide);
+
     public string InternalAddress => Guide.InternalAddress;
+
+    public string CacheInternalAddress => Guide.CacheInternalAddress;
+
+    public string ExtensionsLabel => _localization.Current.BrowsersExtensionsLabel;
+
+    public string CacheControlsLabel => _localization.Current.BrowsersCacheControlsLabel;
 
     public string AddressLabel => _localization.Current.BrowsersAddressLabel;
 
+    public string CacheAddressLabel => _localization.Current.BrowsersCacheAddressLabel;
+
     public string CopyLabel => _localization.Current.CommonCopy;
 
+    public string CopyButtonName => _localization.Current.BrowserCopyButtonName(Guide.InternalAddress);
+
+    public string CacheCopyButtonName => _localization.Current.BrowserCopyButtonName(Guide.CacheInternalAddress);
+
     public ICommand CopyCommand { get; }
+
+    public ICommand CacheCopyCommand { get; }
 
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
         OnPropertyChanged(nameof(Title));
         OnPropertyChanged(nameof(Menu));
+        OnPropertyChanged(nameof(CacheMenu));
+        OnPropertyChanged(nameof(ExtensionsLabel));
+        OnPropertyChanged(nameof(CacheControlsLabel));
         OnPropertyChanged(nameof(AddressLabel));
+        OnPropertyChanged(nameof(CacheAddressLabel));
         OnPropertyChanged(nameof(CopyLabel));
+        OnPropertyChanged(nameof(CopyButtonName));
+        OnPropertyChanged(nameof(CacheCopyButtonName));
     }
 
     public void Dispose()
@@ -50,12 +72,14 @@ public sealed class BrowserCardViewModel : ObservableObject, IDisposable
 public sealed class BrowsersViewModel : PageViewModel
 {
     private readonly List<BrowserCardViewModel> _cards;
+    private readonly IClipboard _clipboard;
     private string _copyStatus = string.Empty;
     private bool _copyFailed;
 
-    public BrowsersViewModel(LocalizationService localization)
+    public BrowsersViewModel(LocalizationService localization, IClipboard clipboard)
         : base(localization)
     {
+        _clipboard = clipboard;
         _cards = BrowserGuides.All
             .Select(guide => new BrowserCardViewModel(guide, localization, CopyAddress))
             .ToList();
@@ -75,7 +99,7 @@ public sealed class BrowsersViewModel : PageViewModel
     {
         try
         {
-            Clipboard.SetText(address);
+            _clipboard.SetText(address);
             _copyFailed = false;
             CopyStatus = T.CommonCopied;
         }

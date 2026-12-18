@@ -3,10 +3,16 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <StackPanel>
     <TextBlock Text="{Binding T.BrowsersTitle}" Style="{StaticResource HeadingText}" />
-    <TextBlock Text="{Binding T.BrowsersIntro}" Style="{StaticResource BodyText}" Margin="0,0,0,12" />
+    <TextBlock x:Name="BrowsersIntroText"
+               Text="{Binding T.BrowsersIntro}"
+               Style="{StaticResource BodyText}"
+               Margin="0,0,0,12" />
 
     <Border Style="{StaticResource Card}">
       <StackPanel>
+        <TextBlock x:Name="BrowsersCacheHeadingText"
+                   Text="{Binding T.BrowsersCacheHeading}"
+                   Style="{StaticResource SectionHeading}" />
         <TextBlock Text="{Binding T.BrowsersStep1}" Style="{StaticResource BodyText}" Margin="0,2,0,3" />
         <TextBlock Text="{Binding T.BrowsersStep2}" Style="{StaticResource BodyText}" Margin="0,2,0,3" />
         <TextBlock Text="{Binding T.BrowsersStep3}" Style="{StaticResource BodyText}" Margin="0,2,0,3" />
@@ -14,9 +20,29 @@
       </StackPanel>
     </Border>
 
-    <TextBlock Text="{Binding T.BrowsersExtensionsHeading}" Style="{StaticResource SectionHeading}" />
-    <TextBlock Text="{Binding T.BrowsersExtensionsNote}" Style="{StaticResource BodyText}" Margin="0,0,0,8" />
-    <TextBlock Text="{Binding CopyStatus}" Style="{StaticResource BodyText}" FontWeight="SemiBold" Margin="0,0,0,8" />
+    <Border Style="{StaticResource Card}">
+      <StackPanel>
+        <TextBlock Text="{Binding T.BrowsersDataHeading}" Style="{StaticResource SectionHeading}" />
+        <TextBlock x:Name="BrowsersDataDistinctionText"
+                   Text="{Binding T.BrowsersDataDistinction}"
+                   Style="{StaticResource BodyText}"
+                   Margin="0,0,0,6" />
+        <TextBlock x:Name="BrowsersCacheEffectsText"
+                   Text="{Binding T.BrowsersCacheEffects}"
+                   Style="{StaticResource BodyText}" />
+      </StackPanel>
+    </Border>
+
+    <TextBlock Text="{Binding T.BrowsersControlsHeading}" Style="{StaticResource SectionHeading}" />
+    <TextBlock x:Name="BrowsersControlsNoteText"
+               Text="{Binding T.BrowsersControlsNote}"
+               Style="{StaticResource BodyText}"
+               Margin="0,0,0,8" />
+    <TextBlock x:Name="BrowserCopyStatusText"
+               Text="{Binding CopyStatus}"
+               Style="{StaticResource BodyText}"
+               FontWeight="SemiBold"
+               Margin="0,0,0,8" />
 
     <ItemsControl ItemsSource="{Binding Cards}">
       <ItemsControl.ItemTemplate>
@@ -24,9 +50,10 @@
           <Border Style="{StaticResource Card}">
             <StackPanel>
               <TextBlock Text="{Binding Title}" Style="{StaticResource SectionHeading}" />
+              <TextBlock Text="{Binding ExtensionsLabel}" Style="{StaticResource SmallText}" FontWeight="SemiBold" />
               <TextBlock Text="{Binding Menu}" Style="{StaticResource BodyText}" Margin="0,0,0,8" />
               <TextBlock Text="{Binding AddressLabel}" Style="{StaticResource SmallText}" FontWeight="SemiBold" Margin="0,0,0,2" />
-              <StackPanel Orientation="Horizontal">
+              <WrapPanel>
                 <TextBox Text="{Binding InternalAddress, Mode=OneWay}"
                          IsReadOnly="True"
                          Width="260"
@@ -36,9 +63,27 @@
                          AutomationProperties.Name="{Binding AddressLabel}" />
                 <Button Content="{Binding CopyLabel}"
                         Command="{Binding CopyCommand}"
+                        AutomationProperties.Name="{Binding CopyButtonName}"
                         Style="{StaticResource ActionButton}"
                         Margin="8,0,0,0" />
-              </StackPanel>
+              </WrapPanel>
+              <TextBlock Text="{Binding CacheControlsLabel}" Style="{StaticResource SmallText}" FontWeight="SemiBold" Margin="0,10,0,0" />
+              <TextBlock Text="{Binding CacheMenu}" Style="{StaticResource BodyText}" Margin="0,0,0,8" />
+              <TextBlock Text="{Binding CacheAddressLabel}" Style="{StaticResource SmallText}" FontWeight="SemiBold" Margin="0,0,0,2" />
+              <WrapPanel>
+                <TextBox Text="{Binding CacheInternalAddress, Mode=OneWay}"
+                         IsReadOnly="True"
+                         Width="260"
+                         MinHeight="30"
+                         FontSize="14"
+                         VerticalContentAlignment="Center"
+                         AutomationProperties.Name="{Binding CacheAddressLabel}" />
+                <Button Content="{Binding CopyLabel}"
+                        Command="{Binding CacheCopyCommand}"
+                        AutomationProperties.Name="{Binding CacheCopyButtonName}"
+                        Style="{StaticResource ActionButton}"
+                        Margin="8,0,0,0" />
+              </WrapPanel>
             </StackPanel>
           </Border>
         </DataTemplate>

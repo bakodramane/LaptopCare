@@ -121,20 +121,31 @@
   <data name="AppsMemory.Guidance5" xml:space="preserve"><value>Free memory alone is a poor measure of performance. Windows uses free memory for cache and releases it when apps need it.</value></data>
   <data name="AppsMemory.Guidance6" xml:space="preserve"><value>Do not disable security, backup, accessibility or managed agents to save memory.</value></data>
   <data name="Browsers.Title" xml:space="preserve"><value>Browsers</value></data>
-  <data name="Browsers.Intro" xml:space="preserve"><value>Clear browser caches inside each browser. LaptopCare never reads browser data.</value></data>
-  <data name="Browsers.Step1" xml:space="preserve"><value>Open the browser and select the profile you want to clean.</value></data>
-  <data name="Browsers.Step2" xml:space="preserve"><value>Press Ctrl+Shift+Delete to open the Clear browsing data dialog.</value></data>
-  <data name="Browsers.Step3" xml:space="preserve"><value>Choose Cached images and files for storage cleanup.</value></data>
-  <data name="Browsers.Step4" xml:space="preserve"><value>Clearing cookies can sign you out of websites. Clearing data may also affect synchronised data on other devices.</value></data>
-  <data name="Browsers.ExtensionsHeading" xml:space="preserve"><value>Extensions page</value></data>
-  <data name="Browsers.ExtensionsNote" xml:space="preserve"><value>Open this internal address in the browser to review extensions. Browser-internal addresses may need to be pasted manually. Remove extensions inside the browser. Organisations can manage extensions, and LaptopCare respects that.</value></data>
-  <data name="Browsers.AddressLabel" xml:space="preserve"><value>Internal address</value></data>
+  <data name="Browsers.Intro" xml:space="preserve"><value>Use each browser’s own controls to clear cached files. LaptopCare shows offline steps and copies fixed internal addresses only; it never reads profiles, detects browsing activity, estimates cache size, closes browsers or clears data.</value></data>
+  <data name="Browsers.CacheHeading" xml:space="preserve"><value>Clear cache with browser controls</value></data>
+  <data name="Browsers.Step1" xml:space="preserve"><value>1. Open the browser and choose the profile you want to review. LaptopCare does not read profiles or detect browsing activity.</value></data>
+  <data name="Browsers.Step2" xml:space="preserve"><value>2. Open the browser’s clear browsing data controls. Press Ctrl+Shift+Delete, use the browser menu shown below, or paste its fixed internal address in the address bar.</value></data>
+  <data name="Browsers.Step3" xml:space="preserve"><value>3. Select ONLY cached images and files: Edge and Chrome use Cached images and files. Firefox: choose Everything next to When and select only Temporary cached files and pages. Labels can vary by browser version.</value></data>
+  <data name="Browsers.Step4" xml:space="preserve"><value>4. Click the browser’s Clear or Delete button yourself. LaptopCare does not perform, observe or verify cleanup and does not claim that space was recovered.</value></data>
+  <data name="Browsers.DataHeading" xml:space="preserve"><value>Cache and personal data are different</value></data>
+  <data name="Browsers.DataDistinction" xml:space="preserve"><value>Cached images and files are temporary copies of pages, images and scripts that help pages load faster. Cookies and site data store sign-in state, preferences and site storage. Browsing history, download history and downloaded files, saved passwords, autofill and form data, bookmarks and settings are also separate. For storage cleanup, do not select these unrelated categories. Clearing cookies or site data can sign you out and may affect synchronised data on other devices.</value></data>
+  <data name="Browsers.CacheEffects" xml:space="preserve"><value>Clearing the cache may temporarily slow page loads while the browser downloads content again. It does not guarantee a particular amount of recovered space; the result depends on the browser, profile and activity, and LaptopCare does not estimate cache size.</value></data>
+  <data name="Browsers.ControlsHeading" xml:space="preserve"><value>Browser controls and extensions</value></data>
+  <data name="Browsers.ControlsNote" xml:space="preserve"><value>Use the instructions or copy a fixed browser-internal address, then paste it into the browser’s address bar. Browser-internal addresses may need to be pasted manually, and some organisations manage or block browser settings. LaptopCare never opens a browser, launches a URL or runs a command line for these steps. Remove extensions inside the browser; organisations can manage extensions, and LaptopCare respects that.</value></data>
+  <data name="Browsers.ExtensionsLabel" xml:space="preserve"><value>Extensions</value></data>
+  <data name="Browsers.CacheControlsLabel" xml:space="preserve"><value>Cache controls</value></data>
+  <data name="Browsers.AddressLabel" xml:space="preserve"><value>Extension page address</value></data>
+  <data name="Browsers.CacheAddressLabel" xml:space="preserve"><value>Cache controls address</value></data>
+  <data name="Browsers.CopyButtonNameFormat" xml:space="preserve"><value>Copy {0}</value></data>
   <data name="Browsers.Edge.Title" xml:space="preserve"><value>Microsoft Edge</value></data>
   <data name="Browsers.Edge.Menu" xml:space="preserve"><value>Menu: Settings and more (…) → Extensions → Manage extensions</value></data>
+  <data name="Browsers.Edge.CacheMenu" xml:space="preserve"><value>Menu: Settings and more (…) → Settings → Privacy, search, and services → Clear browsing data → Choose what to clear. In older versions, look for Clear browsing data.</value></data>
   <data name="Browsers.Chrome.Title" xml:space="preserve"><value>Google Chrome</value></data>
   <data name="Browsers.Chrome.Menu" xml:space="preserve"><value>Menu: Customise and control Google Chrome (⋮) → Extensions → Manage extensions</value></data>
+  <data name="Browsers.Chrome.CacheMenu" xml:space="preserve"><value>Menu: Customise and control Google Chrome (⋮) → Delete browsing data. Older versions: More tools → Clear browsing data.</value></data>
   <data name="Browsers.Firefox.Title" xml:space="preserve"><value>Mozilla Firefox</value></data>
   <data name="Browsers.Firefox.Menu" xml:space="preserve"><value>Menu: Application menu (≡) → Add-ons and themes → Extensions</value></data>
+  <data name="Browsers.Firefox.CacheMenu" xml:space="preserve"><value>Menu: Application menu (≡) → History → Clear Recent History… — or Settings → Privacy &amp; Security → Cookies and Site Data (or Browsing data in newer versions) → Clear browsing data.</value></data>
   <data name="Activity.Title" xml:space="preserve"><value>Activity and settings</value></data>
   <data name="Activity.LanguageHeading" xml:space="preserve"><value>Language</value></data>
   <data name="Activity.LanguageLabel" xml:space="preserve"><value>Display language</value></data>

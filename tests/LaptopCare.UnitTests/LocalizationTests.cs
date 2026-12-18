@@ -517,8 +517,32 @@ public sealed class LocalizationTests
     {
         Assert.Equal(3, BrowserGuides.All.Count);
         Assert.Equal(
+            new[] { "edge", "chrome", "firefox" },
+            BrowserGuides.All.Select(guide => guide.Id).ToArray());
+        Assert.Equal(
             new[] { "edge://extensions", "chrome://extensions", "about:addons" },
             BrowserGuides.All.Select(guide => guide.InternalAddress).ToArray());
+        Assert.Equal(
+            new[] { "edge://settings/clearBrowserData", "chrome://settings/clearBrowserData", "about:preferences#privacy" },
+            BrowserGuides.All.Select(guide => guide.CacheInternalAddress).ToArray());
+
+        foreach (var guide in BrowserGuides.All)
+        {
+            foreach (var address in new[] { guide.InternalAddress, guide.CacheInternalAddress })
+            {
+                Assert.False(string.IsNullOrWhiteSpace(address));
+                Assert.DoesNotContain(" ", address, StringComparison.Ordinal);
+                Assert.DoesNotContain("http://", address, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain("https://", address, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain("ms-settings:", address, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain("\\", address, StringComparison.Ordinal);
+                Assert.True(
+                    address.StartsWith("edge://", StringComparison.Ordinal) ||
+                    address.StartsWith("chrome://", StringComparison.Ordinal) ||
+                    address.StartsWith("about:", StringComparison.Ordinal),
+                    $"Unexpected browser address '{address}'.");
+            }
+        }
 
         foreach (var catalog in new[] { new StringsCatalog(English), new StringsCatalog(French) })
         {
@@ -526,12 +550,113 @@ public sealed class LocalizationTests
             {
                 AssertLocalized(catalog.GetBrowserTitle(guide), guide.Id);
                 AssertLocalized(catalog.GetBrowserMenu(guide), guide.Id);
+                AssertLocalized(catalog.GetBrowserCacheMenu(guide), guide.Id);
             }
         }
 
         Assert.False(BrowserGuides.TryGet("not-a-browser", out _));
         Assert.True(BrowserGuides.TryGet("firefox", out var firefox));
         Assert.Equal("about:addons", firefox.InternalAddress);
+        Assert.Equal("about:preferences#privacy", firefox.CacheInternalAddress);
+    }
+
+    [Fact]
+    public void BrowserCacheGuidance_IsLocalizedAndPreservesSafetyAndDataDistinctions()
+    {
+        var english = new StringsCatalog(English);
+        var french = new StringsCatalog(French);
+        var englishText = string.Join(
+            " ",
+            english.BrowsersIntro,
+            english.BrowsersCacheHeading,
+            english.BrowsersStep1,
+            english.BrowsersStep2,
+            english.BrowsersStep3,
+            english.BrowsersStep4,
+            english.BrowsersDataHeading,
+            english.BrowsersDataDistinction,
+            english.BrowsersCacheEffects,
+            english.BrowsersControlsHeading,
+            english.BrowsersControlsNote,
+            english.BrowsersExtensionsLabel,
+            english.BrowsersCacheControlsLabel,
+            english.BrowsersAddressLabel,
+            english.BrowsersCacheAddressLabel,
+            string.Join(" ", BrowserGuides.All.Select(guide =>
+                $"{english.GetBrowserTitle(guide)} {english.GetBrowserMenu(guide)} {english.GetBrowserCacheMenu(guide)}")));
+        var frenchText = string.Join(
+            " ",
+            french.BrowsersIntro,
+            french.BrowsersCacheHeading,
+            french.BrowsersStep1,
+            french.BrowsersStep2,
+            french.BrowsersStep3,
+            french.BrowsersStep4,
+            french.BrowsersDataHeading,
+            french.BrowsersDataDistinction,
+            french.BrowsersCacheEffects,
+            french.BrowsersControlsHeading,
+            french.BrowsersControlsNote,
+            french.BrowsersExtensionsLabel,
+            french.BrowsersCacheControlsLabel,
+            french.BrowsersAddressLabel,
+            french.BrowsersCacheAddressLabel,
+            string.Join(" ", BrowserGuides.All.Select(guide =>
+                $"{french.GetBrowserTitle(guide)} {french.GetBrowserMenu(guide)} {french.GetBrowserCacheMenu(guide)}")));
+
+        Assert.Contains("Cached images and files", english.BrowsersStep3, StringComparison.Ordinal);
+        Assert.Contains("Temporary cached files and pages", english.BrowsersStep3, StringComparison.Ordinal);
+        Assert.Contains("Cookies and site data", english.BrowsersDataDistinction, StringComparison.Ordinal);
+        Assert.Contains("Browsing history", english.BrowsersDataDistinction, StringComparison.Ordinal);
+        Assert.Contains("download history and downloaded files", english.BrowsersDataDistinction, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("saved passwords", english.BrowsersDataDistinction, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("autofill and form data", english.BrowsersDataDistinction, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("do not select these unrelated categories", english.BrowsersDataDistinction, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("temporarily slow page loads", english.BrowsersCacheEffects, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("does not guarantee a particular amount of recovered space", english.BrowsersCacheEffects, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("does not estimate cache size", english.BrowsersCacheEffects, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("does not perform, observe or verify cleanup", english.BrowsersStep4, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("never reads profiles, detects browsing activity", english.BrowsersIntro, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("does not read profiles or detect browsing activity", english.BrowsersStep1, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("never opens a browser", english.BrowsersControlsNote, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Edge and Chrome", english.BrowsersStep3, StringComparison.Ordinal);
+        Assert.Contains("Firefox", english.BrowsersStep3, StringComparison.Ordinal);
+        Assert.Contains("Privacy, search, and services", english.GetBrowserCacheMenu(BrowserGuides.All[0]), StringComparison.Ordinal);
+        Assert.Contains("Delete browsing data", english.GetBrowserCacheMenu(BrowserGuides.All[1]), StringComparison.Ordinal);
+        Assert.Contains("Clear Recent History", english.GetBrowserCacheMenu(BrowserGuides.All[2]), StringComparison.Ordinal);
+        Assert.Contains("Privacy & Security", english.GetBrowserCacheMenu(BrowserGuides.All[2]), StringComparison.Ordinal);
+
+        Assert.Contains("Images et fichiers en cache", french.BrowsersStep3, StringComparison.Ordinal);
+        Assert.Contains("Fichiers et pages en cache temporaire", french.BrowsersStep3, StringComparison.Ordinal);
+        Assert.Contains("cookies et données de site", french.BrowsersDataDistinction, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("historique de navigation", french.BrowsersDataDistinction, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("fichiers téléchargés", french.BrowsersDataDistinction, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("mots de passe enregistrés", french.BrowsersDataDistinction, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("saisie automatique et de formulaire", french.BrowsersDataDistinction, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("ne sélectionnez pas ces catégories sans rapport", french.BrowsersDataDistinction, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("ralentir temporairement le chargement", french.BrowsersCacheEffects, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("ne garantit aucune quantité précise d’espace récupéré", french.BrowsersCacheEffects, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("n’estime pas la taille du cache", french.BrowsersCacheEffects, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("n’effectue, n’observe et ne vérifie aucun nettoyage", french.BrowsersStep4, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("ne lit jamais les profils, ne détecte aucune activité de navigation", french.BrowsersIntro, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("ne lit pas les profils", french.BrowsersStep1, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("ne détecte pas l’activité de navigation", french.BrowsersStep1, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("n’ouvre jamais de navigateur", french.BrowsersControlsNote, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Confidentialité, recherche et services", french.GetBrowserCacheMenu(BrowserGuides.All[0]), StringComparison.Ordinal);
+        Assert.Contains("Supprimer les données de navigation", french.GetBrowserCacheMenu(BrowserGuides.All[1]), StringComparison.Ordinal);
+        Assert.Contains("Effacer l’historique récent", french.GetBrowserCacheMenu(BrowserGuides.All[2]), StringComparison.Ordinal);
+        Assert.Contains("Vie privée et sécurité", french.GetBrowserCacheMenu(BrowserGuides.All[2]), StringComparison.Ordinal);
+
+        foreach (var text in new[] { englishText, frenchText })
+        {
+            Assert.DoesNotContain("http://", text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("https://", text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("powershell", text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("cmd.exe", text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("recycled successfully", text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("verified cleanup", text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("guaranteed space", text, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     private static void AssertLocalized(string value, object context)
