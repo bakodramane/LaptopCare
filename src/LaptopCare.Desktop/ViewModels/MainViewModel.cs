@@ -23,6 +23,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         IProcessUsageProvider processProvider,
         FolderScopeService folderScopeService,
         StorageAnalysisService storageAnalysisService,
+        DuplicateDiscoveryService duplicateDiscoveryService,
         IFolderPicker folderPicker,
         IFolderPresenter folderPresenter,
         IClock clock)
@@ -42,6 +43,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             OnActionCompleted,
             folderScopeService,
             storageAnalysisService,
+            duplicateDiscoveryService,
             folderPicker,
             folderPresenter);
         AppsMemory = new AppsMemoryViewModel(localization, memoryProvider, processProvider, maintenanceActions, OnActionCompleted);

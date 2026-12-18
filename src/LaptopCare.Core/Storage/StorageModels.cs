@@ -89,6 +89,7 @@ public enum StorageSkipReason
     Disappeared,
     ChangedDuringScan,
     DuplicateIdentity,
+    IdentityUnknown,
     InvalidEntry,
     Unknown,
 }
@@ -141,6 +142,64 @@ public sealed record StorageScanResult(
     FolderScopeRejectionReason RejectionReason);
 
 public sealed record StorageScanRequest(
+    string RootPath,
+    StorageExclusionSet Exclusions,
+    int MaxConcurrency = 4);
+
+public enum DuplicateDiscoveryOutcome
+{
+    Complete,
+    Partial,
+    Cancelled,
+    Inaccessible,
+}
+
+public enum DuplicateComparisonStatus
+{
+    ConfirmedIdentical,
+    ConfirmedEmpty,
+}
+
+/// <summary>
+/// A confirmed group of distinct files with identical content. Members are never
+/// ordered or marked as an original, and hard links to the same file are excluded.
+/// </summary>
+public sealed record DuplicateGroup(
+    int Index,
+    long LogicalBytes,
+    DuplicateComparisonStatus ComparisonStatus,
+    IReadOnlyList<ScannedFile> Files);
+
+public sealed record DuplicateDiscoveryProgress(
+    int CandidateFileCount,
+    int FilesHashed,
+    long LogicalBytesHashed);
+
+public sealed record DuplicateDiscoveryResult(
+    string RootPath,
+    DuplicateDiscoveryOutcome Outcome,
+    DateTimeOffset StartedAtUtc,
+    DateTimeOffset CompletedAtUtc,
+    StorageScanResult Scan,
+    int SizeCandidateFileCount,
+    int HashedFileCount,
+    int HashCollisionBucketCount,
+    int UnmatchedCandidateFileCount,
+    IReadOnlyList<DuplicateGroup> Groups,
+    IReadOnlyList<SkippedStorageItem> SkippedItems,
+    IReadOnlyDictionary<StorageSkipReason, int> SkippedCounts,
+    int SkippedTotalCount,
+    bool SkippedListTruncated,
+    FolderScopeRejectionReason RejectionReason)
+{
+    public int ConfirmedGroupCount => Groups.Count;
+
+    public int ConfirmedFileCount => Groups.Sum(group => group.Files.Count);
+
+    public long PotentialSharedLogicalBytes => Groups.Sum(group => group.LogicalBytes);
+}
+
+public sealed record DuplicateDiscoveryRequest(
     string RootPath,
     StorageExclusionSet Exclusions,
     int MaxConcurrency = 4);

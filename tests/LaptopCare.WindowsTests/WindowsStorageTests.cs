@@ -433,6 +433,291 @@ public sealed class WindowsStorageTests
         Assert.ThrowsAny<OperationCanceledException>(() => fileSystem.InspectRoot(fixture.Root, cts.Token));
     }
 
+    [Fact]
+    public async Task DuplicateFixture_FindsIdenticalAndEmptyFilesButNotHardLinks()
+    {
+        using var fixture = new TempFixture();
+        var content = Enumerable.Range(0, 64).Select(index => (byte)index).ToArray();
+        var a = WindowsPath.Combine(fixture.Root, "a.bin");
+        var nested = WindowsPath.Combine(fixture.Root, "nested");
+        Directory.CreateDirectory(WindowsPath.ToExtendedPath(nested));
+        var b = WindowsPath.Combine(nested, "b.bin");
+        var different = WindowsPath.Combine(fixture.Root, "different.bin");
+        var empty1 = WindowsPath.Combine(fixture.Root, "empty1.bin");
+        var empty2 = WindowsPath.Combine(fixture.Root, "empty2.bin");
+        File.WriteAllBytes(WindowsPath.ToExtendedPath(a), content);
+        File.WriteAllBytes(WindowsPath.ToExtendedPath(b), content);
+        File.WriteAllBytes(WindowsPath.ToExtendedPath(different), content.Reverse().ToArray());
+        File.WriteAllBytes(WindowsPath.ToExtendedPath(empty1), []);
+        File.WriteAllBytes(WindowsPath.ToExtendedPath(empty2), []);
+        TestNative.CreateHardLink(WindowsPath.Combine(fixture.Root, "a-hardlink.bin"), a);
+
+        var fileSystem = new WindowsStorageFileSystem();
+        var scope = new FolderScopeService(fileSystem);
+        var validation = await scope.ValidateAsync(fixture.Root, [], CancellationToken.None);
+        Assert.True(validation.IsValid);
+        var clock = new SystemClock();
+        var analysis = new StorageAnalysisService(fileSystem, clock);
+        var duplicates = new DuplicateDiscoveryService(
+            fileSystem,
+            analysis,
+            fileSystem,
+            new Sha256FileHashProvider(),
+            clock);
+
+        var result = await duplicates.DiscoverAsync(
+            new DuplicateDiscoveryRequest(validation.NormalizedPath, validation.Exclusions, MaxConcurrency: 2),
+            null,
+            CancellationToken.None);
+
+        Assert.Equal(DuplicateDiscoveryOutcome.Complete, result.Outcome);
+        Assert.Equal(2, result.Groups.Count);
+        var contentGroup = Assert.Single(result.Groups, group => group.LogicalBytes > 0);
+        Assert.Equal(DuplicateComparisonStatus.ConfirmedIdentical, contentGroup.ComparisonStatus);
+        Assert.Equal(2, contentGroup.Files.Count);
+        Assert.Equal(2, contentGroup.Files.Select(file => file.Identity).Distinct().Count());
+        Assert.Contains(contentGroup.Files, file => file.Name == "b.bin");
+        Assert.DoesNotContain(contentGroup.Files, file => file.Name == "different.bin");
+        Assert.Single(contentGroup.Files, file => file.Name is "a.bin" or "a-hardlink.bin");
+        var emptyGroup = Assert.Single(result.Groups, group => group.LogicalBytes == 0);
+        Assert.Equal(DuplicateComparisonStatus.ConfirmedEmpty, emptyGroup.ComparisonStatus);
+        Assert.Equal(2, emptyGroup.Files.Count);
+        Assert.Equal(1, result.Scan.Totals.DeduplicatedFileCount);
+        Assert.Equal(1, result.Scan.SkippedCounts[StorageSkipReason.DuplicateIdentity]);
+    }
+
+    [Fact]
+    public async Task ContentReader_ValidatesIdentityScopeAndShareMode()
+    {
+        using var fixture = new TempFixture();
+        var path = WindowsPath.Combine(fixture.Root, "safe.bin");
+        var content = new byte[] { 1, 2, 3, 4, 5 };
+        File.WriteAllBytes(WindowsPath.ToExtendedPath(path), content);
+        var fileSystem = new WindowsStorageFileSystem();
+        var scan = await ScanFixtureAsync(fixture, fileSystem);
+        var file = Assert.Single(scan.Files);
+
+        using (var stream = fileSystem.OpenContent(file, fixture.Root, CancellationToken.None))
+        {
+            var buffer = new byte[content.Length];
+            stream.Content.ReadExactly(buffer);
+            Assert.Equal(content, buffer);
+            stream.VerifyUnchanged();
+            Assert.ThrowsAny<IOException>(() =>
+            {
+                using var writer = new FileStream(
+                    WindowsPath.ToExtendedPath(path),
+                    FileMode.Open,
+                    FileAccess.Write,
+                    FileShare.ReadWrite);
+            });
+        }
+
+        using (var writer = new FileStream(
+                   WindowsPath.ToExtendedPath(path),
+                   FileMode.Open,
+                   FileAccess.Write,
+                   FileShare.ReadWrite))
+        {
+            writer.WriteByte(9);
+        }
+
+        var wrongIdentity = file with { Identity = new FileIdentity(1234, 56, 789) };
+        Assert.Throws<StorageFileChangedException>(
+            () => fileSystem.OpenContent(wrongIdentity, fixture.Root, CancellationToken.None));
+
+        var outsideRoot = WindowsPath.Combine(fixture.Root, "Other");
+        var outside = Assert.Throws<StorageFileContentRejectedException>(
+            () => fileSystem.OpenContent(file, outsideRoot, CancellationToken.None));
+        Assert.Equal(StorageSkipReason.InvalidEntry, outside.Reason);
+
+        var windowsDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        var protectedFile = file with { FullPath = WindowsPath.Combine(windowsDirectory, "win.ini") };
+        var protectedError = Assert.Throws<StorageFileContentRejectedException>(
+            () => fileSystem.OpenContent(protectedFile, windowsDirectory, CancellationToken.None));
+        Assert.Equal(StorageSkipReason.ProtectedLocation, protectedError.Reason);
+    }
+
+    [Fact]
+    public void ContentReader_RejectsAncestorJunctionWithoutReadingTarget()
+    {
+        using var fixture = new TempFixture();
+        using var outsideFixture = new TempFixture();
+        var allowed = WindowsPath.Combine(fixture.Root, "Allowed");
+        var alias = WindowsPath.Combine(allowed, "Alias");
+        Directory.CreateDirectory(WindowsPath.ToExtendedPath(alias));
+        var target = WindowsPath.Combine(outsideFixture.Root, "target.txt");
+        File.WriteAllBytes(WindowsPath.ToExtendedPath(target), [1, 2, 3]);
+        TestNative.CreateJunction(alias, outsideFixture.Root);
+
+        var fileSystem = new WindowsStorageFileSystem();
+        var expected = new ScannedFile(
+            WindowsPath.Combine(alias, "target.txt"),
+            "Alias",
+            "target.txt",
+            ".txt",
+            3,
+            3,
+            DateTimeOffset.UtcNow,
+            new FileIdentity(1, 0, 1));
+
+        var error = Assert.Throws<StorageFileContentRejectedException>(
+            () => fileSystem.OpenContent(expected, allowed, CancellationToken.None));
+        Assert.Equal(StorageSkipReason.ReparsePoint, error.Reason);
+    }
+
+    [Fact]
+    public async Task ContentReader_RejectsReplacedFileAndReplacedDirectoryJunction()
+    {
+        using var fixture = new TempFixture();
+        using var outsideFixture = new TempFixture();
+        var path = WindowsPath.Combine(fixture.Root, "file.bin");
+        File.WriteAllBytes(WindowsPath.ToExtendedPath(path), [1, 2, 3, 4]);
+        var fileSystem = new WindowsStorageFileSystem();
+        var scan = await ScanFixtureAsync(fixture, fileSystem);
+        var scanned = Assert.Single(scan.Files);
+
+        File.Delete(WindowsPath.ToExtendedPath(path));
+        File.WriteAllBytes(WindowsPath.ToExtendedPath(path), [4, 3, 2, 1]);
+        Assert.Throws<StorageFileChangedException>(
+            () => fileSystem.OpenContent(scanned, fixture.Root, CancellationToken.None));
+
+        var folder = WindowsPath.Combine(fixture.Root, "Folder");
+        Directory.CreateDirectory(WindowsPath.ToExtendedPath(folder));
+        var nestedFile = WindowsPath.Combine(folder, "target.bin");
+        File.WriteAllBytes(WindowsPath.ToExtendedPath(nestedFile), [5, 6, 7, 8]);
+        var nestedScan = await ScanFixtureAsync(fixture, fileSystem);
+        var nestedScanned = Assert.Single(nestedScan.Files, file => file.Name == "target.bin");
+        Directory.Delete(WindowsPath.ToExtendedPath(folder), recursive: true);
+        Directory.CreateDirectory(WindowsPath.ToExtendedPath(folder));
+        File.WriteAllBytes(
+            WindowsPath.ToExtendedPath(WindowsPath.Combine(outsideFixture.Root, "target.bin")),
+            [8, 7, 6, 5]);
+        TestNative.CreateJunction(folder, outsideFixture.Root);
+
+        var replacedDirectory = Assert.Throws<StorageFileContentRejectedException>(
+            () => fileSystem.OpenContent(nestedScanned, fixture.Root, CancellationToken.None));
+        Assert.Equal(StorageSkipReason.ReparsePoint, replacedDirectory.Reason);
+    }
+
+    [Fact]
+    public async Task ContentReader_BlocksOpenWhileWriterHandleIsOpen()
+    {
+        using var fixture = new TempFixture();
+        var path = WindowsPath.Combine(fixture.Root, "changing.bin");
+        File.WriteAllBytes(WindowsPath.ToExtendedPath(path), Enumerable.Repeat((byte)1, 16).ToArray());
+        var fileSystem = new WindowsStorageFileSystem();
+        var scan = await ScanFixtureAsync(fixture, fileSystem);
+        var scanned = Assert.Single(scan.Files);
+
+        using (var writer = new FileStream(
+                   WindowsPath.ToExtendedPath(path),
+                   FileMode.Open,
+                   FileAccess.ReadWrite,
+                   FileShare.ReadWrite))
+        {
+            Assert.ThrowsAny<IOException>(
+                () => fileSystem.OpenContent(scanned, fixture.Root, CancellationToken.None));
+            Assert.Equal(16, writer.Length);
+        }
+
+        using var content = fileSystem.OpenContent(scanned, fixture.Root, CancellationToken.None);
+        content.VerifyUnchanged();
+    }
+
+    [Fact]
+    public async Task DuplicateFixture_FileReplacedBeforeContentReadIsSkipped()
+    {
+        using var fixture = new TempFixture();
+        var a = WindowsPath.Combine(fixture.Root, "a.bin");
+        var b = WindowsPath.Combine(fixture.Root, "b.bin");
+        File.WriteAllBytes(WindowsPath.ToExtendedPath(a), [7, 7, 7, 7]);
+        File.WriteAllBytes(WindowsPath.ToExtendedPath(b), [7, 7, 7, 7]);
+        var real = new WindowsStorageFileSystem();
+        var swapped = 0;
+        var wrapper = new MutatingContentFileSystem(real)
+        {
+            BeforeOpenContent = file =>
+            {
+                if (file.Name == "b.bin" && Interlocked.Exchange(ref swapped, 1) == 0)
+                {
+                    File.Delete(WindowsPath.ToExtendedPath(b));
+                    File.WriteAllBytes(WindowsPath.ToExtendedPath(b), [8, 8, 8, 8]);
+                }
+            },
+        };
+        var scope = new FolderScopeService(wrapper);
+        var validation = await scope.ValidateAsync(fixture.Root, [], CancellationToken.None);
+        Assert.True(validation.IsValid);
+        var clock = new SystemClock();
+        var analysis = new StorageAnalysisService(wrapper, clock);
+        var duplicates = new DuplicateDiscoveryService(
+            wrapper,
+            analysis,
+            wrapper,
+            new Sha256FileHashProvider(),
+            clock);
+
+        var result = await duplicates.DiscoverAsync(
+            new DuplicateDiscoveryRequest(validation.NormalizedPath, validation.Exclusions, MaxConcurrency: 2),
+            null,
+            CancellationToken.None);
+
+        Assert.Equal(DuplicateDiscoveryOutcome.Partial, result.Outcome);
+        Assert.Empty(result.Groups);
+        Assert.Equal(1, result.SkippedCounts[StorageSkipReason.ChangedDuringScan]);
+        Assert.Contains(
+            result.SkippedItems,
+            item => item.FullPath == b && item.Reason == StorageSkipReason.ChangedDuringScan);
+    }
+
+    private static async Task<StorageScanResult> ScanFixtureAsync(TempFixture fixture, IStorageFileSystem fileSystem)
+    {
+        var scope = new FolderScopeService(fileSystem);
+        var validation = await scope.ValidateAsync(fixture.Root, [], CancellationToken.None);
+        Assert.True(validation.IsValid);
+        var service = new StorageAnalysisService(fileSystem, new SystemClock());
+        return await service.ScanAsync(
+            new StorageScanRequest(validation.NormalizedPath, validation.Exclusions, MaxConcurrency: 2),
+            null,
+            CancellationToken.None);
+    }
+
+    private sealed class MutatingContentFileSystem : IStorageFileSystem, IStorageContentReader
+    {
+        private readonly IStorageFileSystem _inner;
+        private readonly IStorageContentReader _contentReader;
+
+        public MutatingContentFileSystem(WindowsStorageFileSystem inner)
+        {
+            _inner = inner;
+            _contentReader = inner;
+        }
+
+        public Action<ScannedFile>? BeforeOpenContent { get; set; }
+
+        public StorageRootProbe InspectRoot(string normalizedPath, CancellationToken cancellationToken) =>
+            _inner.InspectRoot(normalizedPath, cancellationToken);
+
+        public IEnumerable<StorageEntry> Enumerate(string normalizedDirectory, CancellationToken cancellationToken) =>
+            _inner.Enumerate(normalizedDirectory, cancellationToken);
+
+        public StorageFileMetadata ReadFileMetadata(StorageEntry entry, CancellationToken cancellationToken) =>
+            _inner.ReadFileMetadata(entry, cancellationToken);
+
+        public bool IsProtectedLocation(string normalizedPath) =>
+            _inner.IsProtectedLocation(normalizedPath);
+
+        public IStorageContentStream OpenContent(
+            ScannedFile expectedFile,
+            string rootPath,
+            CancellationToken cancellationToken)
+        {
+            BeforeOpenContent?.Invoke(expectedFile);
+            return _contentReader.OpenContent(expectedFile, rootPath, cancellationToken);
+        }
+    }
+
     private sealed class MutatingStorageFileSystem : IStorageFileSystem
     {
         private readonly IStorageFileSystem _inner;

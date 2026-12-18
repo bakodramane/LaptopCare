@@ -118,6 +118,30 @@ public sealed class StringsCatalog
     public string FolderShowInExplorer => Get("Folder.ShowInExplorer");
     public string FolderExplorerSuccess => Get("Folder.ExplorerSuccess");
     public string FolderSelectFileHint => Get("Folder.SelectFileHint");
+    public string FolderDuplicateHeading => Get("Duplicate.Heading");
+    public string FolderDuplicateIntro => Get("Duplicate.Intro");
+    public string FolderFindDuplicates => Get("Duplicate.Find");
+    public string FolderCancelDuplicates => Get("Duplicate.Cancel");
+    public string FolderDuplicateNotStarted => Get("Duplicate.NotStarted");
+    public string FolderDuplicateAlreadyRunning => Get("Duplicate.AlreadyRunning");
+    public string FolderDuplicateOutcomeHeading => Get("Duplicate.OutcomeHeading");
+    public string FolderDuplicateOutcomeComplete => Get("Duplicate.OutcomeComplete");
+    public string FolderDuplicateOutcomePartial => Get("Duplicate.OutcomePartial");
+    public string FolderDuplicateOutcomeCancelled => Get("Duplicate.OutcomeCancelled");
+    public string FolderDuplicateOutcomeInaccessible => Get("Duplicate.OutcomeInaccessible");
+    public string FolderDuplicateGroupsHeading => Get("Duplicate.GroupsHeading");
+    public string FolderDuplicateNoGroups => Get("Duplicate.NoGroups");
+    public string FolderDuplicateSkippedHeading => Get("Duplicate.SkippedHeading");
+    public string FolderDuplicateSkippedNone => Get("Duplicate.SkippedNone");
+    public string FolderDuplicateColumnGroup => Get("Duplicate.ColumnGroup");
+    public string FolderDuplicateColumnPath => Get("Duplicate.ColumnPath");
+    public string FolderDuplicateColumnSize => Get("Duplicate.ColumnSize");
+    public string FolderDuplicateColumnStatus => Get("Duplicate.ColumnStatus");
+    public string FolderDuplicateSelectHint => Get("Duplicate.SelectHint");
+    public string FolderDuplicateExplanation => Get("Duplicate.Explanation");
+    public string FolderDuplicateReadsNote => Get("Duplicate.ReadsNote");
+    public string FolderDuplicateStatusConfirmedIdentical => Get("Duplicate.Status.ConfirmedIdentical");
+    public string FolderDuplicateStatusConfirmedEmpty => Get("Duplicate.Status.ConfirmedEmpty");
 
     public string AppsMemoryTitle => Get("AppsMemory.Title");
     public string AppsMemoryIntro => Get("AppsMemory.Intro");
@@ -279,4 +303,39 @@ public sealed class StringsCatalog
 
     public string FolderExplorerFailure(ErrorCategory category) =>
         Format("Folder.ExplorerFailureFormat", ErrorText(category));
+
+    public string FolderDuplicateOutcomeText(DuplicateDiscoveryOutcome outcome) => outcome switch
+    {
+        DuplicateDiscoveryOutcome.Complete => FolderDuplicateOutcomeComplete,
+        DuplicateDiscoveryOutcome.Partial => FolderDuplicateOutcomePartial,
+        DuplicateDiscoveryOutcome.Cancelled => FolderDuplicateOutcomeCancelled,
+        _ => FolderDuplicateOutcomeInaccessible,
+    };
+
+    public string FolderDuplicateComparisonText(DuplicateComparisonStatus status) => status switch
+    {
+        DuplicateComparisonStatus.ConfirmedEmpty => FolderDuplicateStatusConfirmedEmpty,
+        _ => FolderDuplicateStatusConfirmedIdentical,
+    };
+
+    public string FolderDuplicateProgress(DuplicateDiscoveryProgress progress) =>
+        Format("Duplicate.ProgressFormat", progress.FilesHashed, progress.CandidateFileCount);
+
+    public string FolderDuplicateSummary(DuplicateDiscoveryResult result) =>
+        Format(
+            "Duplicate.SummaryFormat",
+            result.Scan.Files.Count,
+            result.SizeCandidateFileCount,
+            result.HashedFileCount,
+            result.ConfirmedGroupCount,
+            result.ConfirmedFileCount,
+            result.UnmatchedCandidateFileCount);
+
+    public string FolderDuplicateGroupText(DuplicateGroup group) =>
+        Format(
+            "Duplicate.GroupFormat",
+            group.Index,
+            group.Files.Count,
+            FormatBytes(group.LogicalBytes),
+            FolderDuplicateComparisonText(group.ComparisonStatus));
 }

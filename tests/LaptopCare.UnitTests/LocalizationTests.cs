@@ -131,6 +131,16 @@ public sealed class LocalizationTests
             {
                 AssertLocalized(catalog.FolderOutcomeText(outcome), outcome);
             }
+
+            foreach (var outcome in Enum.GetValues<DuplicateDiscoveryOutcome>())
+            {
+                AssertLocalized(catalog.FolderDuplicateOutcomeText(outcome), outcome);
+            }
+
+            foreach (var status in Enum.GetValues<DuplicateComparisonStatus>())
+            {
+                AssertLocalized(catalog.FolderDuplicateComparisonText(status), status);
+            }
         }
     }
 

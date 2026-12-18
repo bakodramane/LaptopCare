@@ -234,6 +234,34 @@
   <data name="Folder.Skip.Disappeared" xml:space="preserve"><value>Élément disparu pendant l’analyse</value></data>
   <data name="Folder.Skip.ChangedDuringScan" xml:space="preserve"><value>Fichier modifié pendant l’analyse</value></data>
   <data name="Folder.Skip.DuplicateIdentity" xml:space="preserve"><value>Identité de fichier en double (lien physique ou chemin qui se chevauche)</value></data>
+  <data name="Folder.Skip.IdentityUnknown" xml:space="preserve"><value>L’identité du fichier n’était pas disponible ; impossible de distinguer une copie d’un lien physique</value></data>
   <data name="Folder.Skip.InvalidEntry" xml:space="preserve"><value>Entrée non valide</value></data>
   <data name="Folder.Skip.Unknown" xml:space="preserve"><value>Élément ignoré pour une raison inconnue</value></data>
+  <data name="Duplicate.Heading" xml:space="preserve"><value>Rechercher les fichiers en double</value></data>
+  <data name="Duplicate.Intro" xml:space="preserve"><value>Rechercher les fichiers au contenu identique dans la portée validée et les exclusions sélectionnées. Cette recherche est facultative et en lecture seule. Elle ne démarre jamais automatiquement et LaptopCare ne supprime aucun fichier.</value></data>
+  <data name="Duplicate.ReadsNote" xml:space="preserve"><value>La recherche de doublons lit le contenu des fichiers et peut prendre du temps, surtout pour de gros fichiers ou de nombreux fichiers. Les espaces réservés hors ligne ou uniquement cloud ne sont pas téléchargés. Les fichiers modifiés ou illisibles sont ignorés.</value></data>
+  <data name="Duplicate.Find" xml:space="preserve"><value>Rechercher les doublons</value></data>
+  <data name="Duplicate.Cancel" xml:space="preserve"><value>Annuler la recherche de doublons</value></data>
+  <data name="Duplicate.NotStarted" xml:space="preserve"><value>La recherche de doublons n’a pas démarré. Choisissez la portée, puis sélectionnez Rechercher les doublons. LaptopCare ne lit le contenu des fichiers que lorsque vous lancez cette recherche.</value></data>
+  <data name="Duplicate.AlreadyRunning" xml:space="preserve"><value>Une analyse de dossier ou une recherche de doublons est déjà en cours.</value></data>
+  <data name="Duplicate.ProgressFormat" xml:space="preserve"><value>Vérification du contenu… {0} fichier(s) candidat(s) sur {1} hachés.</value></data>
+  <data name="Duplicate.OutcomeHeading" xml:space="preserve"><value>Résultat de la recherche de doublons</value></data>
+  <data name="Duplicate.OutcomeComplete" xml:space="preserve"><value>Terminée — tous les fichiers candidats ont été vérifiés.</value></data>
+  <data name="Duplicate.OutcomePartial" xml:space="preserve"><value>Partielle — certains fichiers ont été ignorés ou n’ont pas pu être vérifiés.</value></data>
+  <data name="Duplicate.OutcomeCancelled" xml:space="preserve"><value>Annulée — les résultats de doublons sont incomplets.</value></data>
+  <data name="Duplicate.OutcomeInaccessible" xml:space="preserve"><value>Inaccessible — le dossier sélectionné n’a pas pu être analysé.</value></data>
+  <data name="Duplicate.SummaryFormat" xml:space="preserve"><value>Fichiers inclus par l’analyse du dossier : {0}. Fichiers partageant une taille avec un autre fichier : {1}. Fichiers hachés : {2}. Groupes de doublons confirmés : {3} ({4} fichiers). Fichiers hachés sans correspondance confirmée : {5}.</value></data>
+  <data name="Duplicate.GroupsHeading" xml:space="preserve"><value>Groupes de doublons confirmés</value></data>
+  <data name="Duplicate.NoGroups" xml:space="preserve"><value>Aucun fichier en double n’a été confirmé par comparaison octet par octet.</value></data>
+  <data name="Duplicate.GroupFormat" xml:space="preserve"><value>Groupe {0} : {1} fichier(s), {2} chacun — {3}</value></data>
+  <data name="Duplicate.Status.ConfirmedIdentical" xml:space="preserve"><value>Contenu identique confirmé par comparaison octet par octet</value></data>
+  <data name="Duplicate.Status.ConfirmedEmpty" xml:space="preserve"><value>Fichiers vides (0 octet ; contenu identique)</value></data>
+  <data name="Duplicate.ColumnGroup" xml:space="preserve"><value>Groupe</value></data>
+  <data name="Duplicate.ColumnPath" xml:space="preserve"><value>Chemin du fichier</value></data>
+  <data name="Duplicate.ColumnSize" xml:space="preserve"><value>Taille</value></data>
+  <data name="Duplicate.ColumnStatus" xml:space="preserve"><value>Statut de comparaison</value></data>
+  <data name="Duplicate.SelectHint" xml:space="preserve"><value>Sélectionnez un fichier en double confirmé pour utiliser Afficher dans l’Explorateur.</value></data>
+  <data name="Duplicate.SkippedHeading" xml:space="preserve"><value>Fichiers ignorés pendant la recherche de doublons</value></data>
+  <data name="Duplicate.SkippedNone" xml:space="preserve"><value>Aucun fichier n’a été ignoré pendant la recherche de doublons.</value></data>
+  <data name="Duplicate.Explanation" xml:space="preserve"><value>Un fichier n’est signalé qu’après la vérification octet par octet de tout son contenu. Un contenu identique ne montre pas qu’une copie est inutile. Les liens physiques, les fichiers clairsemés ou compressés et d’autres références influent sur l’espace réellement récupérable ; aucune économie garantie n’est donc affichée. LaptopCare ne désigne pas d’original, ne présélectionne aucune copie et ne supprime ni ne recycle aucun fichier.</value></data>
 </root>

@@ -19,6 +19,49 @@ public interface IStorageFileSystem
 }
 
 /// <summary>
+/// Read-only access to file contents for duplicate discovery. Implementations must
+/// validate the opened handle before any bytes are read, must not follow reparse
+/// points or hydrate offline placeholders, and must recheck the same handle after
+/// reading.
+/// </summary>
+public interface IStorageContentReader
+{
+    IStorageContentStream OpenContent(ScannedFile expectedFile, string rootPath, CancellationToken cancellationToken);
+}
+
+public interface IStorageContentStream : IDisposable
+{
+    Stream Content { get; }
+
+    /// <summary>Rechecks type, attributes, identity, size and last-write time on the same opened handle.</summary>
+    void VerifyUnchanged();
+}
+
+/// <summary>
+/// Incremental content hash provider. The built-in provider uses SHA-256 with a
+/// bounded buffer; tests can substitute a deterministic collision provider.
+/// </summary>
+public interface IFileHashProvider
+{
+    ValueTask<byte[]> ComputeHashAsync(Stream content, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// A content handle was rejected during validation: wrong type, unsafe attributes,
+/// unsafe path traversal or a scope restriction. No bytes were read from it.
+/// </summary>
+public sealed class StorageFileContentRejectedException : IOException
+{
+    public StorageFileContentRejectedException(StorageSkipReason reason, string message)
+        : base(message)
+    {
+        Reason = reason;
+    }
+
+    public StorageSkipReason Reason { get; }
+}
+
+/// <summary>
 /// The file changed between enumeration and metadata reading.
 /// </summary>
 public sealed class StorageFileChangedException : IOException

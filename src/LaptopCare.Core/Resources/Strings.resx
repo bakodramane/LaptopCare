@@ -234,6 +234,34 @@
   <data name="Folder.Skip.Disappeared" xml:space="preserve"><value>Item disappeared during the scan</value></data>
   <data name="Folder.Skip.ChangedDuringScan" xml:space="preserve"><value>File changed during the scan</value></data>
   <data name="Folder.Skip.DuplicateIdentity" xml:space="preserve"><value>Duplicate file identity (hard link or overlapping path)</value></data>
+  <data name="Folder.Skip.IdentityUnknown" xml:space="preserve"><value>File identity was not available, so copies cannot be distinguished from hard links</value></data>
   <data name="Folder.Skip.InvalidEntry" xml:space="preserve"><value>Invalid entry</value></data>
   <data name="Folder.Skip.Unknown" xml:space="preserve"><value>Item skipped for an unknown reason</value></data>
+  <data name="Duplicate.Heading" xml:space="preserve"><value>Find duplicate files</value></data>
+  <data name="Duplicate.Intro" xml:space="preserve"><value>Find files with identical content in the selected validated scope and exclusions. This is optional and read-only. It never starts automatically, and LaptopCare does not delete any file.</value></data>
+  <data name="Duplicate.ReadsNote" xml:space="preserve"><value>Finding duplicates reads file contents and may take time, especially for large files or many files. Offline or cloud-only placeholders are not downloaded. Files that change or cannot be read are skipped.</value></data>
+  <data name="Duplicate.Find" xml:space="preserve"><value>Find duplicates</value></data>
+  <data name="Duplicate.Cancel" xml:space="preserve"><value>Cancel duplicate search</value></data>
+  <data name="Duplicate.NotStarted" xml:space="preserve"><value>Duplicate search has not started. Choose the folder scope, then select Find duplicates. LaptopCare reads file contents only when you start this search.</value></data>
+  <data name="Duplicate.AlreadyRunning" xml:space="preserve"><value>A folder scan or duplicate search is already running.</value></data>
+  <data name="Duplicate.ProgressFormat" xml:space="preserve"><value>Checking file contents… {0} of {1} candidate file(s) hashed.</value></data>
+  <data name="Duplicate.OutcomeHeading" xml:space="preserve"><value>Duplicate search result</value></data>
+  <data name="Duplicate.OutcomeComplete" xml:space="preserve"><value>Complete — all candidate files were checked.</value></data>
+  <data name="Duplicate.OutcomePartial" xml:space="preserve"><value>Partial — some files were skipped or could not be checked.</value></data>
+  <data name="Duplicate.OutcomeCancelled" xml:space="preserve"><value>Cancelled — duplicate results are incomplete.</value></data>
+  <data name="Duplicate.OutcomeInaccessible" xml:space="preserve"><value>Inaccessible — the selected folder could not be analysed.</value></data>
+  <data name="Duplicate.SummaryFormat" xml:space="preserve"><value>Files included by the folder scan: {0}. Files sharing a size with another file: {1}. Files hashed: {2}. Confirmed duplicate groups: {3} ({4} files). Hashed files without a confirmed match: {5}.</value></data>
+  <data name="Duplicate.GroupsHeading" xml:space="preserve"><value>Confirmed duplicate groups</value></data>
+  <data name="Duplicate.NoGroups" xml:space="preserve"><value>No duplicate files were confirmed by byte comparison.</value></data>
+  <data name="Duplicate.GroupFormat" xml:space="preserve"><value>Group {0}: {1} file(s), {2} each — {3}</value></data>
+  <data name="Duplicate.Status.ConfirmedIdentical" xml:space="preserve"><value>Identical content confirmed by byte comparison</value></data>
+  <data name="Duplicate.Status.ConfirmedEmpty" xml:space="preserve"><value>Empty files (0 bytes; identical content)</value></data>
+  <data name="Duplicate.ColumnGroup" xml:space="preserve"><value>Group</value></data>
+  <data name="Duplicate.ColumnPath" xml:space="preserve"><value>File path</value></data>
+  <data name="Duplicate.ColumnSize" xml:space="preserve"><value>Size</value></data>
+  <data name="Duplicate.ColumnStatus" xml:space="preserve"><value>Comparison status</value></data>
+  <data name="Duplicate.SelectHint" xml:space="preserve"><value>Select a confirmed duplicate file to use Show in Explorer.</value></data>
+  <data name="Duplicate.SkippedHeading" xml:space="preserve"><value>Files skipped during duplicate search</value></data>
+  <data name="Duplicate.SkippedNone" xml:space="preserve"><value>No files were skipped during duplicate search.</value></data>
+  <data name="Duplicate.Explanation" xml:space="preserve"><value>A file is reported only after its full contents match byte for byte. Equal content does not show that a copy is unnecessary. Hard links, sparse files, compressed files and other references affect how much space could actually be reclaimed, so no guaranteed savings are shown. LaptopCare does not choose an original, preselect copies or delete or recycle files.</value></data>
 </root>

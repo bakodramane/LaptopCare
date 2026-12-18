@@ -39,3 +39,31 @@ public sealed class FileResultRow
 
     public string ModifiedText { get; }
 }
+
+/// <summary>
+/// One confirmed duplicate member. A group has no original or recommended copy.
+/// </summary>
+public sealed class DuplicateMemberRow
+{
+    public DuplicateMemberRow(DuplicateGroup group, ScannedFile file, StringsCatalog catalog)
+    {
+        File = file;
+        GroupIndex = group.Index;
+        GroupText = group.Index.ToString(catalog.Culture);
+        FullPath = file.FullPath;
+        SizeText = catalog.FormatBytes(file.LogicalBytes);
+        StatusText = catalog.FolderDuplicateComparisonText(group.ComparisonStatus);
+    }
+
+    public ScannedFile File { get; }
+
+    public int GroupIndex { get; }
+
+    public string GroupText { get; }
+
+    public string FullPath { get; }
+
+    public string SizeText { get; }
+
+    public string StatusText { get; }
+}

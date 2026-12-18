@@ -39,6 +39,12 @@ public partial class App : System.Windows.Application
             var storageFileSystem = new WindowsStorageFileSystem();
             var folderScope = new FolderScopeService(storageFileSystem);
             var storageAnalysis = new StorageAnalysisService(storageFileSystem, clock);
+            var duplicateDiscovery = new DuplicateDiscoveryService(
+                storageFileSystem,
+                storageAnalysis,
+                storageFileSystem,
+                new Sha256FileHashProvider(),
+                clock);
             var folderPicker = new WindowsFolderPicker();
             var folderPresenter = new WindowsFolderPresenter();
 
@@ -52,6 +58,7 @@ public partial class App : System.Windows.Application
                 new WindowsProcessUsageProvider(),
                 folderScope,
                 storageAnalysis,
+                duplicateDiscovery,
                 folderPicker,
                 folderPresenter,
                 clock);

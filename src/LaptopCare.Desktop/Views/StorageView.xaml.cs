@@ -52,5 +52,9 @@ public partial class StorageView : UserControl
         LogicalColumn.Header = catalog.FolderColumnLogical;
         AllocatedColumn.Header = catalog.FolderColumnAllocated;
         ModifiedColumn.Header = catalog.FolderColumnModified;
+        DuplicateGroupColumn.Header = catalog.FolderDuplicateColumnGroup;
+        DuplicatePathColumn.Header = catalog.FolderDuplicateColumnPath;
+        DuplicateSizeColumn.Header = catalog.FolderDuplicateColumnSize;
+        DuplicateStatusColumn.Header = catalog.FolderDuplicateColumnStatus;
     }
 }
