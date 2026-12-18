@@ -153,11 +153,11 @@ public sealed class DiagnosticReportExportTests
         var saved = Assert.Single(boundary.Saves);
         Assert.Contains("Résumé de diagnostic LaptopCare", saved.Content);
         Assert.Contains("Capacité totale : 2 KiB (2048 octets)", saved.Content);
-        Assert.Contains("Résumé de diagnostic", viewModel.DiagnosticReportIntro);
+        Assert.Contains("Enregistrez un petit rapport texte expurgé", viewModel.DiagnosticReportIntro);
         Assert.Equal(localization.Current.Get("Activity.ReportSaved"), viewModel.DiagnosticReportStatus);
 
         localization.SetLanguagePreference("en-GB");
-        Assert.Contains("Diagnostic summary", viewModel.DiagnosticReportIntro);
+        Assert.Contains("Save a small, redacted text report", viewModel.DiagnosticReportIntro);
         Assert.Contains("does not start scans", viewModel.DiagnosticReportIntro, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(localization.Current.Get("Activity.ReportSaved"), viewModel.DiagnosticReportStatus);
         Assert.Contains("Diagnostic summary saved.", viewModel.DiagnosticReportStatus);
