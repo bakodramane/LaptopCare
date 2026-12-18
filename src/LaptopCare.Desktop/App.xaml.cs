@@ -45,6 +45,11 @@ public partial class App : System.Windows.Application
                 storageFileSystem,
                 new Sha256FileHashProvider(),
                 clock);
+            var duplicateRevalidation = new DuplicateProposalRevalidationService(
+                storageFileSystem,
+                storageAnalysis,
+                storageFileSystem,
+                clock);
             var folderPicker = new WindowsFolderPicker();
             var folderPresenter = new WindowsFolderPresenter();
             var installedSoftware = new InstalledSoftwareService(
@@ -63,6 +68,7 @@ public partial class App : System.Windows.Application
                 folderScope,
                 storageAnalysis,
                 duplicateDiscovery,
+                duplicateRevalidation,
                 folderPicker,
                 folderPresenter,
                 clock);

@@ -277,6 +277,32 @@
   <data name="DuplicatePlan.NoSelections" xml:space="preserve"><value>No copies are marked as proposed recycling candidates. Nothing has been recycled, deleted or changed.</value></data>
   <data name="DuplicatePlan.SummaryFormat" xml:space="preserve"><value>Proposed recycling candidates: {0} in {1} group(s). Proposed logical size: {2} (logical bytes; not guaranteed recoverable). Nothing has been recycled, deleted or changed.</value></data>
   <data name="DuplicatePlan.Clear" xml:space="preserve"><value>Clear proposed candidates</value></data>
+  <data name="DuplicateRevalidation.Heading" xml:space="preserve"><value>Read-only proposal check</value></data>
+  <data name="DuplicateRevalidation.Guidance" xml:space="preserve"><value>This explicit check reopens every proposed candidate and one unselected copy in each affected group through the safe read-only reader. It validates scope, file type, attributes, identity and metadata again and compares fresh content byte for byte. It does not reuse discovery hashes. A passed check is only a point-in-time observation: it does not permit recycling, does not guarantee that files will not change later, and does not replace future execution-time validation or replacement-race handling. LaptopCare still has no recycle or delete action.</value></data>
+  <data name="DuplicateRevalidation.CheckButton" xml:space="preserve"><value>Check proposal (read-only)</value></data>
+  <data name="DuplicateRevalidation.CancelButton" xml:space="preserve"><value>Cancel check</value></data>
+  <data name="DuplicateRevalidation.Progress" xml:space="preserve"><value>Checking proposed copies and unselected comparison copies…</value></data>
+  <data name="DuplicateRevalidation.AlreadyRunning" xml:space="preserve"><value>A folder scan, duplicate search or proposal check is already running.</value></data>
+  <data name="DuplicateRevalidation.ErrorGeneric" xml:space="preserve"><value>The proposal check could not run. Nothing was changed.</value></data>
+  <data name="DuplicateRevalidation.Outcome.Passed" xml:space="preserve"><value>Passed</value></data>
+  <data name="DuplicateRevalidation.Outcome.Failed" xml:space="preserve"><value>Failed</value></data>
+  <data name="DuplicateRevalidation.Outcome.Cancelled" xml:space="preserve"><value>Cancelled</value></data>
+  <data name="DuplicateRevalidation.ResultPassedFormat" xml:space="preserve"><value>Read-only check passed for {0} proposed candidate(s) in {1} group(s). This is a point-in-time result only; it does not permit recycling, and files can change later.</value></data>
+  <data name="DuplicateRevalidation.ResultFailedFormat" xml:space="preserve"><value>Read-only check failed. Passed groups: {0}; failed groups: {1}. Changed, missing, unreadable or unsafe files are rejected. Nothing was changed.</value></data>
+  <data name="DuplicateRevalidation.ResultCancelledFormat" xml:space="preserve"><value>Read-only check was cancelled. Passed groups: {0}; failed groups: {1}; cancelled groups: {2}; skipped groups: {3}. Incomplete results are not approval.</value></data>
+  <data name="DuplicateRevalidation.GroupPassedFormat" xml:space="preserve"><value>Group {0}: passed — {1} proposed candidate(s) matched one unselected comparison copy by fresh byte comparison.</value></data>
+  <data name="DuplicateRevalidation.GroupFailedFormat" xml:space="preserve"><value>Group {0}: failed — {1} ({2}): {3}</value></data>
+  <data name="DuplicateRevalidation.GroupFailedNeutralFormat" xml:space="preserve"><value>Group {0}: failed — {1}</value></data>
+  <data name="DuplicateRevalidation.GroupCancelledFormat" xml:space="preserve"><value>Group {0}: cancelled — the check stopped before this group finished.</value></data>
+  <data name="DuplicateRevalidation.GroupSkippedFormat" xml:space="preserve"><value>Group {0}: skipped — the check stopped before this group was checked.</value></data>
+  <data name="DuplicateRevalidation.Role.ProposedCandidate" xml:space="preserve"><value>proposed candidate</value></data>
+  <data name="DuplicateRevalidation.Role.UnselectedComparisonCopy" xml:space="preserve"><value>unselected comparison copy</value></data>
+  <data name="DuplicateRevalidation.Reason.ChangedOrReplaced" xml:space="preserve"><value>file identity, metadata or attributes changed since discovery</value></data>
+  <data name="DuplicateRevalidation.Reason.Missing" xml:space="preserve"><value>file is missing</value></data>
+  <data name="DuplicateRevalidation.Reason.Unreadable" xml:space="preserve"><value>file could not be read</value></data>
+  <data name="DuplicateRevalidation.Reason.UnsafeOrScopeRejected" xml:space="preserve"><value>file failed a scope, protected-path, type, reparse-point, placeholder or identity safety check</value></data>
+  <data name="DuplicateRevalidation.Reason.ContentMismatch" xml:space="preserve"><value>fresh content no longer matches the unselected comparison copy byte for byte</value></data>
+  <data name="DuplicateRevalidation.Reason.NoComparisonCopy" xml:space="preserve"><value>no unselected comparison copy is available</value></data>
   <data name="Software.Heading" xml:space="preserve"><value>Installed applications (read-only)</value></data>
   <data name="Software.Intro" xml:space="preserve"><value>List applications registered in the standard Windows uninstall locations for all users and the current user. LaptopCare only reads this list; it never uninstalls or changes anything.</value></data>
   <data name="Software.SourcesNote" xml:space="preserve"><value>Sources: the 64-bit and 32-bit uninstall registry views for all users and the current user, available to a standard account. This list can miss Store/MSIX apps that do not write these entries, portable apps, drivers and updates; Windows Settings (Installed apps) may show more. Entries without a display name, system components and update entries are not listed.</value></data>

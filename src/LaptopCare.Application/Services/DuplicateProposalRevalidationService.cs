@@ -1,0 +1,483 @@
+using System.Buffers;
+using LaptopCare.Application.Abstractions;
+using LaptopCare.Application.Models;
+using LaptopCare.Core.Diagnostics;
+using LaptopCare.Core.Storage;
+
+namespace LaptopCare.Application.Services;
+
+/// <summary>
+/// Explicit, read-only revalidation of a proposed duplicate recycling plan. Every
+/// proposed candidate and one unselected comparison copy per affected group are
+/// reopened through the existing safe content reader and compared byte for byte
+/// with fresh content. Nothing is recycled, deleted, written, selected or changed.
+/// </summary>
+public sealed class DuplicateProposalRevalidationService
+{
+    public const int ContentBufferBytes = 64 * 1024;
+
+    private readonly IStorageFileSystem _fileSystem;
+    private readonly StorageAnalysisService _analysisService;
+    private readonly IStorageContentReader _contentReader;
+    private readonly IClock _clock;
+
+    public DuplicateProposalRevalidationService(
+        IStorageFileSystem fileSystem,
+        StorageAnalysisService analysisService,
+        IStorageContentReader contentReader,
+        IClock clock)
+    {
+        _fileSystem = fileSystem;
+        _analysisService = analysisService;
+        _contentReader = contentReader;
+        _clock = clock;
+    }
+
+    /// <exception cref="InvalidOperationException">The plan has no proposed candidates or is unavailable.</exception>
+    /// <exception cref="DuplicateProposalRevalidationInProgressException">Another scan, duplicate search or check is running.</exception>
+    public async Task<DuplicateRevalidationResult> RevalidateAsync(
+        DuplicateRecyclingPlan plan,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        if (!plan.CanPropose)
+        {
+            throw new InvalidOperationException("Revalidation is available only for a complete duplicate result.");
+        }
+
+        if (plan.SelectedCount == 0)
+        {
+            throw new InvalidOperationException("The plan has no proposed candidates to revalidate.");
+        }
+
+        if (!_analysisService.TryReserveOperation())
+        {
+            throw new DuplicateProposalRevalidationInProgressException();
+        }
+
+        try
+        {
+            return await Task.Run(
+                    () => RevalidateCoreAsync(plan, cancellationToken),
+                    CancellationToken.None)
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            _analysisService.ReleaseOperation();
+        }
+    }
+
+    private async Task<DuplicateRevalidationResult> RevalidateCoreAsync(
+        DuplicateRecyclingPlan plan,
+        CancellationToken cancellationToken)
+    {
+        var startedAt = _clock.UtcNow;
+        var discoveryResult = plan.Result;
+        var selectionVersion = plan.SelectionVersion;
+        var root = discoveryResult.RootPath;
+
+        var affectedGroups = CaptureAffectedGroups(plan);
+
+        if (cancellationToken.IsCancellationRequested)
+        {
+            var cancelledGroups = affectedGroups
+                .Select(group => new DuplicateRevalidationGroupResult(
+                    group.GroupIndex,
+                    DuplicateRevalidationGroupOutcome.Skipped,
+                    group.Candidates.Length))
+                .ToArray();
+            return BuildResult(
+                plan,
+                discoveryResult,
+                selectionVersion,
+                DuplicateRevalidationOutcome.Cancelled,
+                startedAt,
+                cancelledGroups);
+        }
+
+        var results = new List<DuplicateRevalidationGroupResult>(affectedGroups.Count);
+        var cancelled = false;
+        foreach (var affected in affectedGroups)
+        {
+            if (cancelled || cancellationToken.IsCancellationRequested)
+            {
+                cancelled = true;
+                results.Add(new DuplicateRevalidationGroupResult(
+                    affected.GroupIndex,
+                    DuplicateRevalidationGroupOutcome.Skipped,
+                    affected.Candidates.Length));
+                continue;
+            }
+
+            var groupResult = await RevalidateGroupAsync(affected, root, cancellationToken)
+                .ConfigureAwait(false);
+            results.Add(groupResult);
+            if (groupResult.Outcome == DuplicateRevalidationGroupOutcome.Cancelled)
+            {
+                cancelled = true;
+            }
+        }
+
+        var outcome = cancelled
+            ? DuplicateRevalidationOutcome.Cancelled
+            : results.Any(group => group.Outcome == DuplicateRevalidationGroupOutcome.Failed)
+                ? DuplicateRevalidationOutcome.Failed
+                : DuplicateRevalidationOutcome.Passed;
+
+        return BuildResult(
+            plan,
+            discoveryResult,
+            selectionVersion,
+            outcome,
+            startedAt,
+            results.ToArray());
+    }
+
+    private static List<AffectedGroup> CaptureAffectedGroups(DuplicateRecyclingPlan plan)
+    {
+        var selectedByGroup = plan.SelectedCandidates
+            .GroupBy(candidate => candidate.GroupIndex)
+            .OrderBy(group => group.Key)
+            .ToArray();
+        var affected = new List<AffectedGroup>(selectedByGroup.Length);
+        foreach (var selected in selectedByGroup)
+        {
+            var group = plan.Result.Groups.FirstOrDefault(candidate => candidate.Index == selected.Key);
+            if (group is null)
+            {
+                affected.Add(new AffectedGroup(selected.Key, selected.Select(item => item.File).ToArray(), null));
+                continue;
+            }
+
+            var candidateIdentities = selected
+                .Select(item => item.File.Identity)
+                .Where(identity => identity is not null)
+                .Select(identity => identity!.Value)
+                .ToHashSet();
+            var comparisonCopy = group.Files.FirstOrDefault(file =>
+                file.Identity is { } identity &&
+                !candidateIdentities.Contains(identity));
+            affected.Add(new AffectedGroup(
+                selected.Key,
+                selected.Select(item => item.File).ToArray(),
+                comparisonCopy));
+        }
+
+        return affected;
+    }
+
+    private async Task<DuplicateRevalidationGroupResult> RevalidateGroupAsync(
+        AffectedGroup affected,
+        string root,
+        CancellationToken cancellationToken)
+    {
+        if (affected.ComparisonCopy is null)
+        {
+            return new DuplicateRevalidationGroupResult(
+                affected.GroupIndex,
+                DuplicateRevalidationGroupOutcome.Failed,
+                affected.Candidates.Length,
+                DuplicateRevalidationFailureReason.NoComparisonCopy);
+        }
+
+        foreach (var candidate in affected.Candidates)
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return new DuplicateRevalidationGroupResult(
+                    affected.GroupIndex,
+                    DuplicateRevalidationGroupOutcome.Cancelled,
+                    affected.Candidates.Length);
+            }
+
+            var precheck = ValidateExpectedFile(candidate, root);
+            if (precheck is not null)
+            {
+                return Failed(
+                    affected,
+                    DuplicateRevalidationFailureReason.UnsafeOrScopeRejected,
+                    DuplicateRevalidationRole.ProposedCandidate,
+                    candidate.FullPath);
+            }
+
+            precheck = ValidateExpectedFile(affected.ComparisonCopy, root);
+            if (precheck is not null)
+            {
+                return Failed(
+                    affected,
+                    DuplicateRevalidationFailureReason.UnsafeOrScopeRejected,
+                    DuplicateRevalidationRole.UnselectedComparisonCopy,
+                    affected.ComparisonCopy.FullPath);
+            }
+
+            ByteCompareOutcome comparison;
+            try
+            {
+                comparison = await CompareFreshContentAsync(
+                        candidate,
+                        affected.ComparisonCopy,
+                        root,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return new DuplicateRevalidationGroupResult(
+                    affected.GroupIndex,
+                    DuplicateRevalidationGroupOutcome.Cancelled,
+                    affected.Candidates.Length);
+            }
+
+            if (comparison.FailureReason != DuplicateRevalidationFailureReason.None)
+            {
+                var path = comparison.FailedRole switch
+                {
+                    DuplicateRevalidationRole.ProposedCandidate => candidate.FullPath,
+                    DuplicateRevalidationRole.UnselectedComparisonCopy => affected.ComparisonCopy.FullPath,
+                    _ => null,
+                };
+                return Failed(affected, comparison.FailureReason, comparison.FailedRole, path);
+            }
+
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return new DuplicateRevalidationGroupResult(
+                    affected.GroupIndex,
+                    DuplicateRevalidationGroupOutcome.Cancelled,
+                    affected.Candidates.Length);
+            }
+        }
+
+        return new DuplicateRevalidationGroupResult(
+            affected.GroupIndex,
+            DuplicateRevalidationGroupOutcome.Passed,
+            affected.Candidates.Length);
+    }
+
+    private static DuplicateRevalidationGroupResult Failed(
+        AffectedGroup affected,
+        DuplicateRevalidationFailureReason reason,
+        DuplicateRevalidationRole? role,
+        string? path) =>
+        new(
+            affected.GroupIndex,
+            DuplicateRevalidationGroupOutcome.Failed,
+            affected.Candidates.Length,
+            reason,
+            role,
+            path);
+
+    /// <summary>
+    /// Pre-checks the portable scope and protected-location rules. The content
+    /// reader independently revalidates the handle, attributes, identity, size,
+    /// last-write time and resolved path on both ends of the comparison.
+    /// </summary>
+    private DuplicateRevalidationFailureReason? ValidateExpectedFile(ScannedFile file, string root)
+    {
+        if (file.Identity is null)
+        {
+            return DuplicateRevalidationFailureReason.UnsafeOrScopeRejected;
+        }
+
+        if (!WindowsPath.TryNormalizeLocalPath(file.FullPath, out var normalized) ||
+            !WindowsPath.TryNormalizeLocalPath(root, out var normalizedRoot) ||
+            WindowsPath.IsSamePath(normalized, normalizedRoot) ||
+            !WindowsPath.IsUnderOrEqual(normalized, normalizedRoot))
+        {
+            return DuplicateRevalidationFailureReason.UnsafeOrScopeRejected;
+        }
+
+        if (_fileSystem.IsProtectedLocation(normalized))
+        {
+            return DuplicateRevalidationFailureReason.UnsafeOrScopeRejected;
+        }
+
+        return null;
+    }
+
+    private async Task<ByteCompareOutcome> CompareFreshContentAsync(
+        ScannedFile candidate,
+        ScannedFile comparison,
+        string root,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        IStorageContentStream? candidateStream = null;
+        IStorageContentStream? comparisonStream = null;
+        byte[]? candidateBuffer = null;
+        byte[]? comparisonBuffer = null;
+        try
+        {
+            try
+            {
+                candidateStream = _contentReader.OpenContent(candidate, root, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                return FailureFor(ex, DuplicateRevalidationRole.ProposedCandidate);
+            }
+
+            try
+            {
+                comparisonStream = _contentReader.OpenContent(comparison, root, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                return FailureFor(ex, DuplicateRevalidationRole.UnselectedComparisonCopy);
+            }
+
+            candidateBuffer = ArrayPool<byte>.Shared.Rent(ContentBufferBytes);
+            comparisonBuffer = ArrayPool<byte>.Shared.Rent(ContentBufferBytes);
+            var equal = true;
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                int candidateRead;
+                int comparisonRead;
+                try
+                {
+                    candidateRead = await candidateStream.Content
+                        .ReadAsync(candidateBuffer.AsMemory(0, ContentBufferBytes), cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    return FailureFor(ex, DuplicateRevalidationRole.ProposedCandidate);
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    comparisonRead = await comparisonStream.Content
+                        .ReadAsync(comparisonBuffer.AsMemory(0, ContentBufferBytes), cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    return FailureFor(ex, DuplicateRevalidationRole.UnselectedComparisonCopy);
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+                if (candidateRead != comparisonRead ||
+                    !candidateBuffer.AsSpan(0, candidateRead).SequenceEqual(comparisonBuffer.AsSpan(0, comparisonRead)))
+                {
+                    equal = false;
+                    break;
+                }
+
+                if (candidateRead == 0)
+                {
+                    break;
+                }
+            }
+
+            if (!equal)
+            {
+                // A mismatch does not show which side changed, so no role is blamed.
+                return new ByteCompareOutcome(
+                    DuplicateRevalidationFailureReason.ContentMismatch,
+                    null);
+            }
+
+            try
+            {
+                candidateStream.VerifyUnchanged();
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                return FailureFor(ex, DuplicateRevalidationRole.ProposedCandidate);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                comparisonStream.VerifyUnchanged();
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                return FailureFor(ex, DuplicateRevalidationRole.UnselectedComparisonCopy);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            return default;
+        }
+        finally
+        {
+            if (candidateBuffer is not null)
+            {
+                ArrayPool<byte>.Shared.Return(candidateBuffer);
+            }
+
+            if (comparisonBuffer is not null)
+            {
+                ArrayPool<byte>.Shared.Return(comparisonBuffer);
+            }
+
+            comparisonStream?.Dispose();
+            candidateStream?.Dispose();
+        }
+    }
+
+    private static ByteCompareOutcome FailureFor(
+        Exception exception,
+        DuplicateRevalidationRole role) =>
+        new(exception switch
+        {
+            StorageFileChangedException => DuplicateRevalidationFailureReason.ChangedOrReplaced,
+            FileNotFoundException or DirectoryNotFoundException => DuplicateRevalidationFailureReason.Missing,
+            StorageFileContentRejectedException => DuplicateRevalidationFailureReason.UnsafeOrScopeRejected,
+            UnauthorizedAccessException => DuplicateRevalidationFailureReason.Unreadable,
+            IOException => DuplicateRevalidationFailureReason.Unreadable,
+            _ => DuplicateRevalidationFailureReason.Unreadable,
+        }, role);
+
+    private DuplicateRevalidationResult BuildResult(
+        DuplicateRecyclingPlan plan,
+        DuplicateDiscoveryResult discoveryResult,
+        long selectionVersion,
+        DuplicateRevalidationOutcome outcome,
+        DateTimeOffset startedAt,
+        IReadOnlyList<DuplicateRevalidationGroupResult> groups) =>
+        new(
+            plan,
+            discoveryResult,
+            selectionVersion,
+            outcome,
+            startedAt,
+            _clock.UtcNow,
+            groups);
+
+    private sealed record AffectedGroup(
+        int GroupIndex,
+        ScannedFile[] Candidates,
+        ScannedFile? ComparisonCopy);
+
+    private readonly record struct ByteCompareOutcome(
+        DuplicateRevalidationFailureReason FailureReason,
+        DuplicateRevalidationRole? FailedRole);
+}

@@ -43,6 +43,12 @@ public sealed class DuplicateRecyclingPlan
 
     public DuplicateDiscoveryResult Result { get; }
 
+    /// <summary>
+    /// Increases on every accepted selection change or clear. A revalidation check
+    /// result is invalidated when this version changes.
+    /// </summary>
+    public long SelectionVersion { get; private set; }
+
     public bool CanPropose => Result.Outcome == DuplicateDiscoveryOutcome.Complete;
 
     public int SelectedCount => _selected.Count;
@@ -90,9 +96,13 @@ public sealed class DuplicateRecyclingPlan
         var key = new PlanKey(groupIndex, identity);
         if (!proposed)
         {
-            return _selected.Remove(key)
-                ? DuplicatePlanChangeOutcome.Deselected
-                : DuplicatePlanChangeOutcome.Unchanged;
+            if (!_selected.Remove(key))
+            {
+                return DuplicatePlanChangeOutcome.Unchanged;
+            }
+
+            SelectionVersion++;
+            return DuplicatePlanChangeOutcome.Deselected;
         }
 
         if (_selected.ContainsKey(key))
@@ -107,10 +117,20 @@ public sealed class DuplicateRecyclingPlan
         }
 
         _selected.Add(key, file);
+        SelectionVersion++;
         return DuplicatePlanChangeOutcome.Selected;
     }
 
-    public void Clear() => _selected.Clear();
+    public void Clear()
+    {
+        if (_selected.Count == 0)
+        {
+            return;
+        }
+
+        _selected.Clear();
+        SelectionVersion++;
+    }
 
     private bool TryFindMember(int groupIndex, ScannedFile file, out DuplicateGroup group)
     {

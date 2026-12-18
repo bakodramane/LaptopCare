@@ -269,6 +269,144 @@ public sealed class LocalizationTests
     }
 
     [Fact]
+    public void DuplicateRevalidationGuidance_IsLocalizedAndClaimsOnlyAPointInTimeCheck()
+    {
+        var english = new StringsCatalog(English);
+        var french = new StringsCatalog(French);
+        var englishText = string.Join(
+            " ",
+            english.FolderDuplicateRevalidationHeading,
+            english.FolderDuplicateRevalidationGuidance,
+            english.FolderDuplicateRevalidationCheckButton,
+            english.FolderDuplicateRevalidationOutcomeText(DuplicateRevalidationOutcome.Passed),
+            english.FolderDuplicateRevalidationOutcomeText(DuplicateRevalidationOutcome.Failed),
+            english.FolderDuplicateRevalidationOutcomeText(DuplicateRevalidationOutcome.Cancelled),
+            english.FolderDuplicateRevalidationResultText(SampleResult(DuplicateRevalidationOutcome.Passed)),
+            english.FolderDuplicateRevalidationResultText(SampleResult(DuplicateRevalidationOutcome.Failed)),
+            english.FolderDuplicateRevalidationResultText(SampleResult(DuplicateRevalidationOutcome.Cancelled)),
+            english.FolderDuplicateRevalidationGroupText(new DuplicateRevalidationGroupResult(
+                1, DuplicateRevalidationGroupOutcome.Passed, 1)),
+            english.FolderDuplicateRevalidationGroupText(new DuplicateRevalidationGroupResult(
+                2, DuplicateRevalidationGroupOutcome.Failed, 1,
+                DuplicateRevalidationFailureReason.ChangedOrReplaced,
+                DuplicateRevalidationRole.UnselectedComparisonCopy,
+                "C:\\Scope\\copy.bin")),
+            english.FolderDuplicateRevalidationGroupText(new DuplicateRevalidationGroupResult(
+                3, DuplicateRevalidationGroupOutcome.Failed, 1,
+                DuplicateRevalidationFailureReason.ContentMismatch)),
+            english.FolderDuplicateRevalidationGroupText(new DuplicateRevalidationGroupResult(
+                4, DuplicateRevalidationGroupOutcome.Cancelled, 1)),
+            english.FolderDuplicateRevalidationGroupText(new DuplicateRevalidationGroupResult(
+                5, DuplicateRevalidationGroupOutcome.Skipped, 1)));
+        var frenchText = string.Join(
+            " ",
+            french.FolderDuplicateRevalidationHeading,
+            french.FolderDuplicateRevalidationGuidance,
+            french.FolderDuplicateRevalidationCheckButton,
+            french.FolderDuplicateRevalidationOutcomeText(DuplicateRevalidationOutcome.Passed),
+            french.FolderDuplicateRevalidationOutcomeText(DuplicateRevalidationOutcome.Failed),
+            french.FolderDuplicateRevalidationOutcomeText(DuplicateRevalidationOutcome.Cancelled),
+            french.FolderDuplicateRevalidationResultText(SampleResult(DuplicateRevalidationOutcome.Passed)),
+            french.FolderDuplicateRevalidationResultText(SampleResult(DuplicateRevalidationOutcome.Failed)),
+            french.FolderDuplicateRevalidationResultText(SampleResult(DuplicateRevalidationOutcome.Cancelled)),
+            french.FolderDuplicateRevalidationGroupText(new DuplicateRevalidationGroupResult(
+                1, DuplicateRevalidationGroupOutcome.Passed, 1)),
+            french.FolderDuplicateRevalidationGroupText(new DuplicateRevalidationGroupResult(
+                2, DuplicateRevalidationGroupOutcome.Failed, 1,
+                DuplicateRevalidationFailureReason.ChangedOrReplaced,
+                DuplicateRevalidationRole.UnselectedComparisonCopy,
+                "C:\\Scope\\copy.bin")),
+            french.FolderDuplicateRevalidationGroupText(new DuplicateRevalidationGroupResult(
+                3, DuplicateRevalidationGroupOutcome.Failed, 1,
+                DuplicateRevalidationFailureReason.ContentMismatch)),
+            french.FolderDuplicateRevalidationGroupText(new DuplicateRevalidationGroupResult(
+                4, DuplicateRevalidationGroupOutcome.Cancelled, 1)),
+            french.FolderDuplicateRevalidationGroupText(new DuplicateRevalidationGroupResult(
+                5, DuplicateRevalidationGroupOutcome.Skipped, 1)));
+
+        Assert.Contains("point-in-time", english.FolderDuplicateRevalidationGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("does not permit recycling", english.FolderDuplicateRevalidationGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("fresh content byte for byte", english.FolderDuplicateRevalidationGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("does not reuse discovery hashes", english.FolderDuplicateRevalidationGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("does not guarantee", english.FolderDuplicateRevalidationGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Passed", englishText, StringComparison.Ordinal);
+        Assert.Contains("Failed", englishText, StringComparison.Ordinal);
+        Assert.Contains("Cancelled", englishText, StringComparison.Ordinal);
+        Assert.Contains("skipped", englishText, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("unselected comparison copy", englishText, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("changed since discovery", englishText, StringComparison.OrdinalIgnoreCase);
+
+        Assert.Contains("à un instant donné", french.FolderDuplicateRevalidationGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("n’autorise pas le recyclage", french.FolderDuplicateRevalidationGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("octet par octet", french.FolderDuplicateRevalidationGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("empreintes", french.FolderDuplicateRevalidationGuidance, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Réussie", frenchText, StringComparison.Ordinal);
+        Assert.Contains("Échouée", frenchText, StringComparison.Ordinal);
+        Assert.Contains("Annulée", frenchText, StringComparison.Ordinal);
+        Assert.Contains("ignoré", frenchText, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("copie de comparaison non sélectionnée", frenchText, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("depuis la recherche", frenchText, StringComparison.OrdinalIgnoreCase);
+
+        foreach (var text in new[] { englishText, frenchText })
+        {
+            Assert.DoesNotContain("recycled successfully", text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("space freed", text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("powershell", text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("cmd.exe", text, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    private static DuplicateRevalidationResult SampleResult(DuplicateRevalidationOutcome outcome)
+    {
+        var result = new DuplicateDiscoveryResult(
+            "C:\\Scope",
+            DuplicateDiscoveryOutcome.Complete,
+            DateTimeOffset.UnixEpoch,
+            DateTimeOffset.UnixEpoch,
+            new StorageScanResult(
+                "C:\\Scope",
+                StorageScanOutcome.Complete,
+                DateTimeOffset.UnixEpoch,
+                DateTimeOffset.UnixEpoch,
+                [],
+                new FolderTotals(0, 0, 0, 0, 0, 0, 0),
+                [],
+                new Dictionary<StorageSkipReason, int>(),
+                0,
+                false,
+                FolderScopeRejectionReason.None),
+            0,
+            0,
+            0,
+            0,
+            [],
+            [],
+            new Dictionary<StorageSkipReason, int>(),
+            0,
+            false,
+            FolderScopeRejectionReason.None);
+        var session = new DuplicateRecyclingPlanSession();
+        session.SetResult(result);
+        var plan = session.Current!;
+        var groups = new[]
+        {
+            new DuplicateRevalidationGroupResult(1, DuplicateRevalidationGroupOutcome.Passed, 1),
+            new DuplicateRevalidationGroupResult(2, DuplicateRevalidationGroupOutcome.Failed, 1,
+                DuplicateRevalidationFailureReason.ContentMismatch),
+            new DuplicateRevalidationGroupResult(3, DuplicateRevalidationGroupOutcome.Cancelled, 1),
+            new DuplicateRevalidationGroupResult(4, DuplicateRevalidationGroupOutcome.Skipped, 1),
+        };
+        return new DuplicateRevalidationResult(
+            plan,
+            result,
+            plan.SelectionVersion,
+            outcome,
+            DateTimeOffset.UnixEpoch,
+            DateTimeOffset.UnixEpoch,
+            groups);
+    }
+
+    [Fact]
     public void UnknownKeyReturnsKeyAndUnknownCultureFallsBackToEnglish()
     {
         Assert.Equal("missing.key", Strings.Get("missing.key", English));

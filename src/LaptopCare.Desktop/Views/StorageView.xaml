@@ -219,6 +219,52 @@
                     Command="{Binding ClearProposedCommand}"
                     Style="{StaticResource ActionButton}"
                     Margin="0,6,0,0" />
+
+            <StackPanel x:Name="DuplicateRevalidationSection" Margin="0,12,0,0">
+              <TextBlock Text="{Binding T.FolderDuplicateRevalidationHeading}" Style="{StaticResource SectionHeading}" />
+              <TextBlock x:Name="DuplicateRevalidationGuidance"
+                         Text="{Binding T.FolderDuplicateRevalidationGuidance}"
+                         Style="{StaticResource SmallText}"
+                         Margin="0,0,0,6" />
+              <StackPanel Orientation="Horizontal">
+                <Button x:Name="CheckProposalButton"
+                        Content="{Binding T.FolderDuplicateRevalidationCheckButton}"
+                        Command="{Binding CheckProposalCommand}"
+                        Style="{StaticResource ActionButton}" />
+                <Button x:Name="CancelCheckButton"
+                        Content="{Binding T.FolderDuplicateRevalidationCancelButton}"
+                        Command="{Binding CancelRevalidationCommand}"
+                        Style="{StaticResource ActionButton}"
+                        Visibility="{Binding IsRevalidating, Converter={StaticResource BoolToVisibility}}" />
+              </StackPanel>
+              <StackPanel Visibility="{Binding IsRevalidating, Converter={StaticResource BoolToVisibility}}"
+                          Margin="0,6,0,0">
+                <ProgressBar IsIndeterminate="True" Height="6" />
+                <TextBlock Text="{Binding RevalidationProgressText}" Style="{StaticResource SmallText}" Margin="0,4,0,0" />
+              </StackPanel>
+              <TextBlock x:Name="DuplicateRevalidationNoticeText"
+                         Text="{Binding RevalidationNoticeText}"
+                         Style="{StaticResource ErrorText}"
+                         Visibility="{Binding HasRevalidationNotice, Converter={StaticResource BoolToVisibility}}"
+                         Margin="0,4,0,0" />
+              <StackPanel Visibility="{Binding HasRevalidationResult, Converter={StaticResource BoolToVisibility}}"
+                          Margin="0,6,0,0">
+                <TextBlock x:Name="DuplicateRevalidationOutcomeText"
+                           Text="{Binding RevalidationOutcomeText}"
+                           Style="{StaticResource BodyText}"
+                           FontWeight="SemiBold" />
+                <TextBlock x:Name="DuplicateRevalidationSummaryText"
+                           Text="{Binding RevalidationSummaryText}"
+                           Style="{StaticResource BodyText}" />
+                <ItemsControl ItemsSource="{Binding RevalidationGroupRows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding}" Style="{StaticResource SmallText}" Margin="0,2" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </StackPanel>
           </StackPanel>
 
           <TextBlock Text="{Binding T.FolderDuplicateGroupsHeading}" Style="{StaticResource SectionHeading}" Margin="0,10,0,0" />
