@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using LaptopCare.Application.Abstractions;
+using LaptopCare.Application.Diagnostics;
 using LaptopCare.Application.Models;
 using LaptopCare.Application.Services;
 using LaptopCare.Core.Actions;
@@ -234,6 +235,12 @@ public sealed class StorageViewModel : PageViewModel
     }
 
     public bool IsBusy => IsScanning || IsDiscoveringDuplicates || IsRevalidating;
+
+    public DiagnosticReportScan? CaptureReportScan() =>
+        DiagnosticReportSnapshotFactory.CaptureScan(_lastResult);
+
+    public DiagnosticReportDuplicates? CaptureReportDuplicates() =>
+        DiagnosticReportSnapshotFactory.CaptureDuplicates(_duplicateResult);
 
     public bool IsScopeEditable => !IsBusy;
 

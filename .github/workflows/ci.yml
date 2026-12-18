@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-      - freebuff/phase5-browser-cache-guidance
+      - freebuff/phase6-diagnostic-report-export
   pull_request:
 
 permissions:

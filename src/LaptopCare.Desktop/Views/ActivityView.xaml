@@ -21,6 +21,27 @@
 
     <Border Style="{StaticResource Card}">
       <StackPanel>
+        <TextBlock Text="{Binding T.ActivityDiagnosticHeading}" Style="{StaticResource SectionHeading}" />
+        <TextBlock x:Name="DiagnosticReportIntroText"
+                   Text="{Binding DiagnosticReportIntro}"
+                   Style="{StaticResource SmallText}"
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,8" />
+        <Button x:Name="SaveDiagnosticReportButton"
+                Content="{Binding T.ActivitySaveDiagnostic}"
+                Command="{Binding SaveDiagnosticReportCommand}"
+                Style="{StaticResource ActionButton}"
+                HorizontalAlignment="Left" />
+        <TextBlock x:Name="DiagnosticReportStatusText"
+                   Text="{Binding DiagnosticReportStatus}"
+                   Style="{StaticResource BodyText}"
+                   TextWrapping="Wrap"
+                   Margin="0,8,0,0" />
+      </StackPanel>
+    </Border>
+
+    <Border Style="{StaticResource Card}">
+      <StackPanel>
         <TextBlock Text="{Binding T.ActivityHistoryHeading}" Style="{StaticResource SectionHeading}" />
         <TextBlock Text="{Binding T.ActivityHistoryNote}" Style="{StaticResource SmallText}" Margin="0,0,0,8" />
         <StackPanel Orientation="Horizontal">

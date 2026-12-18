@@ -367,4 +367,78 @@
   <data name="Software.SkippedTruncatedFormat" xml:space="preserve"><value>Seules les {0} premières entrées ou sources ignorées sur {1} sont listées.</value></data>
   <data name="Software.AlreadyRunning" xml:space="preserve"><value>Une liste des applications installées est déjà en cours.</value></data>
   <data name="Software.ErrorFormat" xml:space="preserve"><value>Impossible de lire les applications installées : {0}</value></data>
+  <data name="Activity.DiagnosticHeading" xml:space="preserve"><value>Résumé de diagnostic</value></data>
+  <data name="Activity.DiagnosticIntro" xml:space="preserve"><value>Enregistrez un petit rapport texte expurgé des résultats déjà collectés. Le rapport utilise la langue d’affichage actuelle et contient la version de l’application, l’heure du rapport, les heures de collecte, les totaux des mesures, les résultats agrégés des analyses et doublons, les compteurs d’inventaire et le nombre d’entrées d’activité. Il exclut les noms d’utilisateurs, les noms d’ordinateurs, les étiquettes de lecteurs, les chemins, les noms de fichiers, les hachages, les clés de registre, les noms d’applications installées, les détails de navigateurs et de profils, les lignes de commande et les sélections de propositions. L’enregistrement ne lance ni analyse ni collecte d’inventaire et n’ajoute rien à l’historique d’activité.</value></data>
+  <data name="Activity.SaveDiagnostic" xml:space="preserve"><value>Enregistrer le résumé de diagnostic…</value></data>
+  <data name="Activity.ReportSaved" xml:space="preserve"><value>Résumé de diagnostic enregistré.</value></data>
+  <data name="Activity.ReportCancelled" xml:space="preserve"><value>Exportation annulée. Aucun rapport n’a été enregistré.</value></data>
+  <data name="Activity.ReportAccessDenied" xml:space="preserve"><value>Impossible d’enregistrer le résumé de diagnostic car l’accès à l’emplacement choisi a été refusé. Choisissez un autre emplacement.</value></data>
+  <data name="Activity.ReportWriteFailed" xml:space="preserve"><value>Impossible d’enregistrer le résumé de diagnostic. Vérifiez que l’emplacement est disponible et dispose d’assez d’espace libre, puis réessayez.</value></data>
+  <data name="Activity.ReportOverwriteRequired" xml:space="preserve"><value>Un fichier portant ce nom existe déjà. Choisissez un autre nom ou confirmez le remplacement dans la boîte de dialogue Enregistrer.</value></data>
+  <data name="Report.Title" xml:space="preserve"><value>Résumé de diagnostic LaptopCare</value></data>
+  <data name="Report.GeneratedByFormat" xml:space="preserve"><value>Généré par : {0} {1}</value></data>
+  <data name="Report.ReportTimeFormat" xml:space="preserve"><value>Rapport généré (UTC) : {0}</value></data>
+  <data name="Report.Format" xml:space="preserve"><value>Format : texte brut UTF-8, fins de ligne LF</value></data>
+  <data name="Report.Units" xml:space="preserve"><value>Unités : les tailles utilisent des unités binaires (1 KiB = 1024 octets) avec le nombre exact d’octets ; Inconnu signifie que la valeur n’était pas disponible.</value></data>
+  <data name="Report.AboutHeading" xml:space="preserve"><value>À propos de ce rapport</value></data>
+  <data name="Report.AboutSnapshot" xml:space="preserve"><value>Ce rapport est un instantané des résultats déjà collectés par LaptopCare. L’enregistrer ne lance ni analyse ni collecte d’inventaire.</value></data>
+  <data name="Report.AboutObservations" xml:space="preserve"><value>Les mesures sont des observations à un instant donné et peuvent changer.</value></data>
+  <data name="Report.AboutSizes" xml:space="preserve"><value>Les tailles logiques ne sont pas un espace garanti récupérable. Les transferts vers Windows, l’Explorateur de fichiers ou les contrôles du navigateur ne prouvent pas qu’un nettoyage a été terminé ou vérifié.</value></data>
+  <data name="Report.AboutExclusions" xml:space="preserve"><value>Ce rapport exclut les noms d’utilisateurs, les noms d’ordinateurs, les étiquettes de lecteurs, les chemins de dossiers et de fichiers, les noms de fichiers, les hachages, les clés de registre, les noms d’applications installées, les détails de navigateurs et de profils, les lignes de commande et les sélections de propositions. Les détails d’erreur sont indiqués uniquement par catégorie.</value></data>
+  <data name="Report.State.NotCollected" xml:space="preserve"><value>Non collecté</value></data>
+  <data name="Report.State.Available" xml:space="preserve"><value>Disponible</value></data>
+  <data name="Report.State.Unknown" xml:space="preserve"><value>Inconnu</value></data>
+  <data name="Report.State.Partial" xml:space="preserve"><value>Partiel</value></data>
+  <data name="Report.State.Cancelled" xml:space="preserve"><value>Annulé</value></data>
+  <data name="Report.State.Failed" xml:space="preserve"><value>Échec</value></data>
+  <data name="Report.SizeFormat" xml:space="preserve"><value>{0} ({1} octets)</value></data>
+  <data name="Report.ErrorCategory" xml:space="preserve"><value>Catégorie d’erreur : {0}</value></data>
+  <data name="Report.Section.Dashboard" xml:space="preserve"><value>Mesures du tableau de bord</value></data>
+  <data name="Report.Dashboard.Outcome" xml:space="preserve"><value>Résultat de l’analyse rapide : {0}</value></data>
+  <data name="Report.Dashboard.LastRefreshed" xml:space="preserve"><value>Dernière actualisation (UTC) : {0}</value></data>
+  <data name="Report.Dashboard.Drives" xml:space="preserve"><value>Lecteurs : {0}</value></data>
+  <data name="Report.Dashboard.DrivesMeasured" xml:space="preserve"><value>Lecteurs mesurés : {0}</value></data>
+  <data name="Report.Dashboard.DrivesKnown" xml:space="preserve"><value>Lecteurs avec capacité connue : {0}</value></data>
+  <data name="Report.Dashboard.TotalCapacity" xml:space="preserve"><value>Capacité totale : {0}</value></data>
+  <data name="Report.Dashboard.FreeSpace" xml:space="preserve"><value>Espace libre : {0}</value></data>
+  <data name="Report.Dashboard.UsedSpace" xml:space="preserve"><value>Espace utilisé : {0}</value></data>
+  <data name="Report.Dashboard.Memory" xml:space="preserve"><value>Mémoire : {0}</value></data>
+  <data name="Report.Dashboard.MemoryTotal" xml:space="preserve"><value>Mémoire totale : {0}</value></data>
+  <data name="Report.Dashboard.MemoryAvailable" xml:space="preserve"><value>Mémoire disponible : {0}</value></data>
+  <data name="Report.Dashboard.MemoryUsed" xml:space="preserve"><value>Mémoire utilisée : {0}</value></data>
+  <data name="Report.Section.Scan" xml:space="preserve"><value>Analyse de dossier</value></data>
+  <data name="Report.Scan.Result" xml:space="preserve"><value>Résultat de l’analyse : {0}</value></data>
+  <data name="Report.Started" xml:space="preserve"><value>Début (UTC) : {0}</value></data>
+  <data name="Report.Completed" xml:space="preserve"><value>Fin (UTC) : {0}</value></data>
+  <data name="Report.Scan.Files" xml:space="preserve"><value>Fichiers comptés : {0}</value></data>
+  <data name="Report.Scan.Directories" xml:space="preserve"><value>Dossiers comptés : {0}</value></data>
+  <data name="Report.Scan.Logical" xml:space="preserve"><value>Taille logique : {0}</value></data>
+  <data name="Report.Scan.Allocated" xml:space="preserve"><value>Taille allouée : {0}</value></data>
+  <data name="Report.Scan.AllocatedUnknownFiles" xml:space="preserve"><value>Fichiers à taille allouée inconnue : {0}</value></data>
+  <data name="Report.Scan.IdentityUnknownFiles" xml:space="preserve"><value>Fichiers à identité inconnue : {0}</value></data>
+  <data name="Report.Scan.DeduplicatedFiles" xml:space="preserve"><value>Doublons de liens physiques ignorés : {0}</value></data>
+  <data name="Report.Skipped" xml:space="preserve"><value>Éléments ignorés : {0}</value></data>
+  <data name="Report.SkippedLine" xml:space="preserve"><value>{0} : {1}</value></data>
+  <data name="Report.RejectionCategory" xml:space="preserve"><value>Catégorie de refus : {0}</value></data>
+  <data name="Report.Section.Duplicates" xml:space="preserve"><value>Recherche de doublons</value></data>
+  <data name="Report.Duplicates.Result" xml:space="preserve"><value>Résultat de la recherche de doublons : {0}</value></data>
+  <data name="Report.Duplicates.InputFiles" xml:space="preserve"><value>Fichiers pris en compte : {0}</value></data>
+  <data name="Report.Duplicates.SizeCandidates" xml:space="preserve"><value>Candidats de même taille : {0}</value></data>
+  <data name="Report.Duplicates.Hashed" xml:space="preserve"><value>Fichiers hachés : {0}</value></data>
+  <data name="Report.Duplicates.Groups" xml:space="preserve"><value>Groupes de doublons confirmés : {0}</value></data>
+  <data name="Report.Duplicates.Files" xml:space="preserve"><value>Fichiers en doublon confirmés : {0}</value></data>
+  <data name="Report.Duplicates.SharedLogical" xml:space="preserve"><value>Taille logique partagée potentielle (pas un espace garanti récupérable) : {0}</value></data>
+  <data name="Report.Duplicates.Unmatched" xml:space="preserve"><value>Candidats hachés sans correspondance : {0}</value></data>
+  <data name="Report.Section.Software" xml:space="preserve"><value>Applications installées</value></data>
+  <data name="Report.Software.Result" xml:space="preserve"><value>Résultat de l’inventaire : {0}</value></data>
+  <data name="Report.Software.Applications" xml:space="preserve"><value>Applications comptées : {0}</value></data>
+  <data name="Report.Software.MissingDate" xml:space="preserve"><value>Dates d’installation manquantes : {0}</value></data>
+  <data name="Report.Software.MissingSize" xml:space="preserve"><value>Tailles estimées manquantes : {0}</value></data>
+  <data name="Report.Software.Aliases" xml:space="preserve"><value>Alias de vues du registre fusionnés : {0}</value></data>
+  <data name="Report.Software.Note" xml:space="preserve"><value>Les tailles estimées du registre sont des estimations de l’installateur, pas un espace garanti récupérable. Les noms, versions, éditeurs et clés de registre des applications sont exclus.</value></data>
+  <data name="Report.Section.Activity" xml:space="preserve"><value>Historique d’activité (agrégats uniquement)</value></data>
+  <data name="Report.Activity.State" xml:space="preserve"><value>État de l’historique d’activité : {0}</value></data>
+  <data name="Report.Activity.Entries" xml:space="preserve"><value>Entrées d’activité enregistrées : {0}</value></data>
+  <data name="Report.SaveDialogTitle" xml:space="preserve"><value>Enregistrer le résumé de diagnostic</value></data>
+  <data name="Report.SaveDialogFilter" xml:space="preserve"><value>Rapport texte (*.txt)|*.txt</value></data>
 </root>
