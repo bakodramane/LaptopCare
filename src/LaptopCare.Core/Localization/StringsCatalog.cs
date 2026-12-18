@@ -154,6 +154,16 @@ public sealed class StringsCatalog
     public string FolderDuplicatePlanColumnPropose => Get("DuplicatePlan.ColumnPropose");
     public string FolderDuplicatePlanNoSelections => Get("DuplicatePlan.NoSelections");
     public string FolderDuplicatePlanClear => Get("DuplicatePlan.Clear");
+    public string FolderDuplicateRevalidationHeading => Get("DuplicateRevalidation.Heading");
+    public string FolderDuplicateRevalidationGuidance => Get("DuplicateRevalidation.Guidance");
+    public string FolderDuplicateRevalidationCheckButton => Get("DuplicateRevalidation.CheckButton");
+    public string FolderDuplicateRevalidationCancelButton => Get("DuplicateRevalidation.CancelButton");
+    public string FolderDuplicateRevalidationProgress => Get("DuplicateRevalidation.Progress");
+    public string FolderDuplicateRevalidationAlreadyRunning => Get("DuplicateRevalidation.AlreadyRunning");
+    public string FolderDuplicateRevalidationErrorGeneric => Get("DuplicateRevalidation.ErrorGeneric");
+    public string FolderDuplicateRevalidationOutcomePassed => Get("DuplicateRevalidation.Outcome.Passed");
+    public string FolderDuplicateRevalidationOutcomeFailed => Get("DuplicateRevalidation.Outcome.Failed");
+    public string FolderDuplicateRevalidationOutcomeCancelled => Get("DuplicateRevalidation.Outcome.Cancelled");
 
     public string AppsMemoryTitle => Get("AppsMemory.Title");
     public string AppsMemoryIntro => Get("AppsMemory.Intro");
@@ -393,6 +403,79 @@ public sealed class StringsCatalog
         candidateCount == 0
             ? FolderDuplicatePlanNoSelections
             : Format("DuplicatePlan.SummaryFormat", candidateCount, groupCount, FormatBytes(logicalBytes));
+
+    public string FolderDuplicateRevalidationOutcomeText(DuplicateRevalidationOutcome outcome) => outcome switch
+    {
+        DuplicateRevalidationOutcome.Passed => FolderDuplicateRevalidationOutcomePassed,
+        DuplicateRevalidationOutcome.Failed => FolderDuplicateRevalidationOutcomeFailed,
+        _ => FolderDuplicateRevalidationOutcomeCancelled,
+    };
+
+    public string FolderDuplicateRevalidationResultText(DuplicateRevalidationResult result)
+    {
+        var passed = result.Groups.Count(group => group.Outcome == DuplicateRevalidationGroupOutcome.Passed);
+        var failed = result.Groups.Count(group => group.Outcome == DuplicateRevalidationGroupOutcome.Failed);
+        var cancelled = result.Groups.Count(group => group.Outcome == DuplicateRevalidationGroupOutcome.Cancelled);
+        var skipped = result.Groups.Count(group => group.Outcome == DuplicateRevalidationGroupOutcome.Skipped);
+        return result.Outcome switch
+        {
+            DuplicateRevalidationOutcome.Passed => Format(
+                "DuplicateRevalidation.ResultPassedFormat",
+                result.Groups.Where(group => group.Outcome == DuplicateRevalidationGroupOutcome.Passed)
+                    .Sum(group => group.ProposedCandidateCount),
+                passed),
+            DuplicateRevalidationOutcome.Failed => Format(
+                "DuplicateRevalidation.ResultFailedFormat",
+                passed,
+                failed),
+            _ => Format(
+                "DuplicateRevalidation.ResultCancelledFormat",
+                passed,
+                failed,
+                cancelled,
+                skipped),
+        };
+    }
+
+    public string FolderDuplicateRevalidationGroupText(DuplicateRevalidationGroupResult group) => group.Outcome switch
+    {
+        DuplicateRevalidationGroupOutcome.Passed => Format(
+            "DuplicateRevalidation.GroupPassedFormat",
+            group.GroupIndex,
+            group.ProposedCandidateCount),
+        DuplicateRevalidationGroupOutcome.Failed => group.FailedRole is { } role
+            ? Format(
+                "DuplicateRevalidation.GroupFailedFormat",
+                group.GroupIndex,
+                FolderDuplicateRevalidationRoleText(role),
+                FolderDuplicateRevalidationReasonText(group.FailureReason),
+                group.FailedPath ?? string.Empty)
+            : Format(
+                "DuplicateRevalidation.GroupFailedNeutralFormat",
+                group.GroupIndex,
+                FolderDuplicateRevalidationReasonText(group.FailureReason)),
+        DuplicateRevalidationGroupOutcome.Cancelled => Format(
+            "DuplicateRevalidation.GroupCancelledFormat",
+            group.GroupIndex),
+        _ => Format("DuplicateRevalidation.GroupSkippedFormat", group.GroupIndex),
+    };
+
+    public string FolderDuplicateRevalidationRoleText(DuplicateRevalidationRole role) => role switch
+    {
+        DuplicateRevalidationRole.UnselectedComparisonCopy => Get("DuplicateRevalidation.Role.UnselectedComparisonCopy"),
+        _ => Get("DuplicateRevalidation.Role.ProposedCandidate"),
+    };
+
+    public string FolderDuplicateRevalidationReasonText(DuplicateRevalidationFailureReason reason) => reason switch
+    {
+        DuplicateRevalidationFailureReason.ChangedOrReplaced => Get("DuplicateRevalidation.Reason.ChangedOrReplaced"),
+        DuplicateRevalidationFailureReason.Missing => Get("DuplicateRevalidation.Reason.Missing"),
+        DuplicateRevalidationFailureReason.Unreadable => Get("DuplicateRevalidation.Reason.Unreadable"),
+        DuplicateRevalidationFailureReason.UnsafeOrScopeRejected => Get("DuplicateRevalidation.Reason.UnsafeOrScopeRejected"),
+        DuplicateRevalidationFailureReason.ContentMismatch => Get("DuplicateRevalidation.Reason.ContentMismatch"),
+        DuplicateRevalidationFailureReason.NoComparisonCopy => Get("DuplicateRevalidation.Reason.NoComparisonCopy"),
+        _ => Get("DuplicateRevalidation.Reason.Unreadable"),
+    };
 
     public string InstalledSoftwareOutcomeText(InstalledSoftwareOutcome outcome) => outcome switch
     {

@@ -15,6 +15,7 @@ public sealed class StorageViewModel : PageViewModel
     private readonly FolderScopeService _scopeService;
     private readonly StorageAnalysisService _analysisService;
     private readonly DuplicateDiscoveryService _duplicateService;
+    private readonly DuplicateProposalRevalidationService _revalidationService;
     private readonly IFolderPicker _folderPicker;
     private readonly IFolderPresenter _folderPresenter;
     private readonly List<ActionItemViewModel> _actions;
@@ -22,9 +23,11 @@ public sealed class StorageViewModel : PageViewModel
     private CancellationTokenSource? _scopeCts;
     private CancellationTokenSource? _scanCts;
     private CancellationTokenSource? _duplicateCts;
+    private CancellationTokenSource? _revalidationCts;
     private long _scopeGeneration;
     private long _scanGeneration;
     private long _duplicateGeneration;
+    private long _revalidationGeneration;
     private FolderScopeValidation? _scopeValidation;
     private string? _selectedFolderPath;
     private string _exclusionsText = string.Empty;
@@ -54,7 +57,10 @@ public sealed class StorageViewModel : PageViewModel
     private string? _duplicateNoticeKey;
     private DuplicateDiscoveryResult? _duplicateResult;
     private readonly DuplicateRecyclingPlanSession _planSession = new();
+    private readonly DuplicateRevalidationSession _revalidationSession = new();
     private string? _proposalNoticeKey;
+    private bool _isRevalidating;
+    private string? _revalidationNoticeKey;
     private DuplicateMemberRow? _selectedDuplicateFile;
 
     public StorageViewModel(
@@ -64,6 +70,7 @@ public sealed class StorageViewModel : PageViewModel
         FolderScopeService scopeService,
         StorageAnalysisService analysisService,
         DuplicateDiscoveryService duplicateService,
+        DuplicateProposalRevalidationService revalidationService,
         IFolderPicker folderPicker,
         IFolderPresenter folderPresenter)
         : base(localization)
@@ -71,6 +78,7 @@ public sealed class StorageViewModel : PageViewModel
         _scopeService = scopeService;
         _analysisService = analysisService;
         _duplicateService = duplicateService;
+        _revalidationService = revalidationService;
         _folderPicker = folderPicker;
         _folderPresenter = folderPresenter;
         _actions = ActionCatalog.ForCategory(MaintenanceCategory.Storage)
@@ -83,6 +91,8 @@ public sealed class StorageViewModel : PageViewModel
         FindDuplicatesCommand = new AsyncRelayCommand(FindDuplicatesAsync, () => CanFindDuplicates);
         CancelDuplicatesCommand = new RelayCommand(CancelDuplicates, () => IsDiscoveringDuplicates);
         ClearProposedCommand = new RelayCommand(ClearProposedCandidates, () => CanClearProposals);
+        CheckProposalCommand = new AsyncRelayCommand(CheckProposalAsync, () => CanCheckProposal);
+        CancelRevalidationCommand = new RelayCommand(CancelRevalidation, () => IsRevalidating);
         ShowInExplorerCommand = new AsyncRelayCommand(ShowInExplorerAsync, () => SelectedFile is not null && !IsBusy && !_isShowingInExplorer);
         ShowDuplicateInExplorerCommand = new AsyncRelayCommand(
             ShowDuplicateInExplorerAsync,
@@ -108,6 +118,8 @@ public sealed class StorageViewModel : PageViewModel
 
     public ObservableCollection<string> DuplicateSkippedItemRows { get; } = [];
 
+    public ObservableCollection<string> RevalidationGroupRows { get; } = [];
+
     public AsyncRelayCommand PickFolderCommand { get; }
 
     public AsyncRelayCommand StartScanCommand { get; }
@@ -119,6 +131,10 @@ public sealed class StorageViewModel : PageViewModel
     public RelayCommand CancelDuplicatesCommand { get; }
 
     public RelayCommand ClearProposedCommand { get; }
+
+    public AsyncRelayCommand CheckProposalCommand { get; }
+
+    public RelayCommand CancelRevalidationCommand { get; }
 
     public AsyncRelayCommand ShowInExplorerCommand { get; }
 
@@ -159,6 +175,7 @@ public sealed class StorageViewModel : PageViewModel
                 OnPropertyChanged(nameof(ShowSelectFileHint));
                 OnPropertyChanged(nameof(CanStartScan));
                 OnPropertyChanged(nameof(CanFindDuplicates));
+                OnPropertyChanged(nameof(CanCheckProposal));
                 RaiseCommandStates();
             }
         }
@@ -180,12 +197,33 @@ public sealed class StorageViewModel : PageViewModel
                 OnPropertyChanged(nameof(CanClearProposals));
                 OnPropertyChanged(nameof(CanStartScan));
                 OnPropertyChanged(nameof(CanFindDuplicates));
+                OnPropertyChanged(nameof(CanCheckProposal));
                 RaiseCommandStates();
             }
         }
     }
 
-    public bool IsBusy => IsScanning || IsDiscoveringDuplicates;
+    public bool IsRevalidating
+    {
+        get => _isRevalidating;
+        private set
+        {
+            if (SetProperty(ref _isRevalidating, value))
+            {
+                OnPropertyChanged(nameof(IsBusy));
+                OnPropertyChanged(nameof(IsScopeEditable));
+                OnPropertyChanged(nameof(CanStartScan));
+                OnPropertyChanged(nameof(CanFindDuplicates));
+                OnPropertyChanged(nameof(CanEditDuplicatePlan));
+                OnPropertyChanged(nameof(CanClearProposals));
+                OnPropertyChanged(nameof(CanCheckProposal));
+                OnPropertyChanged(nameof(RevalidationProgressText));
+                RaiseCommandStates();
+            }
+        }
+    }
+
+    public bool IsBusy => IsScanning || IsDiscoveringDuplicates || IsRevalidating;
 
     public bool IsScopeEditable => !IsBusy;
 
@@ -238,6 +276,14 @@ public sealed class StorageViewModel : PageViewModel
 
     public bool CanFindDuplicates =>
         _scopeValidation is { IsValid: true } && !IsBusy && !_isValidatingScope && !IsDisposed;
+
+    public bool CanCheckProposal =>
+        !IsDisposed &&
+        !IsBusy &&
+        !_isValidatingScope &&
+        _duplicateResult is not null &&
+        _planSession.Current is { CanPropose: true, SelectedCount: > 0 } plan &&
+        ReferenceEquals(plan.Result, _duplicateResult);
 
     public string ScanStatusText
     {
@@ -431,6 +477,27 @@ public sealed class StorageViewModel : PageViewModel
 
     public bool CanEditDuplicatePlan =>
         !IsDisposed && !IsBusy && _planSession.Current is { CanPropose: true };
+
+    public bool HasRevalidationResult =>
+        HasDuplicatePlan && _revalidationSession.IsCurrent(_planSession.Current, _duplicateResult);
+
+    public string RevalidationProgressText =>
+        IsRevalidating ? T.FolderDuplicateRevalidationProgress : string.Empty;
+
+    public bool HasRevalidationNotice => _revalidationNoticeKey is not null;
+
+    public string RevalidationNoticeText =>
+        _revalidationNoticeKey is null ? string.Empty : T.Get(_revalidationNoticeKey);
+
+    public string RevalidationOutcomeText =>
+        _revalidationSession.Current is { } check && HasRevalidationResult
+            ? T.FolderDuplicateRevalidationOutcomeText(check.Outcome)
+            : string.Empty;
+
+    public string RevalidationSummaryText =>
+        _revalidationSession.Current is { } check && HasRevalidationResult
+            ? T.FolderDuplicateRevalidationResultText(check)
+            : string.Empty;
 
     public bool CanClearProposals => CanEditDuplicatePlan && _planSession.Current is { SelectedCount: > 0 };
 
@@ -673,6 +740,82 @@ public sealed class StorageViewModel : PageViewModel
         _duplicateCts?.Cancel();
     }
 
+    public async Task CheckProposalAsync()
+    {
+        if (!CanCheckProposal || IsDisposed || _duplicateResult is not { } result || _planSession.Current is not { } plan)
+        {
+            return;
+        }
+
+        if (!ReferenceEquals(plan.Result, result))
+        {
+            return;
+        }
+
+        var generation = Interlocked.Increment(ref _revalidationGeneration);
+        var cts = new CancellationTokenSource();
+        _revalidationCts = cts;
+        ClearRevalidationResult();
+        IsRevalidating = true;
+        try
+        {
+            var check = await _revalidationService.RevalidateAsync(plan, cts.Token);
+            if (IsDisposed ||
+                generation != Volatile.Read(ref _revalidationGeneration) ||
+                !ReferenceEquals(_revalidationCts, cts) ||
+                !ReferenceEquals(_planSession.Current, plan) ||
+                !ReferenceEquals(_duplicateResult, result) ||
+                !ReferenceEquals(check.Plan, plan) ||
+                !ReferenceEquals(check.DiscoveryResult, result) ||
+                check.SelectionVersion != plan.SelectionVersion)
+            {
+                // A stale result from an older plan, selection or scope must not attach.
+                return;
+            }
+
+            _revalidationSession.Set(check);
+            _revalidationNoticeKey = null;
+            RebuildRevalidationRows();
+            RaiseRevalidationChanged();
+        }
+        catch (DuplicateProposalRevalidationInProgressException)
+        {
+            if (!IsDisposed && generation == Volatile.Read(ref _revalidationGeneration) && ReferenceEquals(_revalidationCts, cts))
+            {
+                _revalidationNoticeKey = "DuplicateRevalidation.AlreadyRunning";
+                RaiseRevalidationChanged();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception)
+        {
+            if (!IsDisposed && generation == Volatile.Read(ref _revalidationGeneration) && ReferenceEquals(_revalidationCts, cts))
+            {
+                _revalidationNoticeKey = "DuplicateRevalidation.ErrorGeneric";
+                RaiseRevalidationChanged();
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(_revalidationCts, cts))
+            {
+                _revalidationCts = null;
+                cts.Dispose();
+                if (!IsDisposed)
+                {
+                    IsRevalidating = false;
+                }
+            }
+        }
+    }
+
+    public void CancelRevalidation()
+    {
+        _revalidationCts?.Cancel();
+    }
+
     public async Task ShowInExplorerAsync()
     {
         if (SelectedFile is not { } selected)
@@ -811,6 +954,7 @@ public sealed class StorageViewModel : PageViewModel
                 OnPropertyChanged(nameof(HasSelectedFolder));
                 OnPropertyChanged(nameof(CanStartScan));
                 OnPropertyChanged(nameof(CanFindDuplicates));
+                OnPropertyChanged(nameof(CanCheckProposal));
                 RaiseCommandStates();
             }
         }
@@ -831,6 +975,11 @@ public sealed class StorageViewModel : PageViewModel
 
     private void ClearDuplicateResult()
     {
+        Interlocked.Increment(ref _revalidationGeneration);
+        _revalidationCts?.Cancel();
+        _revalidationSession.Clear();
+        _revalidationNoticeKey = null;
+        RevalidationGroupRows.Clear();
         _duplicateResult = null;
         _planSession.Clear();
         _proposalNoticeKey = null;
@@ -860,7 +1009,62 @@ public sealed class StorageViewModel : PageViewModel
         OnPropertyChanged(nameof(DuplicateSkippedTruncatedText));
         OnPropertyChanged(nameof(SelectedDuplicateFile));
         OnPropertyChanged(nameof(ShowDuplicateSelectHint));
+        OnPropertyChanged(nameof(HasRevalidationResult));
+        OnPropertyChanged(nameof(RevalidationOutcomeText));
+        OnPropertyChanged(nameof(RevalidationSummaryText));
+        OnPropertyChanged(nameof(RevalidationProgressText));
+        OnPropertyChanged(nameof(HasRevalidationNotice));
+        OnPropertyChanged(nameof(RevalidationNoticeText));
+        OnPropertyChanged(nameof(CanCheckProposal));
         RaiseCommandStates();
+    }
+
+    private void ClearRevalidationResult()
+    {
+        _revalidationSession.Clear();
+        _revalidationNoticeKey = null;
+        RevalidationGroupRows.Clear();
+        RaiseRevalidationChanged();
+    }
+
+    private void InvalidateRevalidation()
+    {
+        if (_revalidationSession.Current is null && _revalidationNoticeKey is null && RevalidationGroupRows.Count == 0)
+        {
+            return;
+        }
+
+        _revalidationSession.Clear();
+        _revalidationNoticeKey = null;
+        RevalidationGroupRows.Clear();
+        RaiseRevalidationChanged();
+    }
+
+    private void RebuildRevalidationRows()
+    {
+        RevalidationGroupRows.Clear();
+        if (_revalidationSession.Current is not { } check || !HasRevalidationResult)
+        {
+            return;
+        }
+
+        foreach (var group in check.Groups)
+        {
+            RevalidationGroupRows.Add(T.FolderDuplicateRevalidationGroupText(group));
+        }
+    }
+
+    private void RaiseRevalidationChanged()
+    {
+        OnPropertyChanged(nameof(HasRevalidationResult));
+        OnPropertyChanged(nameof(RevalidationOutcomeText));
+        OnPropertyChanged(nameof(RevalidationSummaryText));
+        OnPropertyChanged(nameof(RevalidationProgressText));
+        OnPropertyChanged(nameof(HasRevalidationNotice));
+        OnPropertyChanged(nameof(RevalidationNoticeText));
+        OnPropertyChanged(nameof(CanCheckProposal));
+        CheckProposalCommand.RaiseCanExecuteChanged();
+        CancelRevalidationCommand.RaiseCanExecuteChanged();
     }
 
     private void ResetExplorerStatus()
@@ -1147,6 +1351,8 @@ public sealed class StorageViewModel : PageViewModel
         ClearProposedCommand.RaiseCanExecuteChanged();
         ShowInExplorerCommand.RaiseCanExecuteChanged();
         ShowDuplicateInExplorerCommand.RaiseCanExecuteChanged();
+        CheckProposalCommand.RaiseCanExecuteChanged();
+        CancelRevalidationCommand.RaiseCanExecuteChanged();
     }
 
     private bool TrySetDuplicateProposal(DuplicateMemberRow row, bool proposed)
@@ -1162,6 +1368,7 @@ public sealed class StorageViewModel : PageViewModel
             case DuplicatePlanChangeOutcome.Selected:
             case DuplicatePlanChangeOutcome.Deselected:
                 _proposalNoticeKey = null;
+                InvalidateRevalidation();
                 break;
             case DuplicatePlanChangeOutcome.Unchanged:
                 break;
@@ -1191,6 +1398,7 @@ public sealed class StorageViewModel : PageViewModel
 
         plan.Clear();
         _proposalNoticeKey = null;
+        InvalidateRevalidation();
         foreach (var row in DuplicateRows)
         {
             row.SyncProposalState();
@@ -1206,7 +1414,9 @@ public sealed class StorageViewModel : PageViewModel
         OnPropertyChanged(nameof(DuplicatePlanSummaryText));
         OnPropertyChanged(nameof(CanClearProposals));
         OnPropertyChanged(nameof(CanEditDuplicatePlan));
+        OnPropertyChanged(nameof(CanCheckProposal));
         ClearProposedCommand.RaiseCanExecuteChanged();
+        CheckProposalCommand.RaiseCanExecuteChanged();
     }
 
     protected override void OnLanguageChanged()
@@ -1215,11 +1425,16 @@ public sealed class StorageViewModel : PageViewModel
         UpdateDuplicateSkippedRows();
         RebuildFileRows();
         RebuildDuplicateRows();
+        RebuildRevalidationRows();
         OnPropertyChanged(nameof(DuplicateNoticeText));
         OnPropertyChanged(nameof(DuplicateProgressText));
         OnPropertyChanged(nameof(DuplicatePlanPolicyText));
         OnPropertyChanged(nameof(ProposalNoticeText));
         OnPropertyChanged(nameof(DuplicatePlanSummaryText));
+        OnPropertyChanged(nameof(RevalidationOutcomeText));
+        OnPropertyChanged(nameof(RevalidationSummaryText));
+        OnPropertyChanged(nameof(RevalidationProgressText));
+        OnPropertyChanged(nameof(RevalidationNoticeText));
         OnPropertyChanged(nameof(ExplorerStatusText));
         OnPropertyChanged(string.Empty);
     }
@@ -1234,9 +1449,11 @@ public sealed class StorageViewModel : PageViewModel
         Interlocked.Increment(ref _scopeGeneration);
         Interlocked.Increment(ref _scanGeneration);
         Interlocked.Increment(ref _duplicateGeneration);
+        Interlocked.Increment(ref _revalidationGeneration);
         _scopeCts?.Cancel();
         _scanCts?.Cancel();
         _duplicateCts?.Cancel();
+        _revalidationCts?.Cancel();
 
         foreach (var item in _actions)
         {

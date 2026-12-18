@@ -671,6 +671,105 @@ public sealed class WindowsStorageTests
             item => item.FullPath == b && item.Reason == StorageSkipReason.ChangedDuringScan);
     }
 
+    [Fact]
+    public async Task DuplicateRevalidationFixture_PassesUnchangedReleasesHandlesAndRejectsMissingFile()
+    {
+        using var fixture = new TempFixture();
+        var a = WindowsPath.Combine(fixture.Root, "a.bin");
+        var b = WindowsPath.Combine(fixture.Root, "b.bin");
+        var content = Enumerable.Range(0, 128).Select(index => (byte)index).ToArray();
+        File.WriteAllBytes(WindowsPath.ToExtendedPath(a), content);
+        File.WriteAllBytes(WindowsPath.ToExtendedPath(b), content.ToArray());
+        var fileSystem = new WindowsStorageFileSystem();
+        var clock = new SystemClock();
+        var analysis = new StorageAnalysisService(fileSystem, clock);
+        var duplicates = new DuplicateDiscoveryService(
+            fileSystem,
+            analysis,
+            fileSystem,
+            new Sha256FileHashProvider(),
+            clock);
+        var scope = new FolderScopeService(fileSystem);
+        var validation = await scope.ValidateAsync(fixture.Root, [], CancellationToken.None);
+        Assert.True(validation.IsValid);
+        var discovery = await duplicates.DiscoverAsync(
+            new DuplicateDiscoveryRequest(validation.NormalizedPath, validation.Exclusions, MaxConcurrency: 2),
+            null,
+            CancellationToken.None);
+        Assert.Equal(DuplicateDiscoveryOutcome.Complete, discovery.Outcome);
+        var group = Assert.Single(discovery.Groups);
+        var candidate = Assert.Single(group.Files, file => file.Name == "a.bin");
+        var session = new DuplicateRecyclingPlanSession();
+        session.SetResult(discovery);
+        var plan = session.Current!;
+        Assert.Equal(DuplicatePlanChangeOutcome.Selected, plan.SetProposed(group.Index, candidate, true));
+        var revalidation = new DuplicateProposalRevalidationService(fileSystem, analysis, fileSystem, clock);
+
+        var passed = await revalidation.RevalidateAsync(plan, CancellationToken.None);
+        var passedGroup = Assert.Single(passed.Groups);
+        Assert.Equal(DuplicateRevalidationOutcome.Passed, passed.Outcome);
+        Assert.Equal(DuplicateRevalidationGroupOutcome.Passed, passedGroup.Outcome);
+        Assert.Equal(1, plan.SelectedCount);
+
+        // Handles must be released before a delete can succeed.
+        File.Delete(WindowsPath.ToExtendedPath(a));
+        var missing = await revalidation.RevalidateAsync(plan, CancellationToken.None);
+        var missingGroup = Assert.Single(missing.Groups);
+        Assert.Equal(DuplicateRevalidationOutcome.Failed, missing.Outcome);
+        Assert.Equal(DuplicateRevalidationFailureReason.Missing, missingGroup.FailureReason);
+        Assert.Equal(DuplicateRevalidationRole.ProposedCandidate, missingGroup.FailedRole);
+        Assert.Equal(a, missingGroup.FailedPath);
+        Assert.Equal(1, plan.SelectedCount);
+        File.WriteAllBytes(WindowsPath.ToExtendedPath(a), content);
+    }
+
+    [Fact]
+    public async Task DuplicateRevalidationFixture_RejectsChangedComparisonCopy()
+    {
+        using var fixture = new TempFixture();
+        var a = WindowsPath.Combine(fixture.Root, "a.bin");
+        var b = WindowsPath.Combine(fixture.Root, "b.bin");
+        var content = Enumerable.Repeat((byte)5, 256).ToArray();
+        File.WriteAllBytes(WindowsPath.ToExtendedPath(a), content);
+        File.WriteAllBytes(WindowsPath.ToExtendedPath(b), content.ToArray());
+        var fileSystem = new WindowsStorageFileSystem();
+        var clock = new SystemClock();
+        var analysis = new StorageAnalysisService(fileSystem, clock);
+        var duplicates = new DuplicateDiscoveryService(
+            fileSystem,
+            analysis,
+            fileSystem,
+            new Sha256FileHashProvider(),
+            clock);
+        var scope = new FolderScopeService(fileSystem);
+        var validation = await scope.ValidateAsync(fixture.Root, [], CancellationToken.None);
+        Assert.True(validation.IsValid);
+        var discovery = await duplicates.DiscoverAsync(
+            new DuplicateDiscoveryRequest(validation.NormalizedPath, validation.Exclusions, MaxConcurrency: 2),
+            null,
+            CancellationToken.None);
+        var group = Assert.Single(discovery.Groups);
+        var candidate = Assert.Single(group.Files, file => file.Name == "a.bin");
+        var session = new DuplicateRecyclingPlanSession();
+        session.SetResult(discovery);
+        var plan = session.Current!;
+        Assert.Equal(DuplicatePlanChangeOutcome.Selected, plan.SetProposed(group.Index, candidate, true));
+        var revalidation = new DuplicateProposalRevalidationService(fileSystem, analysis, fileSystem, clock);
+
+        var original = await revalidation.RevalidateAsync(plan, CancellationToken.None);
+        Assert.Equal(DuplicateRevalidationOutcome.Passed, original.Outcome);
+
+        // Change the unselected comparison copy with the same length but different bytes.
+        File.WriteAllBytes(WindowsPath.ToExtendedPath(b), content.Reverse().ToArray());
+        var changed = await revalidation.RevalidateAsync(plan, CancellationToken.None);
+        var changedGroup = Assert.Single(changed.Groups);
+        Assert.Equal(DuplicateRevalidationOutcome.Failed, changed.Outcome);
+        Assert.Equal(DuplicateRevalidationFailureReason.ChangedOrReplaced, changedGroup.FailureReason);
+        Assert.Equal(DuplicateRevalidationRole.UnselectedComparisonCopy, changedGroup.FailedRole);
+        Assert.Equal(b, changedGroup.FailedPath);
+        Assert.Equal(1, plan.SelectedCount);
+    }
+
     private static async Task<StorageScanResult> ScanFixtureAsync(TempFixture fixture, IStorageFileSystem fileSystem)
     {
         var scope = new FolderScopeService(fileSystem);

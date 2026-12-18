@@ -100,6 +100,11 @@ public sealed class SmokeTests
             storageFileSystem,
             hashProvider,
             clock);
+        var duplicateRevalidation = new DuplicateProposalRevalidationService(
+            storageFileSystem,
+            storageAnalysis,
+            storageFileSystem,
+            clock);
         var installedSoftwareReader = new FakeInstalledSoftwareReader
         {
             Result = new InstalledSoftwareReadResult(
@@ -163,6 +168,7 @@ public sealed class SmokeTests
             folderScope,
             storageAnalysis,
             duplicateDiscovery,
+            duplicateRevalidation,
             folderPicker,
             folderPresenter,
             clock);
@@ -264,6 +270,9 @@ public sealed class SmokeTests
         Assert.Contains("No copies are marked", viewModel.Storage.DuplicatePlanSummaryText);
         Assert.Equal(localization.Current.FolderDuplicatePlanAvailableNote, viewModel.Storage.DuplicatePlanPolicyText);
         Assert.False(viewModel.Storage.HasProposalNotice);
+        Assert.False(viewModel.Storage.CanCheckProposal);
+        Assert.False(viewModel.Storage.CheckProposalCommand.CanExecute(null));
+        Assert.False(viewModel.Storage.HasRevalidationResult);
         var proposalNoticeText = FindVisualChildByName<TextBlock>(window, "DuplicatePlanProposalNotice");
         Assert.NotNull(proposalNoticeText);
         Assert.Equal(localization.Current.FolderDuplicatePlanProposalNotice, proposalNoticeText!.Text);
@@ -292,6 +301,61 @@ public sealed class SmokeTests
         Assert.Contains("No copies are marked", viewModel.Storage.DuplicatePlanSummaryText);
         reportRow.IsProposedCandidate = true;
         Assert.True(reportRow.IsProposedCandidate);
+
+        // The explicit read-only proposal check reopens copies and compares fresh content.
+        Assert.True(viewModel.Storage.CanCheckProposal);
+        Assert.True(viewModel.Storage.CheckProposalCommand.CanExecute(null));
+        var revalidationGuidance = FindVisualChildByName<TextBlock>(window, "DuplicateRevalidationGuidance");
+        Assert.NotNull(revalidationGuidance);
+        Assert.Equal(localization.Current.FolderDuplicateRevalidationGuidance, revalidationGuidance!.Text);
+        var checkButton = FindVisualChildByName<Button>(window, "CheckProposalButton");
+        Assert.NotNull(checkButton);
+        Assert.Equal(localization.Current.FolderDuplicateRevalidationCheckButton, checkButton!.Content?.ToString());
+        var opensBeforeCheck = storageFileSystem.ContentOpenCount;
+        var hashesBeforeCheck = hashProvider.CallCount;
+        WaitWithDispatcher(viewModel.Storage.CheckProposalAsync(), "proposal revalidation");
+        Assert.True(viewModel.Storage.HasRevalidationResult);
+        Assert.Equal(localization.Current.FolderDuplicateRevalidationOutcomePassed, viewModel.Storage.RevalidationOutcomeText);
+        Assert.Contains("point-in-time", viewModel.Storage.RevalidationSummaryText, StringComparison.OrdinalIgnoreCase);
+        Assert.Single(viewModel.Storage.RevalidationGroupRows);
+        Assert.Contains("Group 1", viewModel.Storage.RevalidationGroupRows[0]);
+        Assert.Contains("passed", viewModel.Storage.RevalidationGroupRows[0], StringComparison.OrdinalIgnoreCase);
+        Assert.True(storageFileSystem.ContentOpenCount > opensBeforeCheck);
+        Assert.Equal(hashesBeforeCheck, hashProvider.CallCount);
+        Assert.Equal(0, storageFileSystem.ActiveContentStreams);
+        Assert.True(reportRow.IsProposedCandidate);
+        Assert.False(viewModel.Storage.HasRevalidationNotice);
+        Assert.Empty(activityStore.Records);
+        var revalidationOutcomeText = FindVisualChildByName<TextBlock>(window, "DuplicateRevalidationOutcomeText");
+        Assert.NotNull(revalidationOutcomeText);
+        Assert.Equal(localization.Current.FolderDuplicateRevalidationOutcomePassed, revalidationOutcomeText!.Text);
+
+        // Any selection change invalidates the stored check result.
+        reportRow.IsProposedCandidate = false;
+        Assert.False(viewModel.Storage.HasRevalidationResult);
+        Assert.Empty(viewModel.Storage.RevalidationGroupRows);
+        Assert.Equal(string.Empty, viewModel.Storage.RevalidationSummaryText);
+        reportRow.IsProposedCandidate = true;
+        Assert.False(viewModel.Storage.HasRevalidationResult);
+        Assert.Equal(string.Empty, viewModel.Storage.RevalidationSummaryText);
+        WaitWithDispatcher(viewModel.Storage.CheckProposalAsync(), "second proposal revalidation");
+        Assert.True(viewModel.Storage.HasRevalidationResult);
+        Assert.Equal(localization.Current.FolderDuplicateRevalidationOutcomePassed, viewModel.Storage.RevalidationOutcomeText);
+
+        // Fresh content mismatch with equal size fails the check and keeps selections.
+        storageFileSystem.SetContent(copyPath, Enumerable.Repeat((byte)8, reportContent.Length).ToArray());
+        WaitWithDispatcher(viewModel.Storage.CheckProposalAsync(), "failing proposal revalidation");
+        Assert.True(viewModel.Storage.HasRevalidationResult);
+        Assert.Equal(localization.Current.FolderDuplicateRevalidationOutcomeFailed, viewModel.Storage.RevalidationOutcomeText);
+        Assert.Single(viewModel.Storage.RevalidationGroupRows);
+        Assert.Contains("failed", viewModel.Storage.RevalidationGroupRows[0], StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("fresh content", viewModel.Storage.RevalidationGroupRows[0], StringComparison.OrdinalIgnoreCase);
+        Assert.True(reportRow.IsProposedCandidate);
+        Assert.Equal(0, storageFileSystem.ActiveContentStreams);
+        storageFileSystem.SetContent(copyPath, reportContent.ToArray());
+        WaitWithDispatcher(viewModel.Storage.CheckProposalAsync(), "restored proposal revalidation");
+        Assert.Equal(localization.Current.FolderDuplicateRevalidationOutcomePassed, viewModel.Storage.RevalidationOutcomeText);
+        Assert.Empty(activityStore.Records);
 
         viewModel.Storage.SelectedDuplicateFile = viewModel.Storage.DuplicateRows.Single(item => item.FullPath == copyPath);
         Assert.True(viewModel.Storage.ShowDuplicateInExplorerCommand.CanExecute(null));
@@ -356,6 +420,11 @@ public sealed class SmokeTests
         Assert.All(viewModel.Storage.DuplicateRows, item => Assert.Equal(localization.Current.FolderDuplicateStatusConfirmedIdentical, item.StatusText));
         Assert.All(viewModel.Storage.DuplicateRows, item => Assert.True(item.IsProposedCandidate == (item.FullPath == reportPath)));
         Assert.Equal(localization.Current.FolderDuplicatePlanAvailableNote, viewModel.Storage.DuplicatePlanPolicyText);
+        Assert.True(viewModel.Storage.HasRevalidationResult);
+        Assert.Equal(localization.Current.FolderDuplicateRevalidationOutcomePassed, viewModel.Storage.RevalidationOutcomeText);
+        Assert.Single(viewModel.Storage.RevalidationGroupRows);
+        Assert.StartsWith("Groupe 1", viewModel.Storage.RevalidationGroupRows[0]);
+        Assert.Contains("à cet instant", viewModel.Storage.RevalidationSummaryText, StringComparison.OrdinalIgnoreCase);
         Assert.StartsWith("Partielle", viewModel.AppsMemory.SoftwareOutcomeText);
         var frenchUserRow = Assert.Single(viewModel.AppsMemory.SoftwareRows, item => item.Name == "User App");
         Assert.Equal(localization.Current.CommonUnknown, frenchUserRow.InstalledText);
@@ -390,7 +459,8 @@ public sealed class SmokeTests
         Assert.False(viewModel.Storage.HasDuplicateResult);
         Assert.False(viewModel.Storage.HasDuplicatePlan);
         Assert.False(viewModel.Storage.CanEditDuplicatePlan);
-        Assert.Empty(viewModel.Storage.DuplicateRows);
+        Assert.False(viewModel.Storage.HasRevalidationResult);
+        Assert.Empty(viewModel.Storage.RevalidationGroupRows);
         Assert.Equal(string.Empty, viewModel.Storage.DuplicatePlanSummaryText);
         staleRow.SyncProposalState();
         staleRow.IsProposedCandidate = true;
@@ -409,6 +479,8 @@ public sealed class SmokeTests
         Assert.StartsWith("Partial", viewModel.Storage.DuplicateOutcomeText);
         Assert.True(viewModel.Storage.HasDuplicatePlan);
         Assert.False(viewModel.Storage.CanEditDuplicatePlan);
+        Assert.False(viewModel.Storage.CanCheckProposal);
+        Assert.False(viewModel.Storage.HasRevalidationResult);
         Assert.Equal(localization.Current.FolderDuplicatePlanUnavailablePartial, viewModel.Storage.DuplicatePlanPolicyText);
         Assert.All(viewModel.Storage.DuplicateRows, item => Assert.False(item.CanPropose));
         Assert.All(viewModel.Storage.DuplicateRows, item => Assert.False(item.IsProposedCandidate));

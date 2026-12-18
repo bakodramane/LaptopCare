@@ -15,3 +15,11 @@ public sealed class DuplicateDiscoveryInProgressException : Exception
     {
     }
 }
+
+public sealed class DuplicateProposalRevalidationInProgressException : Exception
+{
+    public DuplicateProposalRevalidationInProgressException()
+        : base("A folder scan, duplicate search or proposal check is already running.")
+    {
+    }
+}
