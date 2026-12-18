@@ -22,6 +22,7 @@ public sealed class ExplorerHandoffTests
         RunOnSta(() =>
         {
             var exclusions = CreateHarness();
+            exclusions.Storage.SelectedDuplicateFile = exclusions.CopyRow;
             var pending = StartPending(exclusions, exclusions.CopyPath, out var gate, out _);
             exclusions.Storage.ExclusionsText = "skip.txt";
             PumpDispatcher();
@@ -33,6 +34,7 @@ public sealed class ExplorerHandoffTests
             Assert.False(exclusions.Storage.ShowDuplicateInExplorerCommand.CanExecute(null));
 
             var folder = CreateHarness();
+            folder.Storage.SelectedDuplicateFile = folder.CopyRow;
             pending = StartPending(folder, folder.CopyPath, out gate, out _);
             folder.Picker.NextFolder = "C:\\Users\\Test\\Other";
             WaitWithDispatcher(folder.Storage.PickFolderAsync(), "folder change");
