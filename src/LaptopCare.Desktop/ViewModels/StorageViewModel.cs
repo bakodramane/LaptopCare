@@ -48,6 +48,7 @@ public sealed class StorageViewModel : PageViewModel
     private DateTime? _filterModifiedFrom;
     private DateTime? _filterModifiedTo;
     private bool _isShowingInExplorer;
+    private long _explorerGeneration;
     private bool _explorerHasStatus;
     private bool _explorerSucceeded;
     private bool _explorerForDuplicates;
@@ -94,10 +95,12 @@ public sealed class StorageViewModel : PageViewModel
         ClearProposedCommand = new RelayCommand(ClearProposedCandidates, () => CanClearProposals);
         CheckProposalCommand = new AsyncRelayCommand(CheckProposalAsync, () => CanCheckProposal);
         CancelRevalidationCommand = new RelayCommand(CancelRevalidation, () => IsRevalidating);
-        ShowInExplorerCommand = new AsyncRelayCommand(ShowInExplorerAsync, () => SelectedFile is not null && !IsBusy && !_isShowingInExplorer);
+        ShowInExplorerCommand = new AsyncRelayCommand(
+            ShowInExplorerAsync,
+            () => !IsDisposed && SelectedFile is not null && !IsBusy && !_isShowingInExplorer);
         ShowDuplicateInExplorerCommand = new AsyncRelayCommand(
             ShowDuplicateInExplorerAsync,
-            () => SelectedDuplicateFile is not null && !IsBusy && !_isShowingInExplorer);
+            () => !IsDisposed && SelectedDuplicateFile is not null && !IsBusy && !_isShowingInExplorer);
         ClearFiltersCommand = new RelayCommand(ClearFilters);
     }
 
@@ -155,6 +158,10 @@ public sealed class StorageViewModel : PageViewModel
                 if (_duplicateResult is not null)
                 {
                     ClearDuplicateResult();
+                }
+                else
+                {
+                    ResetExplorerStatus();
                 }
 
                 _ = ValidateScopeAsync();
@@ -629,9 +636,7 @@ public sealed class StorageViewModel : PageViewModel
 
             _lastResult = result;
             _scanNoticeKey = null;
-            _explorerHasStatus = false;
-            _explorerSucceeded = false;
-            _explorerErrorCategory = ErrorCategory.None;
+            ResetExplorerStatus();
             UpdateSkippedRows();
             ApplyFilters();
             OnPropertyChanged(string.Empty);
@@ -840,23 +845,21 @@ public sealed class StorageViewModel : PageViewModel
 
     public async Task ShowInExplorerAsync()
     {
-        if (SelectedFile is not { } selected)
+        if (IsDisposed || SelectedFile is not { } selected)
         {
             return;
         }
 
-        _explorerDuplicatePath = null;
         await ShowPathInExplorerAsync(selected.FullPath, forDuplicates: false);
     }
 
     public async Task ShowDuplicateInExplorerAsync()
     {
-        if (SelectedDuplicateFile is not { } selected)
+        if (IsDisposed || SelectedDuplicateFile is not { } selected)
         {
             return;
         }
 
-        _explorerDuplicatePath = selected.FullPath;
         await ShowPathInExplorerAsync(selected.FullPath, forDuplicates: true);
     }
 
@@ -864,20 +867,26 @@ public sealed class StorageViewModel : PageViewModel
     {
         if (IsDisposed || IsBusy || _isShowingInExplorer)
         {
+            // Reject overlap before changing the pending target, status or context.
             return;
         }
 
         _isShowingInExplorer = true;
+        var generation = Interlocked.Increment(ref _explorerGeneration);
         _explorerHasStatus = false;
+        _explorerSucceeded = false;
         _explorerForDuplicates = forDuplicates;
+        _explorerDuplicatePath = forDuplicates ? fullPath : null;
+        _explorerErrorCategory = ErrorCategory.None;
         RaiseExplorerStatusChanged();
         ShowInExplorerCommand.RaiseCanExecuteChanged();
         ShowDuplicateInExplorerCommand.RaiseCanExecuteChanged();
         try
         {
             var result = await _folderPresenter.ShowInExplorerAsync(fullPath, CancellationToken.None);
-            if (IsDisposed)
+            if (IsDisposed || generation != Volatile.Read(ref _explorerGeneration))
             {
+                // A scope, result or disposal change invalidated this pending presentation.
                 return;
             }
 
@@ -887,7 +896,7 @@ public sealed class StorageViewModel : PageViewModel
         }
         catch (Exception)
         {
-            if (IsDisposed)
+            if (IsDisposed || generation != Volatile.Read(ref _explorerGeneration))
             {
                 return;
             }
@@ -901,7 +910,11 @@ public sealed class StorageViewModel : PageViewModel
             _isShowingInExplorer = false;
             if (!IsDisposed)
             {
-                RaiseExplorerStatusChanged();
+                if (generation == Volatile.Read(ref _explorerGeneration))
+                {
+                    RaiseExplorerStatusChanged();
+                }
+
                 ShowInExplorerCommand.RaiseCanExecuteChanged();
                 ShowDuplicateInExplorerCommand.RaiseCanExecuteChanged();
             }
@@ -1008,6 +1021,7 @@ public sealed class StorageViewModel : PageViewModel
         _planSession.Clear();
         _proposalNoticeKey = null;
         _selectedDuplicateFile = null;
+        ResetExplorerStatus();
         DuplicateGroupHeaderRows.Clear();
         DuplicateRows.Clear();
         DuplicateSkippedSummaryRows.Clear();
@@ -1093,6 +1107,7 @@ public sealed class StorageViewModel : PageViewModel
 
     private void ResetExplorerStatus()
     {
+        Interlocked.Increment(ref _explorerGeneration);
         _explorerHasStatus = false;
         _explorerSucceeded = false;
         _explorerForDuplicates = false;
@@ -1504,6 +1519,7 @@ public sealed class StorageViewModel : PageViewModel
         Interlocked.Increment(ref _scanGeneration);
         Interlocked.Increment(ref _duplicateGeneration);
         Interlocked.Increment(ref _revalidationGeneration);
+        Interlocked.Increment(ref _explorerGeneration);
         _scopeCts?.Cancel();
         _scanCts?.Cancel();
         _duplicateCts?.Cancel();

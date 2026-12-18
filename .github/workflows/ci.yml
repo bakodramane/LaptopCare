@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-      - freebuff/phase4-explorer-handoff
+      - freebuff/phase4-explorer-async-hardening
   pull_request:
 
 permissions:

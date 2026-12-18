@@ -451,10 +451,18 @@ public sealed class SmokeTests
         Assert.True(viewModel.Storage.HasDuplicateExplorerTarget);
         Assert.Contains(copyPath, viewModel.Storage.DuplicateExplorerTargetText);
         Assert.Contains("not marked", viewModel.Storage.DuplicateExplorerTargetText, StringComparison.OrdinalIgnoreCase);
+        var duplicateExplorerTargetText = FindVisualChildByName<TextBlock>(window, "DuplicateExplorerTargetText");
+        Assert.NotNull(duplicateExplorerTargetText);
+        Assert.Equal(viewModel.Storage.DuplicateExplorerTargetText, duplicateExplorerTargetText!.Text);
         Assert.True(viewModel.Storage.ShowDuplicateInExplorerCommand.CanExecute(null));
         WaitWithDispatcher(viewModel.Storage.ShowDuplicateInExplorerAsync(), "duplicate Show in Explorer");
         Assert.Equal([reportPath, copyPath], folderPresenter.Calls);
         Assert.Equal(localization.Current.FolderDuplicateExplorerSuccess(copyPath), viewModel.Storage.ExplorerStatusText);
+        var duplicateExplorerStatusText = FindVisualChildByName<TextBlock>(window, "DuplicateExplorerStatusText");
+        Assert.NotNull(duplicateExplorerStatusText);
+        Assert.Equal(viewModel.Storage.ExplorerStatusText, duplicateExplorerStatusText!.Text);
+        Assert.Contains(copyPath, duplicateExplorerStatusText.Text);
+        Assert.DoesNotContain("currently selected", duplicateExplorerStatusText.Text, StringComparison.OrdinalIgnoreCase);
         Assert.True(viewModel.Storage.HasDuplicateExplorerStatus);
         Assert.False(viewModel.Storage.HasScanExplorerStatus);
         Assert.False(viewModel.Storage.HasDuplicateExplorerFailure);
@@ -478,6 +486,7 @@ public sealed class SmokeTests
         var failureGuidance = FindVisualChildByName<TextBlock>(window, "DuplicateExplorerFailureGuidance");
         Assert.NotNull(failureGuidance);
         Assert.Equal(localization.Current.FolderExplorerFailureGuidance(ErrorCategory.InvalidRequest), failureGuidance!.Text);
+        Assert.Equal(viewModel.Storage.ExplorerStatusText, duplicateExplorerStatusText!.Text);
         Assert.Equal(proposalSummaryBeforeExplorer, viewModel.Storage.DuplicatePlanSummaryText);
         Assert.True(reportRow.IsProposedCandidate);
         Assert.False(copyRow.IsProposedCandidate);
@@ -575,6 +584,10 @@ public sealed class SmokeTests
         var frenchExplorerGuidance = FindVisualChildByName<TextBlock>(window, "DuplicateExplorerGuidance");
         Assert.NotNull(frenchExplorerGuidance);
         Assert.Equal(localization.Current.FolderDuplicateExplorerGuidance, frenchExplorerGuidance!.Text);
+        var frenchExplorerStatus = FindVisualChildByName<TextBlock>(window, "DuplicateExplorerStatusText");
+        Assert.NotNull(frenchExplorerStatus);
+        Assert.Equal(localization.Current.FolderDuplicateExplorerSuccess(copyPath), frenchExplorerStatus!.Text);
+        Assert.Contains("copie soumise", frenchExplorerStatus.Text, StringComparison.OrdinalIgnoreCase);
         var duplicateGrid = FindVisualChildByName<DataGrid>(window, "DuplicateGrid");
         Assert.NotNull(duplicateGrid);
         Assert.Equal(localization.Current.FolderDuplicatePlanColumnPropose, duplicateGrid!.Columns[0].Header?.ToString());
