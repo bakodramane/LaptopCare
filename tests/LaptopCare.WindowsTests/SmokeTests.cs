@@ -201,7 +201,8 @@ public sealed class SmokeTests
         Assert.True(viewModel.Storage.ShowDuplicateSkippedNone);
         Assert.True(storageFileSystem.ContentOpenCount >= 3);
         Assert.True(hashProvider.CallCount >= 2);
-        Assert.True(viewModel.Storage.ShowInExplorerCommand.CanExecute(null));
+        Assert.Null(viewModel.Storage.SelectedFile);
+        Assert.False(viewModel.Storage.ShowInExplorerCommand.CanExecute(null));
 
         viewModel.Storage.SelectedDuplicateFile = viewModel.Storage.DuplicateRows.Single(item => item.FullPath == copyPath);
         Assert.True(viewModel.Storage.ShowDuplicateInExplorerCommand.CanExecute(null));
