@@ -544,7 +544,6 @@ public sealed class SmokeTests
         Assert.StartsWith("Terminée", viewModel.Storage.OutcomeText);
         Assert.StartsWith("Terminée", viewModel.Storage.DuplicateOutcomeText);
         Assert.Equal(localization.Current.FolderDuplicateExplorerSuccess(copyPath), viewModel.Storage.ExplorerStatusText);
-        Assert.Equal(localization.Current.FolderDuplicateExplorerGuidance, duplicateExplorerGuidance!.Text);
         Assert.Contains("non marquée", viewModel.Storage.DuplicateExplorerTargetText, StringComparison.OrdinalIgnoreCase);
         Assert.All(viewModel.Storage.DuplicateRows, item => Assert.Equal(localization.Current.FolderDuplicateStatusConfirmedIdentical, item.StatusText));
         Assert.All(viewModel.Storage.DuplicateRows, item => Assert.True(item.IsProposedCandidate == (item.FullPath == reportPath)));
@@ -573,6 +572,9 @@ public sealed class SmokeTests
         Assert.NotNull(grid);
         Assert.Equal(localization.Current.FolderColumnName, grid!.Columns[0].Header?.ToString());
         Assert.Equal(3, viewModel.Storage.FileRows.Count);
+        var frenchExplorerGuidance = FindVisualChildByName<TextBlock>(window, "DuplicateExplorerGuidance");
+        Assert.NotNull(frenchExplorerGuidance);
+        Assert.Equal(localization.Current.FolderDuplicateExplorerGuidance, frenchExplorerGuidance!.Text);
         var duplicateGrid = FindVisualChildByName<DataGrid>(window, "DuplicateGrid");
         Assert.NotNull(duplicateGrid);
         Assert.Equal(localization.Current.FolderDuplicatePlanColumnPropose, duplicateGrid!.Columns[0].Header?.ToString());
