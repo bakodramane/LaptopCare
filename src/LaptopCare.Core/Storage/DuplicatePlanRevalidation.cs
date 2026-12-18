@@ -63,6 +63,23 @@ public sealed record DuplicateRevalidationResult(
     IReadOnlyList<DuplicateRevalidationGroupResult> Groups);
 
 /// <summary>
+/// Immutable snapshot of the work for one explicit revalidation request. It is
+/// captured on the calling thread before worker execution and contains exact plan
+/// and result identities, the selection version and one comparison copy per group.
+/// </summary>
+public sealed record DuplicateRevalidationGroupRequest(
+    int GroupIndex,
+    IReadOnlyList<ScannedFile> ProposedCandidates,
+    ScannedFile? ComparisonCopy);
+
+public sealed record DuplicateRevalidationRequest(
+    DuplicateRecyclingPlan Plan,
+    DuplicateDiscoveryResult DiscoveryResult,
+    long SelectionVersion,
+    string RootPath,
+    IReadOnlyList<DuplicateRevalidationGroupRequest> Groups);
+
+/// <summary>
 /// Holds the current revalidation check result in memory and rejects it when the
 /// plan, discovery result or selection version no longer matches.
 /// </summary>

@@ -1,8 +1,8 @@
 # Status
 
 **Last updated:** 2026-12-18
-**Branch:** `freebuff/phase4-duplicate-plan-revalidation` (base `main` @ `63fc210`, PR #7 merge)
-**Current increment:** Phases 0 and 1 are complete. The read-only Phase 2 increments (folder storage analysis and duplicate discovery), Phase 3 read-only installed software inventory (PR #5), the first two Phase 4 increments (supervised handoff to Windows Installed apps, PR #6; read-only duplicate review and proposed recycling plan, PR #7) and the third Phase 4 increment (explicit read-only revalidation of the proposed plan) are implemented. There is still no deletion, recycling, direct uninstall execution, registry write, installer or signed release.
+**Branch:** `freebuff/phase4-revalidation-concurrency-fix` (base `main` @ `df75a60`, PR #8 merge)
+**Current increment:** Phases 0 and 1 are complete. The read-only Phase 2 increments (folder storage analysis and duplicate discovery), Phase 3 read-only installed software inventory (PR #5), the first two Phase 4 increments (supervised handoff to Windows Installed apps, PR #6; read-only duplicate review and proposed recycling plan, PR #7) and the third Phase 4 increment (explicit read-only revalidation of the proposed plan, PR #8) are implemented. This branch fixes the concurrency issue found in review of PR #8: proposal editing is disabled and rejected while a check runs, and revalidation uses an immutable request snapshot captured before worker execution. There is still no deletion, recycling, direct uninstall execution, registry write, installer or signed release.
 
 ## Completed
 
@@ -66,18 +66,30 @@
   - Windows `WindowsStorageTests`: disposable-filesystem fixtures with the real safe reader verify an unchanged plan passes, handles are released so files can be deleted, a missing candidate fails conservatively, and a changed comparison copy fails as changed/replaced with the comparison role;
   - Windows `SmokeTests`: fake-service WPF coverage of the explicit check button, guidance, passed result, fresh content re-read count, unchanged discovery hash call count, selection-change invalidation, content-mismatch failure, language switch preservation, exclusion invalidation and partial-result unavailability; no test recycles, deletes or modifies user files and no activity record is added.
 
+### Phase 4 — revalidation concurrency fix (this branch)
+
+- **Review finding verified**: in PR #8, proposal check boxes were bound to the static row `CanPropose` value and stayed enabled during a check; `StorageViewModel.TrySetDuplicateProposal` did not reject edits while busy; and `DuplicateProposalRevalidationService` captured `SelectionVersion` and enumerated mutable plan selections on a worker thread after `Task.Run` started.
+- **UI and callback guard**: `DuplicateMemberRow` now exposes `IsProposalEditable`, bound to the actual check box `IsEnabled` value. `StorageViewModel` updates it when revalidation starts and finishes (including cancellation and failure), passes the busy-aware initial state when rebuilding rows, and restores editing after completion. `TrySetDuplicateProposal` rejects edits while `IsBusy` and returns the unchanged plan state so the check box does not change. `ClearProposedCandidates` also rejects calls while busy.
+- **Immutable request snapshot**: `DuplicateProposalRevalidationService.RevalidateAsync` captures `DuplicateRevalidationRequest` on the calling thread before `Task.Run`. The request contains the exact plan and discovery result instances, selection version, root path, proposed candidate references and one unselected comparison copy per affected group. The worker reads only that snapshot and never enumerates `DuplicateRecyclingPlan.SelectedCandidates`. Existing stale-result rejection, cancellation, overlap gate, bounded streams/buffers, disposal and keep-one rules are preserved.
+- **Regression tests**: portable `DuplicateRevalidationTests` adds a controlled-clock test that blocks the worker before content access, mutates the plan after capture, proves the worker still uses the captured snapshot and proves the old selection version is rejected by the session. Windows `SmokeTests` uses a gated content stream to verify actual proposal check boxes are disabled during a check, attempted row and check box edits are rejected without changing effective state, editing returns after completion, cancellation reports `Cancelled` and restores editing, and check results stay invalidated on later selection changes. No test recycles, deletes or modifies user files.
+
 ## Validation actually run (Linux, .NET SDK 10.0.405)
 
 | Command | Result |
 |---|---|
 | `dotnet build --configuration Release --no-restore` | Passed: 0 warnings, 0 errors |
-| `dotnet test tests/LaptopCare.UnitTests/LaptopCare.UnitTests.csproj --configuration Release --no-build` | **Passed: 186, Failed: 0, Skipped: 0** |
+| `dotnet test tests/LaptopCare.UnitTests/LaptopCare.UnitTests.csproj --configuration Release --no-build` | **Passed: 187, Failed: 0, Skipped: 0** |
 
 - Windows tests, fixtures and the WPF STA smoke test cannot run on Linux; they ran in Windows CI. No local or CI test recycles, deletes or modifies user files.
 
 ### Windows CI validation
 
-- **Run 50302388280** on code head `d064ec21c5a8fe5fecae48d2f110f30c9aea03b7` (branch push): **success**.
+- **Run 50312749751** on code head `10db5c83bfe265a946283dbc00e3afd817e59e3b` (branch push): **success**.
+  - **Linux job** `155194925422`: restore, Release build and 187 portable tests passed.
+  - **Windows job** `155194925826`: restore, Release build, 187 portable tests, Windows adapter/fixture tests and the WPF STA smoke test (including the new active-check editing and snapshot coverage) passed; self-contained win-x64 publish, ZIP creation and artefact upload succeeded.
+  - **CI artefact:** `laptopcare-win-x64-portable`, 62,070,643 bytes, artefact id `17234880246`, API digest `sha256:a00f18d6a767ae76ee01965c1b33dbfb3f8810c6f592b7fd1b26adc03b3a2889`.
+  - The final documentation commit changes only documentation; CI on the final branch head is checked and reported in the task handover.
+- **PR #8 code run 50302388280** on code head `d064ec21c5a8fe5fecae48d2f110f30c9aea03b7` (branch push): **success**.
   - **Linux job** `155159413142`: restore, Release build and 186 portable tests passed.
   - **Windows job** `155159413473`: restore, Release build, 186 portable tests, Windows adapter/fixture tests including the new revalidation fixtures, and the WPF STA smoke test passed; self-contained win-x64 publish, ZIP creation and artefact upload succeeded.
   - **CI artefact:** `laptopcare-win-x64-portable`, 62,070,350 bytes, artefact id `17229163894`, API digest `sha256:2b9305e1388eb816ead76ac3560fd22f2767bfe52527dec864d57083ca631920`.
@@ -86,10 +98,10 @@
 
 ## Not verified (needs interactive Windows checks)
 
-- Interactive checks in [MANUAL_CHECKS.md](MANUAL_CHECKS.md) items 1–55 remain **unrun** in this cloud environment; all earlier checks and the new revalidation checks 50–55 are outstanding.
+- Interactive checks in [MANUAL_CHECKS.md](MANUAL_CHECKS.md) items 1–56 remain **unrun** in this cloud environment; all earlier checks and the revalidation checks 50–56 are outstanding, including the new check that proposal editing is locked during an active check.
 - Real-machine installed-software inventory coverage, the production `WindowsInstalledSoftwareRegistry` adapter against real registry keys, restricted-key behaviour, stale entries and comparison with Windows Settings remain unverified. Windows fixture tests use an in-memory registry abstraction only.
 - Interactive Windows uninstall handoff remains unverified: opening the real Installed apps page from LaptopCare, Windows ownership of selection/confirmation/uninstall, policy-blocked or unavailable Settings failure behaviour, offline manual steps, French/accessibility, and privacy in the real GUI have not been observed here.
-- Interactive duplicate plan and revalidation checks remain unverified: real check box operation, keyboard access to check/cancel buttons, accessible names, high contrast/200% scaling, French layout, passing/failing/cancelled/skipped presentation, cancellation responsiveness and handle release in the real GUI have not been observed on Windows. Windows CI runs automated fixtures and the WPF STA smoke test only.
+- Interactive duplicate plan and revalidation checks remain unverified: real check box operation, keyboard access to check/cancel buttons, accessible names, high contrast/200% scaling, French layout, passing/failing/cancelled/skipped presentation, cancellation responsiveness, disabled editing during a check and handle release in the real GUI have not been observed on Windows. Windows CI runs automated fixtures and the WPF STA smoke test only.
 - Windows automated filesystem fixtures use disposable local files only; real OneDrive/cloud-provider placeholder hydration, volume mount points on a test volume and interactive Explorer handoff remain unverified. The new Windows fixtures test the real reader on disposable local files but not real cloud placeholders or mid-check replacement races.
 
 ## Known limitations and assumptions
@@ -104,16 +116,16 @@
 - Direct uninstall execution, queued uninstall, leftover cleanup and file recycling are not implemented. A future recycling writer requires fresh content and identity validation, path-replacement race handling, execution-time keep-one enforcement, partial-failure and cancellation policy, and recovery limits; none of these safeguards are implemented by the read-only plan or revalidation.
 - Duplicate discovery and folder analysis remain read-only with the earlier limitations: no deletion, recycling, original designation or guaranteed savings.
 - The UI remains English/French only; interactive GUI and accessibility checks are outstanding. The portable ZIP is an unsigned development artefact, not a signed release.
-- PR creation may not be possible from this environment (git push works, but no authenticated GitHub API/`gh` client is available); if so, the compare URL is `https://github.com/bakodramane/LaptopCare/compare/main...freebuff/phase4-duplicate-plan-revalidation?expand=1`.
+- PR creation may not be possible from this environment (git push works, but no authenticated GitHub API/`gh` client is available); if so, the compare URL is `https://github.com/bakodramane/LaptopCare/compare/main...freebuff/phase4-revalidation-concurrency-fix?expand=1`.
 
 ## Next concrete task
 
-Open and review the proposal revalidation PR against `main`, then run the outstanding interactive Windows manual checks on a disposable VM, including duplicate plan items 45–49 and revalidation items 50–55 and the earlier handoff/inventory checks. Do not start a recycling writer or direct uninstall execution until the prerequisites in `docs/DECISIONS.md` are designed, implemented and tested with their own safety, recovery and validation work.
+Open and review the revalidation concurrency fix PR against `main`, then run the outstanding interactive Windows manual checks on a disposable VM, including duplicate plan items 45–49, revalidation items 50–56 and the earlier handoff/inventory checks. Do not start a recycling writer or direct uninstall execution until the prerequisites in `docs/DECISIONS.md` are designed, implemented and tested with their own safety, recovery and validation work.
 
 ## Git and persistence
 
-- Feature branch `freebuff/phase4-duplicate-plan-revalidation` is based on `main` (`63fc210`, PR #7 merge); `main` was not changed.
-- Documentation-before-implementation commit `db6c05e` and code commit `d064ec2` were pushed and verified on `origin/freebuff/phase4-duplicate-plan-revalidation`; final documentation commit and CI result are recorded in the task handover.
+- Feature branch `freebuff/phase4-revalidation-concurrency-fix` is based on `main` (`df75a60`, PR #8 merge); `main` was not changed.
+- This branch's commits and Windows CI result are recorded in the task handover; the previous PR #8 branch `freebuff/phase4-duplicate-plan-revalidation` was merged at `df75a60`.
 - Local `artifacts/` is ignored by Git; CI uploads the portable ZIP as an artefact.
 
 ## How to resume

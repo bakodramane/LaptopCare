@@ -315,7 +315,7 @@
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate>
                     <CheckBox IsChecked="{Binding IsProposedCandidate, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                              IsEnabled="{Binding CanPropose}"
+                              IsEnabled="{Binding IsProposalEditable}"
                               AutomationProperties.Name="{Binding ProposalCheckboxName}"
                               Margin="4,2" />
                   </DataTemplate>

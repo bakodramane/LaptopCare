@@ -198,6 +198,7 @@ public sealed class StorageViewModel : PageViewModel
                 OnPropertyChanged(nameof(CanStartScan));
                 OnPropertyChanged(nameof(CanFindDuplicates));
                 OnPropertyChanged(nameof(CanCheckProposal));
+                UpdateDuplicateProposalAvailability();
                 RaiseCommandStates();
             }
         }
@@ -218,6 +219,7 @@ public sealed class StorageViewModel : PageViewModel
                 OnPropertyChanged(nameof(CanClearProposals));
                 OnPropertyChanged(nameof(CanCheckProposal));
                 OnPropertyChanged(nameof(RevalidationProgressText));
+                UpdateDuplicateProposalAvailability();
                 RaiseCommandStates();
             }
         }
@@ -1117,7 +1119,13 @@ public sealed class StorageViewModel : PageViewModel
                 DuplicateGroupHeaderRows.Add(T.FolderDuplicateGroupText(group));
                 foreach (var file in group.Files)
                 {
-                    DuplicateRows.Add(new DuplicateMemberRow(group, file, T, plan, TrySetDuplicateProposal));
+                    DuplicateRows.Add(new DuplicateMemberRow(
+                        group,
+                        file,
+                        T,
+                        plan,
+                        TrySetDuplicateProposal,
+                        CanEditDuplicatePlan));
                 }
             }
         }
@@ -1362,6 +1370,13 @@ public sealed class StorageViewModel : PageViewModel
             return false;
         }
 
+        if (IsBusy)
+        {
+            // Reject edits while a check or another operation is active and keep the
+            // effective check box state from the unchanged plan.
+            return plan.IsProposed(row.GroupIndex, row.File);
+        }
+
         var outcome = plan.SetProposed(row.GroupIndex, row.File, proposed);
         switch (outcome)
         {
@@ -1391,7 +1406,7 @@ public sealed class StorageViewModel : PageViewModel
 
     private void ClearProposedCandidates()
     {
-        if (IsDisposed || _planSession.Current is not { CanPropose: true } plan)
+        if (IsDisposed || IsBusy || _planSession.Current is not { CanPropose: true } plan)
         {
             return;
         }
@@ -1405,6 +1420,15 @@ public sealed class StorageViewModel : PageViewModel
         }
 
         RaiseProposalChanged();
+    }
+
+    private void UpdateDuplicateProposalAvailability()
+    {
+        var canEdit = CanEditDuplicatePlan;
+        foreach (var row in DuplicateRows)
+        {
+            row.SetProposalEditingEnabled(canEdit);
+        }
     }
 
     private void RaiseProposalChanged()
