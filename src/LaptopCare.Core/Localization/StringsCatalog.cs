@@ -240,6 +240,14 @@ public sealed class StringsCatalog
     public string ActivityHistoryCleared => Get("Activity.HistoryCleared");
     public string ActivityHistoryEmpty => Get("Activity.HistoryEmpty");
     public string ActivitySettingsNote => Get("Activity.SettingsNote");
+    public string ActivityDiagnosticHeading => Get("Activity.DiagnosticHeading");
+    public string ActivityDiagnosticIntro => Get("Activity.DiagnosticIntro");
+    public string ActivitySaveDiagnostic => Get("Activity.SaveDiagnostic");
+    public string ActivityReportSaved => Get("Activity.ReportSaved");
+    public string ActivityReportCancelled => Get("Activity.ReportCancelled");
+    public string ActivityReportAccessDenied => Get("Activity.ReportAccessDenied");
+    public string ActivityReportWriteFailed => Get("Activity.ReportWriteFailed");
+    public string ActivityReportOverwriteRequired => Get("Activity.ReportOverwriteRequired");
 
     public string GetBrowserTitle(BrowserGuide guide) => Get(guide.TitleKey);
     public string GetBrowserMenu(BrowserGuide guide) => Get(guide.MenuKey);

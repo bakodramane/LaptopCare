@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
 using LaptopCare.Application.Abstractions;
+using LaptopCare.Application.Diagnostics;
 using LaptopCare.Application.Models;
 using LaptopCare.Application.Services;
 using LaptopCare.Core.Actions;
@@ -39,6 +40,7 @@ public sealed class AppsMemoryViewModel : PageViewModel
     private InstalledSoftwareInventoryResult? _softwareResult;
     private string? _softwareErrorKey;
     private ErrorCategory _softwareErrorCategory = ErrorCategory.None;
+    private bool _softwareWasCancelled;
 
     public AppsMemoryViewModel(
         LocalizationService localization,
@@ -142,6 +144,9 @@ public sealed class AppsMemoryViewModel : PageViewModel
     }
 
     public bool HasSoftwareResult => _softwareResult is not null;
+
+    public DiagnosticReportSoftware? CaptureReportSoftware() =>
+        DiagnosticReportSnapshotFactory.CaptureSoftware(_softwareResult, _softwareErrorCategory, _softwareWasCancelled);
 
     public bool ShowSoftwareNotLoaded => _softwareResult is null && !IsLoadingSoftware;
 
@@ -337,6 +342,7 @@ public sealed class AppsMemoryViewModel : PageViewModel
         _softwareCts = cts;
         _softwareErrorKey = null;
         _softwareErrorCategory = ErrorCategory.None;
+        _softwareWasCancelled = false;
         ClearSoftwareResult();
         RaiseSoftwareErrorChanged();
         IsLoadingSoftware = true;
@@ -350,6 +356,7 @@ public sealed class AppsMemoryViewModel : PageViewModel
             }
 
             _softwareResult = result;
+            _softwareWasCancelled = false;
             RebuildSoftwareRows();
             OnPropertyChanged(string.Empty);
         }
@@ -373,11 +380,16 @@ public sealed class AppsMemoryViewModel : PageViewModel
         }
         catch (OperationCanceledException)
         {
+            if (!IsDisposed && ReferenceEquals(_softwareCts, cts))
+            {
+                _softwareWasCancelled = true;
+            }
         }
         catch (Exception)
         {
             if (!IsDisposed && ReferenceEquals(_softwareCts, cts))
             {
+                _softwareWasCancelled = false;
                 _softwareErrorKey = SoftwareErrorKey;
                 _softwareErrorCategory = ErrorCategory.ProviderFailed;
                 RaiseSoftwareErrorChanged();

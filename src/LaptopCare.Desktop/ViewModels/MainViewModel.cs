@@ -29,14 +29,18 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         IFolderPicker folderPicker,
         IFolderPresenter folderPresenter,
         IClipboard clipboard,
+        IDiagnosticReportSaveBoundary reportSaveBoundary,
         IClock clock)
     {
         _localization = localization;
         Clock = clock;
-        _activity = new ActivityViewModel(localization, settingsStore, activityStore);
+        ActivityViewModel? activity = null;
         void OnActionCompleted()
         {
-            _ = _activity.LoadAsync();
+            if (activity is not null)
+            {
+                _ = activity.LoadAsync();
+            }
         }
 
         Home = new HomeViewModel(localization, dashboard, maintenanceActions, OnActionCompleted);
@@ -52,6 +56,17 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             folderPresenter);
         AppsMemory = new AppsMemoryViewModel(localization, memoryProvider, processProvider, installedSoftwareService, maintenanceActions, OnActionCompleted);
         Browsers = new BrowsersViewModel(localization, clipboard);
+        activity = new ActivityViewModel(
+            localization,
+            settingsStore,
+            activityStore,
+            reportSaveBoundary,
+            clock,
+            Home.CaptureReportDashboard,
+            Storage.CaptureReportScan,
+            Storage.CaptureReportDuplicates,
+            AppsMemory.CaptureReportSoftware);
+        _activity = activity;
         Pages = [Home, Storage, AppsMemory, Browsers, _activity];
         _selectedPage = Home;
         _localization.Changed += OnLocalizationChanged;

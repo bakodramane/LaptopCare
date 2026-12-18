@@ -83,6 +83,52 @@ public sealed class FakePlatformLauncher : IPlatformLauncher
     }
 }
 
+public sealed class FakeDiagnosticReportSaveBoundary : IDiagnosticReportSaveBoundary
+{
+    public DiagnosticReportSaveSelection? NextSelection { get; set; } =
+        new("C:\\Temp\\LaptopCare-diagnostic-test.txt", false);
+
+    public DiagnosticReportSaveStatus NextStatus { get; set; } = DiagnosticReportSaveStatus.Saved;
+
+    public Action<DiagnosticReportSaveSelection>? OnChooseTarget { get; set; }
+
+    public Action<DiagnosticReportSaveSelection, string>? OnSave { get; set; }
+
+    public int ChooseCount { get; private set; }
+
+    public string? LastDialogTitle { get; private set; }
+
+    public string? LastFilter { get; private set; }
+
+    public string? LastSuggestedFileName { get; private set; }
+
+    public List<(DiagnosticReportSaveSelection Selection, string Content)> Saves { get; } = [];
+
+    public DiagnosticReportSaveSelection? ChooseTarget(
+        string dialogTitle,
+        string filter,
+        string suggestedFileName)
+    {
+        ChooseCount++;
+        LastDialogTitle = dialogTitle;
+        LastFilter = filter;
+        LastSuggestedFileName = suggestedFileName;
+        if (NextSelection is { } selection)
+        {
+            OnChooseTarget?.Invoke(selection);
+        }
+
+        return NextSelection;
+    }
+
+    public DiagnosticReportSaveStatus Save(DiagnosticReportSaveSelection selection, string content)
+    {
+        Saves.Add((selection, content));
+        OnSave?.Invoke(selection, content);
+        return NextStatus;
+    }
+}
+
 public sealed class InMemoryActivityStore : IActivityStore
 {
     public List<ActivityRecord> Records { get; } = [];

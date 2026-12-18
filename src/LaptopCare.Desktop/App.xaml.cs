@@ -72,6 +72,7 @@ public partial class App : System.Windows.Application
                 folderPicker,
                 folderPresenter,
                 new SystemClipboard(),
+                new WindowsDiagnosticReportSaveBoundary(),
                 clock);
 
             var window = new MainWindow { DataContext = _mainViewModel };

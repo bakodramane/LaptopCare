@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Windows.Input;
+using LaptopCare.Application.Diagnostics;
 using LaptopCare.Application.Models;
 using LaptopCare.Application.Services;
 using LaptopCare.Core.Actions;
@@ -107,6 +108,9 @@ public sealed class HomeViewModel : PageViewModel
             : string.Empty;
 
     public Task ScanOnLaunchAsync() => ScanAsync();
+
+    public DiagnosticReportDashboard CaptureReportDashboard() =>
+        DiagnosticReportSnapshotFactory.CaptureDashboard(_snapshot, _wasCancelled);
 
     private void Cancel() => _scanCts?.Cancel();
 
