@@ -248,6 +248,8 @@ public sealed class StringsCatalog
     public string ActivityReportAccessDenied => Get("Activity.ReportAccessDenied");
     public string ActivityReportWriteFailed => Get("Activity.ReportWriteFailed");
     public string ActivityReportOverwriteRequired => Get("Activity.ReportOverwriteRequired");
+    public string ReportOverwriteConfirmTitle => Get("Report.OverwriteConfirmTitle");
+    public string ReportOverwriteConfirmMessage => Get("Report.OverwriteConfirmMessage");
 
     public string GetBrowserTitle(BrowserGuide guide) => Get(guide.TitleKey);
     public string GetBrowserMenu(BrowserGuide guide) => Get(guide.MenuKey);

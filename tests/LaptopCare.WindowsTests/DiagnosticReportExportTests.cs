@@ -25,7 +25,7 @@ public sealed class DiagnosticReportExportTests
         var activityStore = new InMemoryActivityStore();
         var boundary = new FakeDiagnosticReportSaveBoundary
         {
-            NextSelection = new DiagnosticReportSaveSelection(@"C:\Temp\diagnostic-report.txt", false),
+            NextSelection = new DiagnosticReportSaveSelection(@"C:\Temp\diagnostic-report.txt"),
         };
         var clock = new FakeClock { UtcNow = FixedTime };
         var dashboard = new DiagnosticReportDashboard(
@@ -59,6 +59,8 @@ public sealed class DiagnosticReportExportTests
         Assert.Equal(1, boundary.ChooseCount);
         Assert.Equal(localization.Current.Get("Report.SaveDialogTitle"), boundary.LastDialogTitle);
         Assert.Equal(localization.Current.Get("Report.SaveDialogFilter"), boundary.LastFilter);
+        Assert.Equal(localization.Current.Get("Report.OverwriteConfirmTitle"), boundary.LastOverwriteConfirmTitle);
+        Assert.Equal(localization.Current.Get("Report.OverwriteConfirmMessage"), boundary.LastOverwriteConfirmMessage);
         Assert.Equal("LaptopCare-diagnostic-20260102-030405.txt", boundary.LastSuggestedFileName);
         var save = Assert.Single(boundary.Saves);
         Assert.Equal(@"C:\Temp\diagnostic-report.txt", save.Selection.FilePath);
@@ -119,7 +121,7 @@ public sealed class DiagnosticReportExportTests
             (DiagnosticReportSaveStatus.Cancelled, "Activity.ReportCancelled"),
         })
         {
-            boundary.NextSelection = new DiagnosticReportSaveSelection(@"C:\Temp\report.txt", false);
+            boundary.NextSelection = new DiagnosticReportSaveSelection(@"C:\Temp\report.txt");
             boundary.NextStatus = status;
             await viewModel.ExportDiagnosticReportAsync();
             Assert.Equal(localization.Current.Get(expectedKey), viewModel.DiagnosticReportStatus);
