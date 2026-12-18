@@ -163,7 +163,12 @@ public sealed class WindowsInstalledSoftwareTests
         Assert.Empty(result.Applications);
         Assert.False(service.IsLoading);
         Assert.True(user64.IsDisposed);
-        Assert.All(user64.Children, key => Assert.True(key.IsDisposed));
+        var first = Assert.Single(user64.Children, key => key.Name == "First");
+        var second = Assert.Single(user64.Children, key => key.Name == "Second");
+        Assert.Equal(1, first.OpenCount);
+        Assert.True(first.IsDisposed);
+        Assert.Equal(0, second.OpenCount);
+        Assert.False(second.IsDisposed);
     }
 
     [Fact]
@@ -233,6 +238,8 @@ public sealed class WindowsInstalledSoftwareTests
 
         public bool IsDisposed { get; private set; }
 
+        public int OpenCount { get; private set; }
+
         public IEnumerable<FakeRegistryKey> Children => _children.Values;
 
         public IEnumerable<FakeRegistryKey> AllDescendants => _children.Values.SelectMany(child => new[] { child }.Concat(child.AllDescendants));
@@ -254,8 +261,16 @@ public sealed class WindowsInstalledSoftwareTests
             return _children.Keys.Concat(ExtraSubKeyNames).ToArray();
         }
 
-        public IInstalledSoftwareRegistryKey? OpenSubKey(string name) =>
-            _children.GetValueOrDefault(name);
+        public IInstalledSoftwareRegistryKey? OpenSubKey(string name)
+        {
+            if (!_children.TryGetValue(name, out var child))
+            {
+                return null;
+            }
+
+            child.OpenCount++;
+            return child;
+        }
 
         public object? GetValue(string name)
         {
