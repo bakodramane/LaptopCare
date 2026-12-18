@@ -79,10 +79,10 @@
   <data name="Action.ReviewDeletedItems.Description" xml:space="preserve"><value>Opens the Recycle Bin. Restoring or emptying items happens in Windows, outside LaptopCare.</value></data>
   <data name="Action.ReviewDeletedItems.Steps" xml:space="preserve"><value>Open the Recycle Bin from the desktop or File Explorer. Right-click an item to restore it, or choose Empty Recycle Bin. Emptying removes items permanently.</value></data>
   <data name="Action.ReviewDeletedItems.Button" xml:space="preserve"><value>Open Recycle Bin</value></data>
-  <data name="Action.OpenInstalledApps.Title" xml:space="preserve"><value>Installed apps</value></data>
-  <data name="Action.OpenInstalledApps.Description" xml:space="preserve"><value>Opens Windows Settings (Installed apps). Removing apps happens in Windows.</value></data>
-  <data name="Action.OpenInstalledApps.Steps" xml:space="preserve"><value>Settings → Apps → Installed apps</value></data>
-  <data name="Action.OpenInstalledApps.Button" xml:space="preserve"><value>Open Installed apps</value></data>
+  <data name="Action.OpenInstalledApps.Title" xml:space="preserve"><value>Uninstall apps in Windows</value></data>
+  <data name="Action.OpenInstalledApps.Description" xml:space="preserve"><value>Opens Windows Settings (Installed apps). Windows lets you choose an app, confirm and run the uninstall. LaptopCare cannot verify that an uninstall completed or measure the space recovered.</value></data>
+  <data name="Action.OpenInstalledApps.Steps" xml:space="preserve"><value>Offline: open Start → Settings → Apps → Installed apps. Select an app, choose Uninstall and follow the Windows prompts. An uninstall usually has no general undo.</value></data>
+  <data name="Action.OpenInstalledApps.Button" xml:space="preserve"><value>Open Windows Installed apps</value></data>
   <data name="Action.OpenStartupApps.Title" xml:space="preserve"><value>Startup apps</value></data>
   <data name="Action.OpenStartupApps.Description" xml:space="preserve"><value>Opens Windows Settings (Startup apps). Turning startup apps on or off happens in Windows.</value></data>
   <data name="Action.OpenStartupApps.Steps" xml:space="preserve"><value>Settings → Apps → Startup</value></data>
@@ -142,7 +142,7 @@
   <data name="Activity.LanguageEnglish" xml:space="preserve"><value>English</value></data>
   <data name="Activity.LanguageFrench" xml:space="preserve"><value>Français</value></data>
   <data name="Activity.HistoryHeading" xml:space="preserve"><value>Activity history</value></data>
-  <data name="Activity.HistoryNote" xml:space="preserve"><value>LaptopCare records which buttons you pressed and the outcome. It does not record file paths, browser history or command lines.</value></data>
+  <data name="Activity.HistoryNote" xml:space="preserve"><value>LaptopCare records which buttons you pressed and the outcome. It does not record file paths, application names, browser history or command lines.</value></data>
   <data name="Activity.ClearHistory" xml:space="preserve"><value>Clear history</value></data>
   <data name="Activity.HistoryCleared" xml:space="preserve"><value>History cleared.</value></data>
   <data name="Activity.HistoryEmpty" xml:space="preserve"><value>No actions recorded yet.</value></data>
@@ -269,6 +269,7 @@
   <data name="Software.SourcesNote" xml:space="preserve"><value>Sources: the 64-bit and 32-bit uninstall registry views for all users and the current user, available to a standard account. This list can miss Store/MSIX apps that do not write these entries, portable apps, drivers and updates; Windows Settings (Installed apps) may show more. Entries without a display name, system components and update entries are not listed.</value></data>
   <data name="Software.SizeNote" xml:space="preserve"><value>Estimated size is the value the installer wrote to the registry (in KB). It is only an estimate: it can leave out shared files or user data and is not guaranteed space you can free. Missing sizes and install dates are shown as Unknown. Dates are shown as written by the installer in YYYYMMDD form.</value></data>
   <data name="Software.ReadOnlyNote" xml:space="preserve"><value>Read-only: LaptopCare does not uninstall apps, write the registry, delete files, request elevation, use the network or record app names in Activity history.</value></data>
+  <data name="Software.UninstallNote" xml:space="preserve"><value>To uninstall an app, use Uninstall apps in Windows above. Windows owns the app list, selection, confirmation and uninstall process. LaptopCare cannot verify that an uninstall completed or measure the space recovered. Registry entries in this list may not match a specific Windows Settings entry by name or scope, so check the app in Windows before you remove it. An uninstall usually has no general undo.</value></data>
   <data name="Software.LoadButton" xml:space="preserve"><value>List installed applications</value></data>
   <data name="Software.CancelButton" xml:space="preserve"><value>Cancel listing</value></data>
   <data name="Software.Loading" xml:space="preserve"><value>Reading installed application entries from the registry…</value></data>

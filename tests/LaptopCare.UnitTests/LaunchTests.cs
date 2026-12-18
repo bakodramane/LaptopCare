@@ -61,6 +61,61 @@ public sealed class LaunchTests
     }
 
     [Fact]
+    public void InstalledAppsHandoff_IsRestrictedToTheFixedWindowsSettingsTarget()
+    {
+        Assert.True(LaunchPolicy.TryResolveAction(MaintenanceActionId.OpenInstalledApps, out var action));
+        Assert.Equal(LaunchTarget.AppsFeaturesSettings, action.Target);
+        Assert.Equal(DestinationKind.WindowsSettings, action.Kind);
+
+        var targets = Enum.GetValues<LaunchTarget>();
+        Assert.Equal(
+            new[]
+            {
+                LaunchTarget.StorageSenseSettings,
+                LaunchTarget.StoragePoliciesSettings,
+                LaunchTarget.AppsFeaturesSettings,
+                LaunchTarget.StartupAppsSettings,
+                LaunchTarget.DiskCleanup,
+                LaunchTarget.RecycleBin,
+                LaunchTarget.TaskManager,
+            },
+            targets);
+        Assert.DoesNotContain(targets, target => target.ToString().Contains("Uninstall", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(Enum.GetNames<MaintenanceActionId>(), name => name.Contains("Uninstall", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData(LaunchStatus.Blocked, ErrorCategory.AccessDenied, ActivityOutcome.Blocked)]
+    [InlineData(LaunchStatus.Blocked, ErrorCategory.InvalidRequest, ActivityOutcome.Blocked)]
+    [InlineData(LaunchStatus.Unavailable, ErrorCategory.NotFound, ActivityOutcome.Unavailable)]
+    [InlineData(LaunchStatus.Failed, ErrorCategory.LaunchFailed, ActivityOutcome.Failed)]
+    [InlineData(LaunchStatus.Failed, ErrorCategory.Cancelled, ActivityOutcome.Failed)]
+    public async Task InstalledAppsHandoff_ReportsStructuredFailureAndOnlyTheFixedTarget(
+        LaunchStatus status,
+        ErrorCategory category,
+        ActivityOutcome expectedOutcome)
+    {
+        var launcher = new FakePlatformLauncher
+        {
+            Handler = (_, _) => Task.FromResult(new LaunchResult(status, category)),
+        };
+        var store = new InMemoryActivityStore();
+        var service = new MaintenanceActionService(launcher, store, new FakeClock());
+
+        var result = await service.InvokeAsync(MaintenanceActionId.OpenInstalledApps);
+
+        Assert.Equal(MaintenanceActionId.OpenInstalledApps, result.ActionId);
+        Assert.Equal(status, result.Launch.Status);
+        Assert.Equal(category, result.Launch.ErrorCategory);
+        Assert.Equal(expectedOutcome, result.Outcome);
+        Assert.Equal(new[] { LaunchTarget.AppsFeaturesSettings }, launcher.Calls);
+        var record = Assert.Single(store.Records);
+        Assert.Equal(MaintenanceActionId.OpenInstalledApps, record.Action);
+        Assert.Equal(expectedOutcome, record.Outcome);
+        Assert.Equal(category, record.ErrorCategory);
+    }
+
+    [Fact]
     public async Task InvokeAsync_EachActionUsesFixedTargetAndRecordsOpenedOutcome()
     {
         foreach (var action in ActionCatalog.All)

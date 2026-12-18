@@ -270,6 +270,15 @@ public sealed class SmokeTests
         Assert.Equal(0, installedSoftwareReader.CallCount);
         Assert.True(viewModel.AppsMemory.ShowSoftwareNotLoaded);
         Assert.False(viewModel.AppsMemory.HasSoftwareResult);
+        var uninstallNote = FindVisualChildByName<TextBlock>(window, "SoftwareUninstallNoteText");
+        Assert.NotNull(uninstallNote);
+        Assert.Equal(localization.Current.SoftwareUninstallNote, uninstallNote!.Text);
+        var installedAppsAction = Assert.Single(
+            viewModel.AppsMemory.Actions,
+            item => item.ActionId == MaintenanceActionId.OpenInstalledApps);
+        Assert.Equal(localization.Current.ActionTitle(MaintenanceActionId.OpenInstalledApps), installedAppsAction.Title);
+        Assert.Equal(localization.Current.ActionDescription(MaintenanceActionId.OpenInstalledApps), installedAppsAction.Description);
+        Assert.Equal(localization.Current.ActionSteps(MaintenanceActionId.OpenInstalledApps), installedAppsAction.StepsText);
         WaitWithDispatcher(viewModel.AppsMemory.LoadInstalledSoftwareAsync(), "installed software");
         Assert.Equal(1, installedSoftwareReader.CallCount);
         Assert.True(viewModel.AppsMemory.HasSoftwareResult);
@@ -317,6 +326,10 @@ public sealed class SmokeTests
         Assert.Equal(localization.Current.SoftwareColumnName, frenchSoftwareGrid!.Columns[0].Header?.ToString());
         Assert.Equal(localization.Current.SoftwareColumnInstalled, frenchSoftwareGrid.Columns[3].Header?.ToString());
         Assert.Equal(2, frenchSoftwareGrid.Items.Count);
+        Assert.Equal(localization.Current.SoftwareUninstallNote, uninstallNote!.Text);
+        Assert.Equal(localization.Current.ActionTitle(MaintenanceActionId.OpenInstalledApps), installedAppsAction.Title);
+        Assert.Equal(localization.Current.ActionDescription(MaintenanceActionId.OpenInstalledApps), installedAppsAction.Description);
+        Assert.Equal(localization.Current.ActionSteps(MaintenanceActionId.OpenInstalledApps), installedAppsAction.StepsText);
         viewModel.SelectedPage = viewModel.Storage;
         PumpDispatcher();
         var grid = FindVisualChildByName<DataGrid>(window, "ResultsGrid");
@@ -363,6 +376,7 @@ public sealed class SmokeTests
         Assert.Equal("ms-settings:storagesense", TrustedTargets.SettingsUri(LaunchTarget.StorageSenseSettings));
         Assert.Equal("ms-settings:storagepolicies", TrustedTargets.SettingsUri(LaunchTarget.StoragePoliciesSettings));
         Assert.Equal("ms-settings:appsfeatures", TrustedTargets.SettingsUri(LaunchTarget.AppsFeaturesSettings));
+        Assert.Null(TrustedTargets.ExecutableFileName(LaunchTarget.AppsFeaturesSettings));
         Assert.Equal("ms-settings:startupapps", TrustedTargets.SettingsUri(LaunchTarget.StartupAppsSettings));
         Assert.Null(TrustedTargets.SettingsUri(LaunchTarget.DiskCleanup));
         Assert.Null(TrustedTargets.SettingsUri(LaunchTarget.RecycleBin));

@@ -166,6 +166,7 @@ public sealed class StringsCatalog
     public string SoftwareSourcesNote => Get("Software.SourcesNote");
     public string SoftwareSizeNote => Get("Software.SizeNote");
     public string SoftwareReadOnlyNote => Get("Software.ReadOnlyNote");
+    public string SoftwareUninstallNote => Get("Software.UninstallNote");
     public string SoftwareLoadButton => Get("Software.LoadButton");
     public string SoftwareCancelButton => Get("Software.CancelButton");
     public string SoftwareLoading => Get("Software.Loading");
