@@ -149,6 +149,14 @@
 
 - Windows tests, fixtures and the WPF STA smoke test cannot run on Linux; they ran in Windows CI. No local or CI test recycles, deletes or modifies user files.
 
+### Phase 6 diagnostic summary export CI
+
+- **Run 50406192562** on code head `0094ed54a45e4d912748d977f5e7cbef8910ccdf` (this branch): **success**.
+  - **Linux job** `155520931038`: restore, Release build and 226 portable tests passed.
+  - **Windows job** `155520930548`: restore, Release build, 226 portable tests, Windows adapter/fixture tests, the new `DiagnosticReportExportTests` fake-save-boundary tests and the WPF STA smoke test (including bound diagnostic explanation/button/status and redacted report checks) passed; self-contained win-x64 publish, ZIP creation and artefact upload succeeded.
+  - **CI artefact:** `laptopcare-win-x64-portable`, 62,114,083 bytes, artefact id `17273514227`, API digest `sha256:5c44563a9a82e506fb20f236e43b5e2031c6cdca47ff6edaecceaf28f38f1219`.
+- Earlier code-head run `50404796092` on `326929a` failed only in new Windows test assertions (French intro wording and expected snapshot state wording); test-only commits `cb1ede0`, `b095a68` and `0094ed5` corrected the smoke-test expectation. No product behaviour changed after `326929a`; run `50406192562` passed both jobs.
+
 ### Native browser cache guidance CI
 
 - **Run 50393047721** on implementation and test head `f40491df927b86d492a9b1e6ff97bc0fdc9cba19` (this branch): **success**.
@@ -246,7 +254,7 @@ Maintainer reviews and merges the Phase 6 diagnostic summary export PR. Then run
 ## Git and persistence
 
 - Feature branch `freebuff/phase6-diagnostic-report-export` is based on `main` (`4a7ce9c`, PR #15 merge); `main` was not changed.
-- This branch's implementation commit and CI result are recorded in the final handover after the branch push. The previous PR #15 branch `freebuff/phase5-browser-cache-guidance` was merged at `4a7ce9c`; CI run `50393047721` passed on Linux and Windows. The previous PR #14 branch `freebuff/phase4-explorer-async-hardening` was merged at `eef38c1`; CI run `50380141756` passed on Linux and Windows. The previous PR #13 branch `freebuff/phase4-explorer-handoff` was merged at `1e13436`; CI run `50370398428` passed on Linux and Windows. The previous PR #12 branch `freebuff/phase4-recycling-execution-design` was merged at `8968eaf`; CI run `50362199206` passed on Linux and Windows.
+- This branch's implementation commit is `326929a01fda7382e172a8ecfaea4405b28b48b8` (`Add redacted local diagnostic summary export for Phase 6`); test-only expectation fixes are `cb1ede04b68291bc55e575fdb7081069ee9b62f5`, `b095a6870258a09b60480d8cd3db29e37c60141d` and `0094ed54a45e4d912748d977f5e7cbef8910ccdf`. CI run `50406192562` on `0094ed5` passed on Linux and Windows. The final documentation commit changes only documentation; CI on the final branch head is checked and reported in the handover. The previous PR #15 branch `freebuff/phase5-browser-cache-guidance` was merged at `4a7ce9c`; CI run `50393047721` passed on Linux and Windows. The previous PR #14 branch `freebuff/phase4-explorer-async-hardening` was merged at `eef38c1`; CI run `50380141756` passed on Linux and Windows. The previous PR #13 branch `freebuff/phase4-explorer-handoff` was merged at `1e13436`; CI run `50370398428` passed on Linux and Windows. The previous PR #12 branch `freebuff/phase4-recycling-execution-design` was merged at `8968eaf`; CI run `50362199206` passed on Linux and Windows.
 - The previous PR #11 branch `freebuff/duplicate-discovery-partial-read-hardening` was merged at `eec86ea`; its code run `50350353040` passed on Linux and Windows.
 - Local `artifacts/` is ignored by Git; CI uploads the portable ZIP as an artefact.
 
