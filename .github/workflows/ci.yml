@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-      - freebuff/phase6-package-allowlist
+      - freebuff/phase6-windows-installer
   pull_request:
 
 permissions:
@@ -33,7 +33,7 @@ jobs:
         run: dotnet test tests/LaptopCare.UnitTests/LaptopCare.UnitTests.csproj --configuration Release --no-build --logger "console;verbosity=normal"
 
   windows:
-    name: Windows build, tests and portable package
+    name: Windows build, tests, portable package and installer
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -121,5 +121,74 @@ jobs:
           path: |
             artifacts/LaptopCare-win-x64-portable.zip
             artifacts/LaptopCare-win-x64-portable.zip.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Install pinned Inno Setup with checksum and signature verification
+        shell: pwsh
+        run: |
+          try {
+            & ./packaging/install-inno-setup.ps1 -InstallDir "$env:RUNNER_TEMP\inno-setup-7.1.1"
+          } catch {
+            Write-Output "::error title=Inno Setup install failed::$($_.Exception.Message)"
+            throw
+          }
+
+      - name: Build per-user installer from verified staged payload
+        shell: pwsh
+        run: |
+          try {
+            $manifest = Get-Content -Raw "artifacts/portable-package/package-manifest.json" | ConvertFrom-Json
+            $stage = (Resolve-Path "artifacts/portable-package").Path
+            $output = (Resolve-Path "artifacts").Path
+            $iscc = Join-Path $env:RUNNER_TEMP "inno-setup-7.1.1\ISCC.exe"
+            if (-not (Test-Path -LiteralPath $iscc)) { throw "ISCC.exe was not found: $iscc" }
+            & $iscc /Qp "/DStageDir=$stage" "/DOutputDir=$output" "/DAppVersion=$($manifest.version)" "packaging\installer.iss"
+            if ($LASTEXITCODE -ne 0) { throw "Installer build failed with exit code $LASTEXITCODE." }
+            if (-not (Test-Path -LiteralPath "artifacts/LaptopCare-win-x64-setup.exe")) { throw "Installer output was not created." }
+          } catch {
+            Write-Output "::error title=Installer build failed::$($_.Exception.Message)"
+            throw
+          }
+
+      - name: Create and verify installer checksum
+        shell: pwsh
+        run: |
+          try {
+            $tool = "tools/LaptopCare.PackageTool/LaptopCare.PackageTool.csproj"
+            & dotnet run --project $tool --configuration Release --no-build -- installer-checksum `
+              --installer "artifacts/LaptopCare-win-x64-setup.exe" `
+              --output-dir "artifacts"
+            if ($LASTEXITCODE -ne 0) { throw "Installer checksum creation failed." }
+            & dotnet run --project $tool --configuration Release --no-build -- verify-installer `
+              --installer "artifacts/LaptopCare-win-x64-setup.exe" `
+              --checksum-file "artifacts/LaptopCare-win-x64-setup.exe.sha256"
+            if ($LASTEXITCODE -ne 0) { throw "Installer checksum verification failed." }
+          } catch {
+            Write-Output "::error title=Installer checksum failed::$($_.Exception.Message)"
+            throw
+          }
+
+      - name: Test installer install, upgrade, running-app handling and uninstall
+        shell: pwsh
+        run: |
+          try {
+            & ./packaging/test-installer.ps1 `
+              -InstallerPath "artifacts/LaptopCare-win-x64-setup.exe" `
+              -PackageToolProject "tools/LaptopCare.PackageTool/LaptopCare.PackageTool.csproj" `
+              -ReportPath "artifacts/installer-validation.txt"
+          } catch {
+            Write-Output "::error title=Installer validation failed::$($_.Exception.Message)"
+            throw
+          }
+
+      - name: Upload installer artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: laptopcare-win-x64-installer
+          path: |
+            artifacts/LaptopCare-win-x64-setup.exe
+            artifacts/LaptopCare-win-x64-setup.exe.sha256
+            artifacts/installer-validation.txt
           if-no-files-found: error
           retention-days: 14

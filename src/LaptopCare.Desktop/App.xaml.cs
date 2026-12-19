@@ -12,7 +12,12 @@ namespace LaptopCare.Desktop;
 
 public partial class App : System.Windows.Application
 {
+    // The installer and uninstaller check this named mutex before changing files.
+    // The name must match AppMutex in packaging/installer.iss.
+    public const string InstanceMutexName = "LaptopCare.AppMutex";
+
     private MainViewModel? _mainViewModel;
+    private Mutex? _instanceMutex;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -21,6 +26,16 @@ public partial class App : System.Windows.Application
 
         try
         {
+            try
+            {
+                _instanceMutex = new Mutex(initiallyOwned: false, name: InstanceMutexName);
+            }
+            catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
+            {
+                // Installer detection is best effort; startup must not fail because of it.
+                _instanceMutex = null;
+            }
+
             var dataDirectory = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "LaptopCare");
@@ -95,6 +110,8 @@ public partial class App : System.Windows.Application
     protected override void OnExit(ExitEventArgs e)
     {
         _mainViewModel?.Dispose();
+        _instanceMutex?.Dispose();
+        _instanceMutex = null;
         base.OnExit(e);
     }
 }
