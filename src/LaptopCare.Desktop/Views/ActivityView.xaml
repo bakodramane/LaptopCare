@@ -26,6 +26,34 @@
 
     <Border Style="{StaticResource Card}">
       <StackPanel>
+        <TextBlock x:Name="ShortcutsHeadingText"
+                   Text="{Binding T.ShortcutsHeading}"
+                   Style="{StaticResource SectionHeading}" />
+        <TextBlock x:Name="ShortcutsNextPageText"
+                   Text="{Binding T.ShortcutsNextPage}"
+                   Style="{StaticResource BodyText}"
+                   Margin="0,2,0,2" />
+        <TextBlock x:Name="ShortcutsPreviousPageText"
+                   Text="{Binding T.ShortcutsPreviousPage}"
+                   Style="{StaticResource BodyText}"
+                   Margin="0,2,0,2" />
+        <TextBlock x:Name="ShortcutsToggleFocusText"
+                   Text="{Binding T.ShortcutsToggleFocus}"
+                   Style="{StaticResource BodyText}"
+                   Margin="0,2,0,2" />
+        <TextBlock x:Name="ShortcutsCancelOperationText"
+                   Text="{Binding T.ShortcutsCancelOperation}"
+                   Style="{StaticResource BodyText}"
+                   Margin="0,2,0,2" />
+        <TextBlock x:Name="ShortcutsNoteText"
+                   Text="{Binding T.ShortcutsNote}"
+                   Style="{StaticResource SmallText}"
+                   Margin="0,6,0,0" />
+      </StackPanel>
+    </Border>
+
+    <Border Style="{StaticResource Card}">
+      <StackPanel>
         <TextBlock Text="{Binding T.ActivityDiagnosticHeading}" Style="{StaticResource SectionHeading}" />
         <TextBlock x:Name="DiagnosticReportIntroText"
                    Text="{Binding DiagnosticReportIntro}"

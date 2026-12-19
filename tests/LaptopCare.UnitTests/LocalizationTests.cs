@@ -20,7 +20,7 @@ public sealed class LocalizationTests
     private static readonly string[] KeyPrefixes =
     [
         "App.", "Nav.", "Common.", "Home.", "Error.", "Action.", "Storage.", "Folder.",
-        "AppsMemory.", "Software.", "Browsers.", "Activity.", "Outcome.",
+        "AppsMemory.", "Software.", "Browsers.", "Activity.", "Shortcuts.", "Outcome.",
     ];
 
     [Fact]

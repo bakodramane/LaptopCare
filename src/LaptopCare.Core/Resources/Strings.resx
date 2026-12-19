@@ -169,6 +169,12 @@
   <data name="Activity.RetentionSettingsFailed" xml:space="preserve"><value>The history retention preference could not be saved. History was not changed. Check that the settings file is available, then try again.</value></data>
   <data name="Activity.RetentionHistoryFailed" xml:space="preserve"><value>The history retention preference was saved, but older history could not be removed. Existing history was kept. Check that the history file is available, then try again.</value></data>
   <data name="Activity.SettingsNote" xml:space="preserve"><value>Settings and history stay on this PC in the current user's app data folder.</value></data>
+  <data name="Shortcuts.Heading" xml:space="preserve"><value>Keyboard shortcuts</value></data>
+  <data name="Shortcuts.NextPage" xml:space="preserve"><value>Ctrl+Page Down: next page</value></data>
+  <data name="Shortcuts.PreviousPage" xml:space="preserve"><value>Ctrl+Page Up: previous page</value></data>
+  <data name="Shortcuts.ToggleFocus" xml:space="preserve"><value>F6: move focus between navigation and page content</value></data>
+  <data name="Shortcuts.CancelOperation" xml:space="preserve"><value>Esc: cancel the active read-only operation (Quick Scan, folder scan, duplicate search, proposal check or app listing)</value></data>
+  <data name="Shortcuts.Note" xml:space="preserve"><value>These shortcuts only navigate, move focus or cancel an operation that is already running. They never start a scan, change settings, clear history or open a tool. Esc does nothing when no operation is running and does not close LaptopCare. Tab, Shift+Tab, Ctrl+C, Ctrl+V and other standard editing keys keep their usual behaviour.</value></data>
   <data name="Outcome.OpenedSettings" xml:space="preserve"><value>Opened Windows Settings</value></data>
   <data name="Outcome.OpenedTool" xml:space="preserve"><value>Opened a Windows tool</value></data>
   <data name="Outcome.OpenedFolder" xml:space="preserve"><value>Opened a Windows folder</value></data>

@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using LaptopCare.Core.Localization;
 
 namespace LaptopCare.Desktop.ViewModels;
@@ -20,6 +21,12 @@ public abstract class PageViewModel : ObservableObject, IDisposable
     public abstract string NavTitleKey { get; }
 
     public string NavTitle => T.Get(NavTitleKey);
+
+    /// <summary>
+    /// The existing cancel command for an active read-only operation on this page,
+    /// or null when no operation can be cancelled. Shortcuts reuse this command.
+    /// </summary>
+    public virtual ICommand? ActiveCancellationCommand => null;
 
     protected bool IsDisposed => _disposed;
 

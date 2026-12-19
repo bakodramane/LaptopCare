@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using LaptopCare.Application.Abstractions;
@@ -81,6 +82,8 @@ public sealed class AppsMemoryViewModel : PageViewModel
     public AsyncRelayCommand LoadSoftwareCommand { get; }
 
     public RelayCommand CancelSoftwareCommand { get; }
+
+    public override ICommand? ActiveCancellationCommand => CancelSoftwareCommand;
 
     public PointCollection TrendPoints
     {

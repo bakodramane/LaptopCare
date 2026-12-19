@@ -11,6 +11,11 @@
         Foreground="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}"
         FontFamily="Segoe UI"
         FontSize="14">
+  <Window.InputBindings>
+    <KeyBinding Key="PageDown" Modifiers="Control" Command="{Binding NextPageCommand}" />
+    <KeyBinding Key="PageUp" Modifiers="Control" Command="{Binding PreviousPageCommand}" />
+    <KeyBinding Key="Escape" Command="{Binding CancelActiveOperationCommand}" />
+  </Window.InputBindings>
   <Grid>
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="200" />
@@ -32,7 +37,8 @@
                    Text="{Binding T.AppFooterNote}"
                    Style="{StaticResource SmallText}"
                    Margin="4,12,4,4" />
-        <ListBox ItemsSource="{Binding Pages}"
+        <ListBox x:Name="NavList"
+                 ItemsSource="{Binding Pages}"
                  SelectedItem="{Binding SelectedPage, Mode=TwoWay}"
                  DisplayMemberPath="NavTitle"
                  AutomationProperties.Name="{Binding T.AppTitle}"
@@ -43,7 +49,8 @@
       </DockPanel>
     </Border>
 
-    <ScrollViewer Grid.Column="1"
+    <ScrollViewer x:Name="ContentScroller"
+                  Grid.Column="1"
                   VerticalScrollBarVisibility="Auto"
                   HorizontalScrollBarVisibility="Disabled"
                   Padding="24,16,24,24"

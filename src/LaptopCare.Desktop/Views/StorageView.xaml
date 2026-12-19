@@ -57,7 +57,8 @@
                    Style="{StaticResource SmallText}"
                    FontWeight="SemiBold"
                    Margin="0,8,0,2" />
-        <TextBox Text="{Binding ExclusionsText, UpdateSourceTrigger=PropertyChanged}"
+        <TextBox x:Name="ExclusionsTextBox"
+                 Text="{Binding ExclusionsText, UpdateSourceTrigger=PropertyChanged}"
                  AcceptsReturn="True"
                  TextWrapping="Wrap"
                  MinHeight="56"
