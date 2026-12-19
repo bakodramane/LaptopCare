@@ -73,15 +73,21 @@ public sealed class ActivityViewModel : PageViewModel
     private readonly Func<DiagnosticReportSoftware?> _captureSoftware;
     private readonly List<LanguageOption> _languageOptions;
     private readonly List<ActivityRetentionOption> _retentionOptions;
+    private readonly SemaphoreSlim _settingsGate = new(1, 1);
     private LanguageOption _selectedLanguage;
     private ActivityRetentionOption _selectedRetention;
     private int? _activityRetentionDays;
+    private string _persistedLanguage;
     private IReadOnlyList<ActivityRecord> _records = [];
     private DiagnosticReportDataState _activityLoadState = DiagnosticReportDataState.NotCollected;
     private bool _suppressLanguageChange;
     private bool _suppressRetentionChange;
-    private bool _isChangingRetention;
+    private int _loadVersion;
+    private int _historyVersion;
+    private int _languageRequestVersion;
+    private int _retentionRequestVersion;
     private string? _statusKey;
+    private string? _languageStatusKey;
     private string? _reportStatusKey;
     private string? _retentionStatusKey;
     private bool _isExportingReport;
@@ -106,6 +112,7 @@ public sealed class ActivityViewModel : PageViewModel
         _captureScan = captureScan;
         _captureDuplicates = captureDuplicates;
         _captureSoftware = captureSoftware;
+        _persistedLanguage = SupportedLanguage.NormalizePreference(localization.Preference);
         _languageOptions =
         [
             new LanguageOption(SupportedLanguage.Auto, t => t.ActivityLanguageSystem, localization),
@@ -175,6 +182,9 @@ public sealed class ActivityViewModel : PageViewModel
 
     public string StatusMessage => _statusKey is null ? string.Empty : T.Get(_statusKey);
 
+    public string LanguageStatus =>
+        _languageStatusKey is null ? string.Empty : T.Get(_languageStatusKey);
+
     public string RetentionExplanation => T.Get("Activity.RetentionExplanation");
 
     public string RetentionStatus =>
@@ -193,28 +203,51 @@ public sealed class ActivityViewModel : PageViewModel
 
     public async Task LoadAsync()
     {
+        var loadVersion = ++_loadVersion;
+        var historyVersion = ++_historyVersion;
         try
         {
-            var settings = await _settingsStore.LoadAsync(CancellationToken.None);
-            _activityRetentionDays = ActivityRetentionPolicy.NormalizeAgeDays(settings.ActivityRetentionDays);
-            SelectRetentionOption(_activityRetentionDays);
+            await _settingsGate.WaitAsync();
+            try
+            {
+                var settings = await _settingsStore.LoadAsync(CancellationToken.None);
+                if (loadVersion == _loadVersion && !IsDisposed)
+                {
+                    var normalized = settings.Normalized();
+                    _activityRetentionDays = normalized.ActivityRetentionDays;
+                    _persistedLanguage = normalized.Language;
+                    SelectRetentionOption(_activityRetentionDays);
+                }
+            }
+            finally
+            {
+                _settingsGate.Release();
+            }
         }
         catch (Exception)
         {
             // Keep the existing selection; a settings read failure must not clear history.
         }
 
+        IReadOnlyList<ActivityRecord> records;
+        var loadState = DiagnosticReportDataState.Available;
         try
         {
-            _records = await _activityStore.LoadAsync(CancellationToken.None);
-            _activityLoadState = DiagnosticReportDataState.Available;
+            records = await _activityStore.LoadAsync(CancellationToken.None);
         }
         catch (Exception)
         {
-            _records = [];
-            _activityLoadState = DiagnosticReportDataState.Failed;
+            records = [];
+            loadState = DiagnosticReportDataState.Failed;
         }
 
+        if (loadVersion != _loadVersion || historyVersion != _historyVersion || IsDisposed)
+        {
+            return;
+        }
+
+        _records = records;
+        _activityLoadState = loadState;
         RebuildEntries();
     }
 
@@ -290,6 +323,10 @@ public sealed class ActivityViewModel : PageViewModel
 
     private async Task ChangeLanguageAsync(LanguageOption option)
     {
+        var requestVersion = ++_languageRequestVersion;
+        ++_loadVersion;
+        _languageStatusKey = null;
+        OnPropertyChanged(nameof(LanguageStatus));
         _suppressLanguageChange = true;
         try
         {
@@ -300,69 +337,136 @@ public sealed class ActivityViewModel : PageViewModel
             _suppressLanguageChange = false;
         }
 
+        await _settingsGate.WaitAsync();
         try
         {
-            await _settingsStore.SaveAsync(
-                new AppSettings(AppSettings.CurrentSchemaVersion, option.Preference, _activityRetentionDays),
-                CancellationToken.None);
+            if (IsDisposed)
+            {
+                return;
+            }
+
+            var requestedLanguage = SupportedLanguage.NormalizePreference(option.Preference);
+            var settings = new AppSettings(
+                AppSettings.CurrentSchemaVersion,
+                requestedLanguage,
+                _activityRetentionDays);
+            try
+            {
+                await _settingsStore.SaveAsync(settings, CancellationToken.None);
+                UpdatePersistedLanguage(requestedLanguage);
+            }
+            catch (Exception)
+            {
+                // Keep the immediate in-session switch, but never show it as persisted.
+                if (requestVersion == _languageRequestVersion &&
+                    !IsDisposed &&
+                    !string.Equals(
+                        SupportedLanguage.NormalizePreference(Localization.Preference),
+                        _persistedLanguage,
+                        StringComparison.Ordinal))
+                {
+                    _languageStatusKey = "Activity.LanguageSaveFailed";
+                    OnPropertyChanged(nameof(LanguageStatus));
+                }
+            }
         }
-        catch (Exception)
+        finally
         {
-            // A failed settings write must not break the language switch in this session.
+            _settingsGate.Release();
         }
     }
 
     private async Task ChangeRetentionAsync(ActivityRetentionOption option)
     {
-        if (_isChangingRetention || IsDisposed)
-        {
-            SelectRetentionOption(_activityRetentionDays);
-            return;
-        }
-
-        _isChangingRetention = true;
-        var previousDays = _activityRetentionDays;
-        var requestedDays = ActivityRetentionPolicy.NormalizeAgeDays(option.Days);
+        var requestVersion = ++_retentionRequestVersion;
+        ++_loadVersion;
         _retentionStatusKey = null;
         OnPropertyChanged(nameof(RetentionStatus));
+        await _settingsGate.WaitAsync();
         try
         {
+            if (IsDisposed)
+            {
+                return;
+            }
+
+            var requestedDays = ActivityRetentionPolicy.NormalizeAgeDays(option.Days);
+            var language = SupportedLanguage.NormalizePreference(Localization.Preference);
+            var settings = new AppSettings(
+                AppSettings.CurrentSchemaVersion,
+                language,
+                requestedDays);
             try
             {
-                await _settingsStore.SaveAsync(
-                    new AppSettings(
-                        AppSettings.CurrentSchemaVersion,
-                        Localization.Preference,
-                        requestedDays),
-                    CancellationToken.None);
+                await _settingsStore.SaveAsync(settings, CancellationToken.None);
             }
             catch (Exception)
             {
-                _activityRetentionDays = previousDays;
-                SelectRetentionOption(previousDays);
-                _retentionStatusKey = "Activity.RetentionSettingsFailed";
+                if (requestVersion == _retentionRequestVersion && !IsDisposed)
+                {
+                    SelectRetentionOption(_activityRetentionDays);
+                    _retentionStatusKey = "Activity.RetentionSettingsFailed";
+                    OnPropertyChanged(nameof(RetentionStatus));
+                }
+
                 return;
             }
 
             _activityRetentionDays = requestedDays;
+            UpdatePersistedLanguage(language);
+            if (IsDisposed)
+            {
+                return;
+            }
+
+            var historyVersion = _historyVersion;
             try
             {
                 var retained = await _activityStore.ApplyRetentionAsync(requestedDays, CancellationToken.None);
+                if (IsDisposed || historyVersion != _historyVersion)
+                {
+                    return;
+                }
+
                 _records = retained;
                 _activityLoadState = DiagnosticReportDataState.Available;
                 RebuildEntries();
-                _retentionStatusKey = "Activity.RetentionSaved";
+                if (requestVersion == _retentionRequestVersion)
+                {
+                    _retentionStatusKey = "Activity.RetentionSaved";
+                    OnPropertyChanged(nameof(RetentionStatus));
+                }
             }
             catch (Exception)
             {
                 // Keep the current displayed history and never claim success after a failed prune.
-                _retentionStatusKey = "Activity.RetentionHistoryFailed";
+                if (requestVersion == _retentionRequestVersion &&
+                    historyVersion == _historyVersion &&
+                    !IsDisposed)
+                {
+                    _retentionStatusKey = "Activity.RetentionHistoryFailed";
+                    OnPropertyChanged(nameof(RetentionStatus));
+                }
             }
         }
         finally
         {
-            _isChangingRetention = false;
-            OnPropertyChanged(nameof(RetentionStatus));
+            _settingsGate.Release();
+        }
+    }
+
+    private void UpdatePersistedLanguage(string language)
+    {
+        _persistedLanguage = SupportedLanguage.NormalizePreference(language);
+        if (!IsDisposed &&
+            _languageStatusKey is not null &&
+            string.Equals(
+                SupportedLanguage.NormalizePreference(Localization.Preference),
+                _persistedLanguage,
+                StringComparison.Ordinal))
+        {
+            _languageStatusKey = null;
+            OnPropertyChanged(nameof(LanguageStatus));
         }
     }
 
@@ -389,9 +493,16 @@ public sealed class ActivityViewModel : PageViewModel
 
     private async Task ClearHistoryAsync()
     {
+        var clearVersion = ++_historyVersion;
+        ++_loadVersion;
         try
         {
             await _activityStore.ClearAsync(CancellationToken.None);
+            if (IsDisposed || clearVersion != _historyVersion)
+            {
+                return;
+            }
+
             _records = [];
             _activityLoadState = DiagnosticReportDataState.Available;
             RebuildEntries();
@@ -428,6 +539,7 @@ public sealed class ActivityViewModel : PageViewModel
     {
         RebuildEntries();
         OnPropertyChanged(nameof(StatusMessage));
+        OnPropertyChanged(nameof(LanguageStatus));
         OnPropertyChanged(nameof(RetentionExplanation));
         OnPropertyChanged(nameof(RetentionStatus));
         OnPropertyChanged(nameof(DiagnosticReportIntro));

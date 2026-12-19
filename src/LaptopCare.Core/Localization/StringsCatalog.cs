@@ -234,6 +234,7 @@ public sealed class StringsCatalog
     public string ActivityLanguageSystem => Get("Activity.LanguageSystem");
     public string ActivityLanguageEnglish => Get("Activity.LanguageEnglish");
     public string ActivityLanguageFrench => Get("Activity.LanguageFrench");
+    public string ActivityLanguageSaveFailed => Get("Activity.LanguageSaveFailed");
     public string ActivityHistoryHeading => Get("Activity.HistoryHeading");
     public string ActivityHistoryNote => Get("Activity.HistoryNote");
     public string ActivityClearHistory => Get("Activity.ClearHistory");

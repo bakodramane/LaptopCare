@@ -16,6 +16,11 @@
                   HorizontalAlignment="Left"
                   AutomationProperties.Name="{Binding T.ActivityLanguageLabel}" />
         <TextBlock Text="{Binding T.ActivitySettingsNote}" Style="{StaticResource SmallText}" Margin="0,8,0,0" />
+        <TextBlock x:Name="LanguageStatusText"
+                   Text="{Binding LanguageStatus}"
+                   Style="{StaticResource BodyText}"
+                   TextWrapping="Wrap"
+                   Margin="0,6,0,0" />
       </StackPanel>
     </Border>
 
