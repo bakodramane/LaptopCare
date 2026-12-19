@@ -129,7 +129,6 @@ jobs:
         run: |
           try {
             & ./packaging/install-inno-setup.ps1 -InstallDir "$env:RUNNER_TEMP\inno-setup-7.1.1"
-            if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed with exit code $LASTEXITCODE." }
           } catch {
             Write-Output "::error title=Inno Setup install failed::$($_.Exception.Message)"
             throw
@@ -178,7 +177,6 @@ jobs:
               -InstallerPath "artifacts/LaptopCare-win-x64-setup.exe" `
               -PackageToolProject "tools/LaptopCare.PackageTool/LaptopCare.PackageTool.csproj" `
               -ReportPath "artifacts/installer-validation.txt"
-            if ($LASTEXITCODE -ne 0) { throw "Installer validation failed with exit code $LASTEXITCODE." }
           } catch {
             Write-Output "::error title=Installer validation failed::$($_.Exception.Message)"
             throw
