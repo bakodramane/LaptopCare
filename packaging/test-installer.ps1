@@ -17,7 +17,7 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 if (-not $InstallerPath) {
     $InstallerPath = Join-Path $repoRoot 'artifacts\LaptopCare-win-x64-setup.exe'
 }
-if (-not $PackageToolProject) {
+if (-not $PackageToolDll -and -not $PackageToolProject) {
     $PackageToolProject = Join-Path $repoRoot 'tools\LaptopCare.PackageTool\LaptopCare.PackageTool.csproj'
 }
 if (-not $ReportPath) {
@@ -29,7 +29,12 @@ if (-not $AppVersion) {
     $AppVersion = $manifest.version
 }
 $InstallerPath = (Resolve-Path -LiteralPath $InstallerPath).Path
-$PackageToolProject = (Resolve-Path -LiteralPath $PackageToolProject).Path
+if (-not $PackageToolDll) {
+    $PackageToolProject = (Resolve-Path -LiteralPath $PackageToolProject).Path
+}
+else {
+    $PackageToolDll = (Resolve-Path -LiteralPath $PackageToolDll).Path
+}
 $reportDirectory = Split-Path -Parent $ReportPath
 if ($reportDirectory) {
     New-Item -ItemType Directory -Force -Path $reportDirectory | Out-Null
