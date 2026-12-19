@@ -18,6 +18,16 @@ $ProgressPreference = 'SilentlyContinue'
 $exitCode = 1
 
 try {
+    $missingEnvironment = @()
+    foreach ($variableName in @('USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'USERNAME')) {
+        if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($variableName))) {
+            $missingEnvironment += $variableName
+        }
+    }
+    if ($missingEnvironment.Count -gt 0) {
+        throw "Required profile environment variables are empty: $($missingEnvironment -join ', ')."
+    }
+
     $parameters = @{
         InstallerPath       = $InstallerPath
         PackageToolDll      = $PackageToolDll
@@ -40,6 +50,10 @@ try {
 catch {
     $message = $_.Exception.Message
     Add-Content -LiteralPath $OutputPath -Value "ERROR: $message" -Encoding utf8
+    if ($_.InvocationInfo) {
+        $position = ($_.InvocationInfo.PositionMessage -replace "`r?`n", ' ')
+        Add-Content -LiteralPath $OutputPath -Value "POSITION: $position" -Encoding utf8
+    }
     $exitCode = 1
 }
 
