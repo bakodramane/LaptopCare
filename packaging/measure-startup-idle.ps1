@@ -452,6 +452,9 @@ if ($null -ne $parsedReport -and (Get-NotNullValue $parsedReport 'measurementSta
     $cpuComparison = Get-NotNullValue $comparisons 'averageIdleCpuPercent'
     $completedCount = if ($null -ne $startup) { Get-NotNullValue $startup 'count' } else { 0 }
     $memoryMedianMiB = if ($null -ne $memory) { [double](Get-NotNullValue $memory 'median') / (1024.0 * 1024.0) } else { $null }
+    $sampleDetails = @(foreach ($sample in @(Get-NotNullValue $parsedReport 'samples')) {
+        "$((Get-NotNullValue $sample 'sampleIndex')):$((Get-NotNullValue $sample 'launchKind')):$((Get-NotNullValue $sample 'outcome')):startupMs=$(Format-InvariantNumber (Get-NotNullValue $sample 'startupMilliseconds')):memBytes=$(Get-NotNullValue $sample 'settledPrivateMemoryBytes'):cpuPct=$(Format-InvariantNumber (Get-NotNullValue $sample 'averageIdleCpuPercent'))"
+    }) -join ' | '
     $noticeParts = @(
         "Status=$(Get-NotNullValue $parsedReport 'measurementStatus')",
         "failureCode=$(Get-NotNullValue $parsedReport 'failureCode')",
@@ -476,7 +479,8 @@ if ($null -ne $parsedReport -and (Get-NotNullValue $parsedReport 'measurementSta
         "documentedTargetConfiguration=$(Get-NotNullValue $observations 'runnerIsDocumentedTargetConfiguration')",
         "startupComparison=$(Get-NotNullValue $startupComparison 'comparison')",
         "memoryComparison=$(Get-NotNullValue $memoryComparison 'comparison')",
-        "cpuComparison=$(Get-NotNullValue $cpuComparison 'comparison')"
+        "cpuComparison=$(Get-NotNullValue $cpuComparison 'comparison')",
+        "samplesDetail=$sampleDetails"
     )
     $notice = Protect-MeasurementText -Text ($noticeParts -join '; ')
     Write-Output "::notice title=Startup and idle measurement summary::$notice"
