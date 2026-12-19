@@ -157,6 +157,16 @@
   <data name="Activity.ClearHistory" xml:space="preserve"><value>Effacer l’historique</value></data>
   <data name="Activity.HistoryCleared" xml:space="preserve"><value>Historique effacé.</value></data>
   <data name="Activity.HistoryEmpty" xml:space="preserve"><value>Aucune action enregistrée pour le moment.</value></data>
+  <data name="Activity.HistoryCountFormat" xml:space="preserve"><value>Entrées affichées : {0}</value></data>
+  <data name="Activity.RetentionLabel" xml:space="preserve"><value>Conservation de l’historique</value></data>
+  <data name="Activity.RetentionDefault" xml:space="preserve"><value>Conserver jusqu’à 200 entrées (par défaut)</value></data>
+  <data name="Activity.Retention7Days" xml:space="preserve"><value>7 jours</value></data>
+  <data name="Activity.Retention30Days" xml:space="preserve"><value>30 jours</value></data>
+  <data name="Activity.Retention90Days" xml:space="preserve"><value>90 jours</value></data>
+  <data name="Activity.RetentionExplanation" xml:space="preserve"><value>LaptopCare conserve au maximum 200 entrées d’historique. Une limite d’âge supprime les entrées d’historique LaptopCare plus anciennes que 7, 30 ou 90 jours. Réduire la conservation supprime définitivement les entrées d’historique LaptopCare plus anciennes ; cela n’annule, ne répète et ne modifie aucune action de maintenance ni aucun autre fichier.</value></data>
+  <data name="Activity.RetentionSaved" xml:space="preserve"><value>Conservation de l’historique enregistrée. Les entrées d’historique LaptopCare plus anciennes ont été supprimées si nécessaire.</value></data>
+  <data name="Activity.RetentionSettingsFailed" xml:space="preserve"><value>La préférence de conservation de l’historique n’a pas pu être enregistrée. L’historique n’a pas été modifié. Vérifiez que le fichier de paramètres est disponible, puis réessayez.</value></data>
+  <data name="Activity.RetentionHistoryFailed" xml:space="preserve"><value>La préférence de conservation de l’historique a été enregistrée, mais les entrées plus anciennes n’ont pas pu être supprimées. L’historique existant a été conservé. Vérifiez que le fichier d’historique est disponible, puis réessayez.</value></data>
   <data name="Activity.SettingsNote" xml:space="preserve"><value>Les paramètres et l’historique restent sur cet ordinateur, dans le dossier de données d’application de l’utilisateur actuel.</value></data>
   <data name="Outcome.OpenedSettings" xml:space="preserve"><value>Paramètres Windows ouverts</value></data>
   <data name="Outcome.OpenedTool" xml:space="preserve"><value>Outil Windows ouvert</value></data>

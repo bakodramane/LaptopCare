@@ -1,24 +1,31 @@
 using LaptopCare.Application.Abstractions;
 using LaptopCare.Application.Models;
 using LaptopCare.Core.Activity;
-using LaptopCare.Core.Actions;
 
 namespace LaptopCare.Application.Persistence;
 
 /// <summary>
 /// Bounded JSON activity log. Corrupt or unreadable files fall back to an empty log;
-/// entries are kept newest-last and the oldest entries are dropped when the bound is reached.
+/// entries are kept newest-last, malformed records are discarded, age retention uses
+/// the injected UTC clock, and the oldest entries are dropped when the record bound
+/// is reached. Writes reuse the atomic JSON persistence.
 /// </summary>
 public sealed class JsonActivityStore : IActivityStore
 {
-    public const int DefaultMaxEntries = 200;
+    public const int DefaultMaxEntries = ActivityRetentionPolicy.DefaultMaxEntries;
     public const int CurrentSchemaVersion = 1;
 
     private readonly string _filePath;
+    private readonly IClock _clock;
     private readonly int _maxEntries;
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private int? _retentionDays;
 
-    public JsonActivityStore(string filePath, int maxEntries = DefaultMaxEntries)
+    public JsonActivityStore(
+        string filePath,
+        IClock? clock = null,
+        int? retentionDays = null,
+        int maxEntries = DefaultMaxEntries)
     {
         if (string.IsNullOrWhiteSpace(filePath))
         {
@@ -31,6 +38,8 @@ public sealed class JsonActivityStore : IActivityStore
         }
 
         _filePath = filePath;
+        _clock = clock ?? new SystemClock();
+        _retentionDays = ActivityRetentionPolicy.NormalizeAgeDays(retentionDays);
         _maxEntries = maxEntries;
     }
 
@@ -39,7 +48,8 @@ public sealed class JsonActivityStore : IActivityStore
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            return await ReadEntriesAsync(cancellationToken).ConfigureAwait(false);
+            var entries = await ReadAllEntriesAsync(cancellationToken).ConfigureAwait(false);
+            return ActivityRetentionPolicy.Apply(entries, _clock.UtcNow, _retentionDays, _maxEntries);
         }
         finally
         {
@@ -53,18 +63,39 @@ public sealed class JsonActivityStore : IActivityStore
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var entries = await ReadEntriesAsync(cancellationToken).ConfigureAwait(false);
+            var entries = await ReadAllEntriesAsync(cancellationToken).ConfigureAwait(false);
             var updated = entries.ToList();
             updated.Add(record);
-            if (updated.Count > _maxEntries)
+            var retained = ActivityRetentionPolicy.Apply(
+                updated,
+                _clock.UtcNow,
+                _retentionDays,
+                _maxEntries);
+            await WriteEntriesAsync(retained, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task<IReadOnlyList<ActivityRecord>> ApplyRetentionAsync(
+        int? retentionDays,
+        CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var normalized = ActivityRetentionPolicy.NormalizeAgeDays(retentionDays);
+            _retentionDays = normalized;
+            var entries = await ReadAllEntriesAsync(cancellationToken).ConfigureAwait(false);
+            var retained = ActivityRetentionPolicy.Apply(entries, _clock.UtcNow, normalized, _maxEntries);
+            if (!SameSequence(entries, retained))
             {
-                updated.RemoveRange(0, updated.Count - _maxEntries);
+                await WriteEntriesAsync(retained, cancellationToken).ConfigureAwait(false);
             }
 
-            await AtomicJson.WriteAsync(
-                _filePath,
-                new ActivityLogFile { SchemaVersion = CurrentSchemaVersion, Entries = updated },
-                cancellationToken).ConfigureAwait(false);
+            return retained;
         }
         finally
         {
@@ -77,10 +108,7 @@ public sealed class JsonActivityStore : IActivityStore
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await AtomicJson.WriteAsync(
-                _filePath,
-                new ActivityLogFile { SchemaVersion = CurrentSchemaVersion, Entries = [] },
-                cancellationToken).ConfigureAwait(false);
+            await WriteEntriesAsync([], cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -88,7 +116,7 @@ public sealed class JsonActivityStore : IActivityStore
         }
     }
 
-    private async Task<IReadOnlyList<ActivityRecord>> ReadEntriesAsync(CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<ActivityRecord>> ReadAllEntriesAsync(CancellationToken cancellationToken)
     {
         var file = await AtomicJson.ReadAsync<ActivityLogFile>(_filePath, cancellationToken).ConfigureAwait(false);
         if (file is null || file.SchemaVersion != CurrentSchemaVersion || file.Entries is null)
@@ -97,15 +125,31 @@ public sealed class JsonActivityStore : IActivityStore
         }
 
         return file.Entries
-            .Where(IsWellFormed)
-            .TakeLast(_maxEntries)
+            .Where(ActivityRetentionPolicy.IsWellFormed)
             .ToArray();
     }
 
-    private static bool IsWellFormed(ActivityRecord? record) =>
-        record is not null &&
-        record.Id != Guid.Empty &&
-        Enum.IsDefined(record.Action) &&
-        Enum.IsDefined(record.Outcome) &&
-        Enum.IsDefined(record.ErrorCategory);
+    private Task WriteEntriesAsync(IReadOnlyList<ActivityRecord> entries, CancellationToken cancellationToken) =>
+        AtomicJson.WriteAsync(
+            _filePath,
+            new ActivityLogFile { SchemaVersion = CurrentSchemaVersion, Entries = entries.ToList() },
+            cancellationToken);
+
+    private static bool SameSequence(IReadOnlyList<ActivityRecord> first, IReadOnlyList<ActivityRecord> second)
+    {
+        if (first.Count != second.Count)
+        {
+            return false;
+        }
+
+        for (var index = 0; index < first.Count; index++)
+        {
+            if (!Equals(first[index], second[index]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 }

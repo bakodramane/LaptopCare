@@ -141,10 +141,16 @@ public sealed class InMemoryActivityStore : IActivityStore
 {
     public List<ActivityRecord> Records { get; } = [];
 
+    public IClock Clock { get; set; } = new FakeClock();
+
+    public int? RetentionDays { get; set; }
+
     public Func<ActivityRecord, Task>? OnAppend { get; set; }
 
+    public Func<int?, Task>? OnApplyRetention { get; set; }
+
     public Task<IReadOnlyList<ActivityRecord>> LoadAsync(CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<ActivityRecord>>(Records.ToArray());
+        Task.FromResult(ActivityRetentionPolicy.Apply(Records, Clock.UtcNow, RetentionDays, 200));
 
     public async Task AppendAsync(ActivityRecord record, CancellationToken cancellationToken)
     {
@@ -154,6 +160,25 @@ public sealed class InMemoryActivityStore : IActivityStore
         }
 
         Records.Add(record);
+        var retained = ActivityRetentionPolicy.Apply(Records, Clock.UtcNow, RetentionDays, 200).ToList();
+        Records.Clear();
+        Records.AddRange(retained);
+    }
+
+    public async Task<IReadOnlyList<ActivityRecord>> ApplyRetentionAsync(
+        int? retentionDays,
+        CancellationToken cancellationToken)
+    {
+        RetentionDays = ActivityRetentionPolicy.NormalizeAgeDays(retentionDays);
+        if (OnApplyRetention is not null)
+        {
+            await OnApplyRetention(retentionDays).ConfigureAwait(false);
+        }
+
+        var retained = ActivityRetentionPolicy.Apply(Records, Clock.UtcNow, RetentionDays, 200).ToList();
+        Records.Clear();
+        Records.AddRange(retained);
+        return retained;
     }
 
     public Task ClearAsync(CancellationToken cancellationToken)
@@ -167,11 +192,17 @@ public sealed class InMemorySettingsStore : ISettingsStore
 {
     public AppSettings Settings { get; set; } = AppSettings.Default;
 
+    public Func<AppSettings, Task>? OnSave { get; set; }
+
     public Task<AppSettings> LoadAsync(CancellationToken cancellationToken) => Task.FromResult(Settings);
 
-    public Task SaveAsync(AppSettings settings, CancellationToken cancellationToken)
+    public async Task SaveAsync(AppSettings settings, CancellationToken cancellationToken)
     {
+        if (OnSave is not null)
+        {
+            await OnSave(settings).ConfigureAwait(false);
+        }
+
         Settings = settings;
-        return Task.CompletedTask;
     }
 }

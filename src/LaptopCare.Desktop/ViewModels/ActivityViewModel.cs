@@ -35,6 +35,32 @@ public sealed class LanguageOption : ObservableObject, IDisposable
     }
 }
 
+public sealed class ActivityRetentionOption : ObservableObject, IDisposable
+{
+    private readonly LocalizationService _localization;
+    private readonly Func<StringsCatalog, string> _label;
+
+    public ActivityRetentionOption(int? days, Func<StringsCatalog, string> label, LocalizationService localization)
+    {
+        Days = days;
+        _label = label;
+        _localization = localization;
+        _localization.Changed += OnLanguageChanged;
+    }
+
+    public int? Days { get; }
+
+    public string Label => _label(_localization.Current);
+
+    private void OnLanguageChanged(object? sender, EventArgs e) => OnPropertyChanged(nameof(Label));
+
+    public void Dispose()
+    {
+        _localization.Changed -= OnLanguageChanged;
+        GC.SuppressFinalize(this);
+    }
+}
+
 public sealed class ActivityViewModel : PageViewModel
 {
     private readonly ISettingsStore _settingsStore;
@@ -46,12 +72,18 @@ public sealed class ActivityViewModel : PageViewModel
     private readonly Func<DiagnosticReportDuplicates?> _captureDuplicates;
     private readonly Func<DiagnosticReportSoftware?> _captureSoftware;
     private readonly List<LanguageOption> _languageOptions;
+    private readonly List<ActivityRetentionOption> _retentionOptions;
     private LanguageOption _selectedLanguage;
+    private ActivityRetentionOption _selectedRetention;
+    private int? _activityRetentionDays;
     private IReadOnlyList<ActivityRecord> _records = [];
     private DiagnosticReportDataState _activityLoadState = DiagnosticReportDataState.NotCollected;
     private bool _suppressLanguageChange;
+    private bool _suppressRetentionChange;
+    private bool _isChangingRetention;
     private string? _statusKey;
     private string? _reportStatusKey;
+    private string? _retentionStatusKey;
     private bool _isExportingReport;
 
     public ActivityViewModel(
@@ -82,6 +114,14 @@ public sealed class ActivityViewModel : PageViewModel
         ];
         _selectedLanguage = _languageOptions.FirstOrDefault(option => option.Preference == localization.Preference)
             ?? _languageOptions[0];
+        _retentionOptions =
+        [
+            new ActivityRetentionOption(null, t => t.ActivityRetentionDefault, localization),
+            new ActivityRetentionOption(7, t => t.ActivityRetention7Days, localization),
+            new ActivityRetentionOption(30, t => t.ActivityRetention30Days, localization),
+            new ActivityRetentionOption(90, t => t.ActivityRetention90Days, localization),
+        ];
+        _selectedRetention = _retentionOptions[0];
         ClearHistoryCommand = new AsyncRelayCommand(ClearHistoryAsync, () => HasEntries);
         SaveDiagnosticReportCommand = new AsyncRelayCommand(
             ExportDiagnosticReportAsync,
@@ -93,6 +133,22 @@ public sealed class ActivityViewModel : PageViewModel
     public ObservableCollection<string> Entries { get; } = [];
 
     public IReadOnlyList<LanguageOption> LanguageOptions => _languageOptions;
+
+    public IReadOnlyList<ActivityRetentionOption> RetentionOptions => _retentionOptions;
+
+    public ActivityRetentionOption SelectedRetention
+    {
+        get => _selectedRetention;
+        set
+        {
+            if (value is null || !SetProperty(ref _selectedRetention, value) || _suppressRetentionChange)
+            {
+                return;
+            }
+
+            _ = ChangeRetentionAsync(value);
+        }
+    }
 
     public LanguageOption SelectedLanguage
     {
@@ -119,6 +175,13 @@ public sealed class ActivityViewModel : PageViewModel
 
     public string StatusMessage => _statusKey is null ? string.Empty : T.Get(_statusKey);
 
+    public string RetentionExplanation => T.Get("Activity.RetentionExplanation");
+
+    public string RetentionStatus =>
+        _retentionStatusKey is null ? string.Empty : T.Get(_retentionStatusKey);
+
+    public string HistoryCountText => T.Format("Activity.HistoryCountFormat", Entries.Count);
+
     public bool HasEntries => Entries.Count > 0;
 
     public bool IsEmpty => Entries.Count == 0;
@@ -130,6 +193,17 @@ public sealed class ActivityViewModel : PageViewModel
 
     public async Task LoadAsync()
     {
+        try
+        {
+            var settings = await _settingsStore.LoadAsync(CancellationToken.None);
+            _activityRetentionDays = ActivityRetentionPolicy.NormalizeAgeDays(settings.ActivityRetentionDays);
+            SelectRetentionOption(_activityRetentionDays);
+        }
+        catch (Exception)
+        {
+            // Keep the existing selection; a settings read failure must not clear history.
+        }
+
         try
         {
             _records = await _activityStore.LoadAsync(CancellationToken.None);
@@ -229,12 +303,87 @@ public sealed class ActivityViewModel : PageViewModel
         try
         {
             await _settingsStore.SaveAsync(
-                new AppSettings(AppSettings.CurrentSchemaVersion, option.Preference),
+                new AppSettings(AppSettings.CurrentSchemaVersion, option.Preference, _activityRetentionDays),
                 CancellationToken.None);
         }
         catch (Exception)
         {
             // A failed settings write must not break the language switch in this session.
+        }
+    }
+
+    private async Task ChangeRetentionAsync(ActivityRetentionOption option)
+    {
+        if (_isChangingRetention || IsDisposed)
+        {
+            SelectRetentionOption(_activityRetentionDays);
+            return;
+        }
+
+        _isChangingRetention = true;
+        var previousDays = _activityRetentionDays;
+        var requestedDays = ActivityRetentionPolicy.NormalizeAgeDays(option.Days);
+        _retentionStatusKey = null;
+        OnPropertyChanged(nameof(RetentionStatus));
+        try
+        {
+            try
+            {
+                await _settingsStore.SaveAsync(
+                    new AppSettings(
+                        AppSettings.CurrentSchemaVersion,
+                        Localization.Preference,
+                        requestedDays),
+                    CancellationToken.None);
+            }
+            catch (Exception)
+            {
+                _activityRetentionDays = previousDays;
+                SelectRetentionOption(previousDays);
+                _retentionStatusKey = "Activity.RetentionSettingsFailed";
+                return;
+            }
+
+            _activityRetentionDays = requestedDays;
+            try
+            {
+                var retained = await _activityStore.ApplyRetentionAsync(requestedDays, CancellationToken.None);
+                _records = retained;
+                _activityLoadState = DiagnosticReportDataState.Available;
+                RebuildEntries();
+                _retentionStatusKey = "Activity.RetentionSaved";
+            }
+            catch (Exception)
+            {
+                // Keep the current displayed history and never claim success after a failed prune.
+                _retentionStatusKey = "Activity.RetentionHistoryFailed";
+            }
+        }
+        finally
+        {
+            _isChangingRetention = false;
+            OnPropertyChanged(nameof(RetentionStatus));
+        }
+    }
+
+    private void SelectRetentionOption(int? days)
+    {
+        var normalized = ActivityRetentionPolicy.NormalizeAgeDays(days);
+        var option = _retentionOptions.FirstOrDefault(item => item.Days == normalized) ?? _retentionOptions[0];
+        if (ReferenceEquals(_selectedRetention, option))
+        {
+            return;
+        }
+
+        _suppressRetentionChange = true;
+        try
+        {
+            _selectedRetention = option;
+            OnPropertyChanged(nameof(SelectedRetention));
+        }
+        finally
+        {
+            _suppressRetentionChange = false;
         }
     }
 
@@ -271,6 +420,7 @@ public sealed class ActivityViewModel : PageViewModel
 
         OnPropertyChanged(nameof(HasEntries));
         OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(HistoryCountText));
         ClearHistoryCommand.RaiseCanExecuteChanged();
     }
 
@@ -278,6 +428,8 @@ public sealed class ActivityViewModel : PageViewModel
     {
         RebuildEntries();
         OnPropertyChanged(nameof(StatusMessage));
+        OnPropertyChanged(nameof(RetentionExplanation));
+        OnPropertyChanged(nameof(RetentionStatus));
         OnPropertyChanged(nameof(DiagnosticReportIntro));
         OnPropertyChanged(nameof(DiagnosticReportStatus));
     }
@@ -290,6 +442,11 @@ public sealed class ActivityViewModel : PageViewModel
         }
 
         foreach (var option in _languageOptions)
+        {
+            option.Dispose();
+        }
+
+        foreach (var option in _retentionOptions)
         {
             option.Dispose();
         }

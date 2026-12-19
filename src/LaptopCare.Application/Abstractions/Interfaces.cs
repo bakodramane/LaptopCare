@@ -46,6 +46,10 @@ public interface IActivityStore
     Task AppendAsync(ActivityRecord record, CancellationToken cancellationToken);
 
     Task ClearAsync(CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ActivityRecord>> ApplyRetentionAsync(
+        int? retentionDays,
+        CancellationToken cancellationToken);
 }
 
 public interface ISettingsStore
