@@ -79,6 +79,37 @@ public static partial class PortablePackage
         "fr/LaptopCare.Core.resources.dll",
     ];
 
+    // Explicit published-file sets. Update these only when the publish output changes
+    // intentionally; unexpected files fail closed. See docs/PACKAGING.md.
+    private static readonly string[] AllowedPublishJsonFiles =
+    [
+        "LaptopCare.deps.json",
+        "LaptopCare.runtimeconfig.json",
+    ];
+
+    private static readonly string[] AllowedExecutableFiles =
+    [
+        "LaptopCare.exe",
+        "createdump.exe",
+    ];
+
+    private static readonly string[] AllowedFrenchResourceFiles =
+    [
+        "fr/LaptopCare.Core.resources.dll",
+        "fr/PresentationCore.resources.dll",
+        "fr/PresentationFramework.resources.dll",
+        "fr/PresentationUI.resources.dll",
+        "fr/ReachFramework.resources.dll",
+        "fr/System.Windows.Controls.Ribbon.resources.dll",
+        "fr/System.Windows.Input.Manipulations.resources.dll",
+        "fr/System.Xaml.resources.dll",
+        "fr/UIAutomationClient.resources.dll",
+        "fr/UIAutomationClientSideProviders.resources.dll",
+        "fr/UIAutomationProvider.resources.dll",
+        "fr/UIAutomationTypes.resources.dll",
+        "fr/WindowsBase.resources.dll",
+    ];
+
     private static readonly string[] ForbiddenFileNames =
     [
         "settings.json",
@@ -179,7 +210,7 @@ public static partial class PortablePackage
             ValidateRelativePath(relativePath);
             if (!IsAllowedPayloadFile(relativePath))
             {
-                throw new PackageException($"Forbidden or unexpected file in the publish output: {relativePath}");
+                throw new PackageException($"Forbidden or unexpected file in the publish output: {relativePath}.{DescribeAllowedFilesHint(relativePath)}");
             }
 
             var destination = Path.Combine(stageDirectory, relativePath.Replace('/', Path.DirectorySeparatorChar));
@@ -254,7 +285,7 @@ public static partial class PortablePackage
 
             if (!IsAllowedPayloadFile(relativePath))
             {
-                throw new PackageException($"Unexpected or forbidden file in package: {relativePath}");
+                throw new PackageException($"Unexpected or forbidden file in package: {relativePath}.{DescribeAllowedFilesHint(relativePath)}");
             }
         }
 
@@ -442,7 +473,7 @@ public static partial class PortablePackage
 
                 if (!MetadataFileNames.Contains(relativePath, StringComparer.Ordinal) && !IsAllowedPayloadFile(relativePath))
                 {
-                    throw new PackageException($"Unexpected or forbidden file in package ZIP: {relativePath}");
+                    throw new PackageException($"Unexpected or forbidden file in package ZIP: {relativePath}.{DescribeAllowedFilesHint(relativePath)}");
                 }
             }
         }
@@ -775,21 +806,36 @@ public static partial class PortablePackage
                 return false;
             }
 
-            var extension = Path.GetExtension(fileName);
-            return extension.Equals(".dll", StringComparison.OrdinalIgnoreCase) ||
-                   extension.Equals(".exe", StringComparison.OrdinalIgnoreCase) ||
-                   extension.Equals(".json", StringComparison.OrdinalIgnoreCase);
+            if (AllowedPublishJsonFiles.Contains(fileName, StringComparer.Ordinal) ||
+                AllowedExecutableFiles.Contains(fileName, StringComparer.Ordinal))
+            {
+                return true;
+            }
+
+            // Root assemblies are allowed because the self-contained .NET runtime and
+            // application assemblies change with runtime updates. File names and
+            // extensions are not a content scan.
+            return Path.GetExtension(fileName).Equals(".dll", StringComparison.OrdinalIgnoreCase);
         }
 
-        if (segments.Length == 2 &&
-            string.Equals(segments[0], "fr", StringComparison.Ordinal) &&
-            segments[1].EndsWith(".resources.dll", StringComparison.OrdinalIgnoreCase) &&
-            segments[1].Length > ".resources.dll".Length)
+        return segments.Length == 2 &&
+               AllowedFrenchResourceFiles.Contains(relativePath, StringComparer.Ordinal);
+    }
+
+    private static string DescribeAllowedFilesHint(string relativePath)
+    {
+        var extension = Path.GetExtension(relativePath);
+        if (extension.Equals(".json", StringComparison.OrdinalIgnoreCase))
         {
-            return true;
+            return $" Allowed JSON files are: {string.Join(", ", AllowedPublishJsonFiles)}.";
         }
 
-        return false;
+        if (extension.Equals(".exe", StringComparison.OrdinalIgnoreCase))
+        {
+            return $" Allowed executable files are: {string.Join(", ", AllowedExecutableFiles)}.";
+        }
+
+        return string.Empty;
     }
 
     private static void ValidateRelativePath(string relativePath)
