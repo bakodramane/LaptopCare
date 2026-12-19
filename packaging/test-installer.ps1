@@ -1,8 +1,14 @@
 param(
     [string]$InstallerPath = "",
     [string]$PackageToolProject = "",
+    [string]$PackageToolDll = "",
     [string]$AppVersion = "",
-    [string]$ReportPath = ""
+    [string]$ReportPath = "",
+    [string]$TempRoot = "",
+    [ValidateSet('AdministratorRunner', 'StandardAccount')]
+    [string]$AccountMode = 'AdministratorRunner',
+    [string]$ExpectedAccountSid = "",
+    [switch]$SmokeLaunch
 )
 
 $ErrorActionPreference = 'Stop'
@@ -43,6 +49,33 @@ function Assert-True {
     }
 }
 
+function Test-TokenElevated {
+    param([System.Security.Principal.WindowsIdentity]$Identity)
+    if (-not ('LaptopCareTokenElevation' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class LaptopCareTokenElevation
+{
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool GetTokenInformation(IntPtr tokenHandle, int tokenInformationClass, out int tokenInformation, int tokenInformationLength, out int returnLength);
+
+    public static bool IsElevated(IntPtr tokenHandle)
+    {
+        int elevated;
+        int length;
+        if (!GetTokenInformation(tokenHandle, 20, out elevated, sizeof(int), out length))
+        {
+            throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+        }
+        return elevated != 0;
+    }
+}
+'@
+    }
+    return [LaptopCareTokenElevation]::IsElevated($Identity.Token)
+}
+
 function Invoke-Exe {
     param(
         [string]$FilePath,
@@ -64,7 +97,12 @@ function Invoke-Exe {
 
 function Invoke-PackageTool {
     param([string[]]$Arguments)
-    & dotnet run --project $PackageToolProject --configuration Release --no-build -- @Arguments
+    if ($PackageToolDll) {
+        & dotnet $PackageToolDll @Arguments
+    }
+    else {
+        & dotnet run --project $PackageToolProject --configuration Release --no-build -- @Arguments
+    }
     if ($LASTEXITCODE -ne 0) {
         throw "PackageTool failed with exit code ${LASTEXITCODE}: $($Arguments -join ' ')"
     }
@@ -162,6 +200,58 @@ function Assert-NoAppProcess {
     Assert-True ($appProcesses.Count -eq 0) "Installer or uninstaller launched LaptopCare automatically."
 }
 
+function Invoke-SmokeLaunch {
+    param([string]$InstallDirectory)
+    $executable = Join-Path $InstallDirectory 'LaptopCare.exe'
+    Assert-True (Test-Path -LiteralPath $executable) "Smoke launch executable was not found: $executable"
+    $process = Invoke-Exe -FilePath $executable -Arguments @() -NoWait
+    try {
+        $deadline = (Get-Date).AddSeconds(30)
+        $mutexSeen = $false
+        $windowSeen = $false
+        while ((Get-Date) -lt $deadline) {
+            if ($process.HasExited) {
+                break
+            }
+            if (-not $mutexSeen) {
+                try {
+                    $mutex = [System.Threading.Mutex]::OpenExisting('LaptopCare.AppMutex')
+                    $mutex.Dispose()
+                    $mutexSeen = $true
+                }
+                catch [System.Threading.WaitHandleCannotBeOpenedException] {
+                }
+                catch [System.UnauthorizedAccessException] {
+                }
+            }
+            $process.Refresh()
+            if ($process.MainWindowHandle -ne [IntPtr]::Zero) {
+                $windowSeen = $true
+            }
+            if ($mutexSeen -and $windowSeen) {
+                break
+            }
+            Start-Sleep -Milliseconds 200
+        }
+        Assert-True (-not $process.HasExited) "Smoke launch process exited before startup checks completed (exit code $($process.ExitCode))."
+        Assert-True $mutexSeen "Smoke launch did not create the expected LaptopCare.AppMutex."
+        Assert-True $windowSeen "Smoke launch did not create a main window."
+        $closeRequested = $process.CloseMainWindow()
+        Assert-True $closeRequested "Smoke launch could not send a graceful close request to the main window."
+        $exited = $process.WaitForExit(30000)
+        Assert-True $exited "Smoke launch did not exit within 30 seconds after the close request."
+        Assert-True ($process.ExitCode -eq 0) "Smoke launch exited with code $($process.ExitCode)."
+        Write-Report 'Smoke launch: installed LaptopCare.exe started, created its session mutex and main window, accepted a graceful close request and exited with code 0. This is a startup/exit smoke check, not full GUI verification.'
+    }
+    finally {
+        if (-not $process.HasExited) {
+            $process.Kill()
+            $process.WaitForExit()
+        }
+        $process.Dispose()
+    }
+}
+
 function Assert-Shortcut {
     param([string]$InstallDirectory)
     Assert-True (Test-Path -LiteralPath $shortcutPath) "Start-menu shortcut was not created: $shortcutPath"
@@ -227,7 +317,11 @@ $activityPath = Join-Path $dataDirectory 'activity.json'
 $settingsContent = '{"schemaVersion":1,"language":"en","activityRetentionDays":30,"installerTestMarker":"SYNTHETIC-INSTALLER-TEST"}'
 $activityContent = '{"schemaVersion":1,"entries":[],"installerTestMarker":"SYNTHETIC-INSTALLER-TEST"}'
 
-$testRoot = Join-Path $env:RUNNER_TEMP ('LaptopCare installer test ' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+$tempBase = if ($TempRoot) { $TempRoot } else { $env:RUNNER_TEMP }
+if (-not (Test-Path -LiteralPath $tempBase)) {
+    New-Item -ItemType Directory -Force -Path $tempBase | Out-Null
+}
+$testRoot = Join-Path $tempBase ('LaptopCare installer test ' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 $customInstallDirectory = Join-Path $testRoot 'Laptop Care Tëst Ünïcode'
 $exportedReportDirectory = Join-Path $testRoot 'Exported Report Tëst'
 $exportedReportPath = Join-Path $exportedReportDirectory 'LaptopCare Report Tëst.txt'
@@ -239,13 +333,49 @@ try {
     $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = [System.Security.Principal.WindowsPrincipal]::new($identity)
     $isAdministrator = $principal.IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator)
-    Write-Report "CI account: $($identity.Name)"
-    Write-Report "Administrator role in current token: $isAdministrator"
-    Write-Report "Interactive session: $([Environment]::UserInteractive)"
+    $isElevated = Test-TokenElevated -Identity $identity
+    $adminGroupSid = 'S-1-5-32-544'
+    $hasAdminGroupInToken = (@($identity.Groups | Where-Object { $_.Value -eq $adminGroupSid }).Count -gt 0)
+    $interactive = [Environment]::UserInteractive
+
+    if ($AccountMode -eq 'StandardAccount') {
+        Assert-True (-not [string]::IsNullOrWhiteSpace($ExpectedAccountSid)) "Standard-account validation requires the expected test-account SID."
+        $actualSid = $identity.User.Value
+        $sidMatches = [string]::Equals($actualSid, $ExpectedAccountSid, [System.StringComparison]::OrdinalIgnoreCase)
+        Assert-True $sidMatches "Child process identity does not match the expected temporary standard-account SID."
+        Assert-True (-not $isAdministrator) "Standard-account validation child process has the Administrator role in its token."
+        Assert-True (-not $hasAdminGroupInToken) "Standard-account validation child token contains the Administrators group SID."
+        Assert-True (-not $isElevated) "Standard-account validation child process token is elevated."
+        $actualProfile = [Environment]::GetFolderPath('UserProfile')
+        $actualLocalAppData = [Environment]::GetFolderPath('LocalApplicationData')
+        $actualRoamingAppData = [Environment]::GetFolderPath('ApplicationData')
+        $profileMatches = ($env:USERPROFILE -eq $actualProfile) -and
+            ($env:LOCALAPPDATA -eq $actualLocalAppData) -and
+            ($env:APPDATA -eq $actualRoamingAppData) -and
+            ($identity.Name -ieq "$env:COMPUTERNAME\$env:USERNAME")
+        Assert-True $profileMatches "Child process environment does not match the standard test account profile."
+        Write-Report 'Validation account mode: StandardAccount'
+        Write-Report 'Account type: temporary local standard user (name omitted)'
+        Write-Report 'Identity SID matches expected test account: True'
+        Write-Report 'Administrator role in current token: False'
+        Write-Report "Administrators group SID present in token: $hasAdminGroupInToken"
+        Write-Report 'Token elevated: False'
+        Write-Report 'Profile environment matches actual test-account profile: True'
+        Write-Report "Interactive session: $interactive"
+        Write-Output "::notice title=Standard-account installer privilege context::Temporary local standard account; SID match: True; Administrator role in current token: False; Elevated: False; Interactive session: $interactive"
+    }
+    else {
+        Write-Report 'Validation account mode: AdministratorRunner'
+        Write-Report "CI account: $($identity.Name)"
+        Write-Report "Administrator role in current token: $isAdministrator"
+        Write-Report "Administrators group SID present in token: $hasAdminGroupInToken"
+        Write-Report "Token elevated: $isElevated"
+        Write-Report "Interactive session: $interactive"
+        Write-Output "::notice title=Installer privilege context::CI account $($identity.Name); Administrator role in current token: $isAdministrator; Interactive session: $interactive"
+    }
     Write-Report "Installer: $InstallerPath"
     Write-Report "Installer SHA-256: $((Get-FileHash -LiteralPath $InstallerPath -Algorithm SHA256).Hash.ToLowerInvariant())"
     Write-Report "App version: $AppVersion"
-    Write-Output "::notice title=Installer privilege context::CI account $($identity.Name); Administrator role in current token: $isAdministrator; Interactive session: $([Environment]::UserInteractive)"
 
     Assert-True (-not (Test-Path -LiteralPath $defaultInstallDirectory)) "Default per-user install directory already exists: $defaultInstallDirectory"
     Assert-True (-not (Test-Path -LiteralPath $shortcutPath)) "Start-menu shortcut already exists: $shortcutPath"
@@ -273,6 +403,14 @@ try {
     Invoke-PackageTool @('verify-installed', '--install-dir', $defaultInstallDirectory)
     Assert-SyntheticDataPreserved
     Write-Report 'Default install: passed'
+
+    if ($SmokeLaunch) {
+        Write-Report ''
+        Write-Report 'Explicit smoke launch of the installed executable under the validation account'
+        Invoke-SmokeLaunch -InstallDirectory $defaultInstallDirectory
+        Assert-NoAppProcess
+        Assert-SyntheticDataPreserved
+    }
 
     $exitCode = Invoke-Uninstall -InstallDirectory $defaultInstallDirectory -LogPath (Join-Path $testRoot 'default-uninstall.log')
     Assert-True ($exitCode -eq 0) "Default uninstall failed with exit code $exitCode."
