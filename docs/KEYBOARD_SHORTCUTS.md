@@ -65,5 +65,5 @@ The same help is shown in English and French in the **Keyboard shortcuts** card 
 
 - Release build on Linux: succeeded with 0 warnings and 0 errors.
 - Portable tests on Linux: 245 passed, 0 failed, 0 skipped.
-- Windows CI (WPF shortcuts part of `SmokeTests`): see `docs/STATUS.md` for the run result on the current branch head.
+- Windows CI run `50481747510` on code head `8d73eb73563fe1bc4d182df39a5c0ba720b5e840`: **passed** on Linux and Windows, including the new WPF shortcut assertions in `SmokeTests`, portable tests, Windows adapter/fixture tests, self-contained publish and ZIP upload. Details are in `docs/STATUS.md`.
 - Manual checks 75–79 in [MANUAL_CHECKS.md](MANUAL_CHECKS.md) remain **blocked/unrun** because no interactive Windows desktop, VM or French AZERTY hardware was available.
