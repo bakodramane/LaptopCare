@@ -23,6 +23,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{07C2787E
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LaptopCare.PackageTool", "tools\LaptopCare.PackageTool\LaptopCare.PackageTool.csproj", "{9B40BCC6-C245-4251-ABC4-F3B0DA766BD5}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LaptopCare.MeasurementTool", "tools\LaptopCare.MeasurementTool\LaptopCare.MeasurementTool.csproj", "{BEB42533-608B-40E0-8F61-ECCEDD0993DB}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -117,6 +119,18 @@ Global
 		{9B40BCC6-C245-4251-ABC4-F3B0DA766BD5}.Release|x64.Build.0 = Release|Any CPU
 		{9B40BCC6-C245-4251-ABC4-F3B0DA766BD5}.Release|x86.ActiveCfg = Release|Any CPU
 		{9B40BCC6-C245-4251-ABC4-F3B0DA766BD5}.Release|x86.Build.0 = Release|Any CPU
+		{BEB42533-608B-40E0-8F61-ECCEDD0993DB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{BEB42533-608B-40E0-8F61-ECCEDD0993DB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{BEB42533-608B-40E0-8F61-ECCEDD0993DB}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{BEB42533-608B-40E0-8F61-ECCEDD0993DB}.Debug|x64.Build.0 = Debug|Any CPU
+		{BEB42533-608B-40E0-8F61-ECCEDD0993DB}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{BEB42533-608B-40E0-8F61-ECCEDD0993DB}.Debug|x86.Build.0 = Debug|Any CPU
+		{BEB42533-608B-40E0-8F61-ECCEDD0993DB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{BEB42533-608B-40E0-8F61-ECCEDD0993DB}.Release|Any CPU.Build.0 = Release|Any CPU
+		{BEB42533-608B-40E0-8F61-ECCEDD0993DB}.Release|x64.ActiveCfg = Release|Any CPU
+		{BEB42533-608B-40E0-8F61-ECCEDD0993DB}.Release|x64.Build.0 = Release|Any CPU
+		{BEB42533-608B-40E0-8F61-ECCEDD0993DB}.Release|x86.ActiveCfg = Release|Any CPU
+		{BEB42533-608B-40E0-8F61-ECCEDD0993DB}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -129,5 +143,6 @@ Global
 		{30B89740-4C2E-4CA3-A5D8-CA38A7167E28} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{1EB1886B-6EC9-4140-9844-E62D29A3446E} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{9B40BCC6-C245-4251-ABC4-F3B0DA766BD5} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
+		{BEB42533-608B-40E0-8F61-ECCEDD0993DB} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
 	EndGlobalSection
 EndGlobal
