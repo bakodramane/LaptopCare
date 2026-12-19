@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-      - freebuff/phase6-windows-installer
+      - freebuff/phase6-standard-account-installer
   pull_request:
 
 permissions:
@@ -182,6 +182,19 @@ jobs:
             throw
           }
 
+      - name: Test installer under temporary standard local account
+        shell: pwsh
+        run: |
+          try {
+            & ./packaging/test-installer-standard-account.ps1 `
+              -InstallerPath "artifacts/LaptopCare-win-x64-setup.exe" `
+              -PackageToolProject "tools/LaptopCare.PackageTool/LaptopCare.PackageTool.csproj" `
+              -ReportPath "artifacts/installer-standard-account-validation.txt"
+          } catch {
+            Write-Output "::error title=Standard-account installer validation failed::$($_.Exception.Message)"
+            throw
+          }
+
       - name: Upload installer artefact
         uses: actions/upload-artifact@v4
         with:
@@ -190,5 +203,6 @@ jobs:
             artifacts/LaptopCare-win-x64-setup.exe
             artifacts/LaptopCare-win-x64-setup.exe.sha256
             artifacts/installer-validation.txt
+            artifacts/installer-standard-account-validation.txt
           if-no-files-found: error
           retention-days: 14
