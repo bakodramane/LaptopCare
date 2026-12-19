@@ -18,6 +18,7 @@ public partial class App : System.Windows.Application
 
     private MainViewModel? _mainViewModel;
     private Mutex? _instanceMutex;
+    private StartupReadinessSignal? _startupReadinessSignal;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -26,6 +27,7 @@ public partial class App : System.Windows.Application
 
         try
         {
+            _startupReadinessSignal = StartupReadinessSignal.TryCreateFromEnvironment();
             try
             {
                 _instanceMutex = new Mutex(initiallyOwned: false, name: InstanceMutexName);
@@ -107,8 +109,15 @@ public partial class App : System.Windows.Application
         }
     }
 
+    internal void NotifyStartupReady()
+    {
+        _startupReadinessSignal?.Signal();
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
+        _startupReadinessSignal?.Dispose();
+        _startupReadinessSignal = null;
         _mainViewModel?.Dispose();
         _instanceMutex?.Dispose();
         _instanceMutex = null;

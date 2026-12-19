@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-      - freebuff/phase6-release-readiness
+      - freebuff/phase6-startup-idle-measurements
   pull_request:
 
 permissions:
@@ -195,6 +195,20 @@ jobs:
             throw
           }
 
+      - name: Measure startup and idle resources under temporary standard account
+        shell: pwsh
+        run: |
+          try {
+            & ./packaging/measure-startup-idle.ps1 `
+              -PortableZip "artifacts/LaptopCare-win-x64-portable.zip" `
+              -PortableChecksum "artifacts/LaptopCare-win-x64-portable.zip.sha256" `
+              -MeasurementToolDll "tools/LaptopCare.MeasurementTool/bin/Release/net10.0/LaptopCare.MeasurementTool.dll" `
+              -ReportDirectory "artifacts/performance"
+          } catch {
+            Write-Output "::error title=Startup and idle measurement stage failed::$($_.Exception.Message)"
+            throw
+          }
+
       - name: Upload installer artefact
         uses: actions/upload-artifact@v4
         with:
@@ -205,4 +219,15 @@ jobs:
             artifacts/installer-validation.txt
             artifacts/installer-standard-account-validation.txt
           if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload startup and idle measurement results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: laptopcare-performance-measurements
+          path: |
+            artifacts/performance/startup-idle-results.json
+            artifacts/performance/startup-idle-summary.txt
+          if-no-files-found: warn
           retention-days: 14

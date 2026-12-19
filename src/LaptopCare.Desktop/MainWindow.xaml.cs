@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using LaptopCare.Desktop.ViewModels;
 
 namespace LaptopCare.Desktop;
@@ -90,6 +91,10 @@ public partial class MainWindow : Window
         if (DataContext is MainViewModel viewModel)
         {
             await viewModel.InitializeAsync();
+            // Let queued layout, binding and render work complete before the opt-in
+            // measurement readiness signal is raised for the usable Home dashboard.
+            await Dispatcher.InvokeAsync(static () => { }, DispatcherPriority.ContextIdle);
+            (System.Windows.Application.Current as App)?.NotifyStartupReady();
         }
     }
 
