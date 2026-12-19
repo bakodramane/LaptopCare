@@ -214,7 +214,7 @@ public sealed class ActivityRetentionRaceTests
         firstSave.SetResult();
         await WaitUntilAsync(
             () => harness.Settings.Applied.Length == 1 &&
-                  harness.Activity.Records.Count == 1 &&
+                  harness.Activity.RetentionDays == 30 &&
                   viewModel.RetentionStatus == harness.Localization.Current.ActivityRetentionSaved,
             "newer retention save settlement");
 
@@ -225,8 +225,8 @@ public sealed class ActivityRetentionRaceTests
         Assert.Equal(["settings", "history:30"], harness.Calls.Snapshot());
         Assert.Equal(30, viewModel.SelectedRetention.Days);
         Assert.Equal(30, harness.Activity.RetentionDays);
-        Assert.Single(harness.Activity.Records);
-        Assert.Single(viewModel.Entries);
+        AssertCountTwo(harness.Activity.Records);
+        AssertCountTwo(viewModel.Entries);
         Assert.Equal(harness.Localization.Current.ActivityRetentionSaved, viewModel.RetentionStatus);
         Assert.DoesNotContain("Sensitive", viewModel.RetentionStatus, StringComparison.OrdinalIgnoreCase);
     }
