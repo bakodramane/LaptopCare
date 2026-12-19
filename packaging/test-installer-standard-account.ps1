@@ -391,6 +391,18 @@ if ($workerOutputRaw) {
 
 if ($failure) {
     $safeFailure = Protect-StandardAccountText -Text $failure
+    if ($childReportRaw) {
+        $reportTail = @($childReportRaw -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 12) -join ' | '
+        $reportTail = Protect-StandardAccountText -Text $reportTail
+        if ($reportTail.Length -gt 1800) { $reportTail = $reportTail.Substring($reportTail.Length - 1800) }
+        Write-Output "::error title=Standard-account child report tail::$reportTail"
+    }
+    if ($workerOutputRaw) {
+        $outputTail = @($workerOutputRaw -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 12) -join ' | '
+        $outputTail = Protect-StandardAccountText -Text $outputTail
+        if ($outputTail.Length -gt 1800) { $outputTail = $outputTail.Substring($outputTail.Length - 1800) }
+        Write-Output "::error title=Standard-account child output tail::$outputTail"
+    }
     Write-Output "::error title=Standard-account installer validation failed::$safeFailure"
     throw $safeFailure
 }
