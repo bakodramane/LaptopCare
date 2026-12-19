@@ -228,7 +228,7 @@ $settingsContent = '{"schemaVersion":1,"language":"en","activityRetentionDays":3
 $activityContent = '{"schemaVersion":1,"entries":[],"installerTestMarker":"SYNTHETIC-INSTALLER-TEST"}'
 
 $testRoot = Join-Path $env:RUNNER_TEMP ('LaptopCare installer test ' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
-$customInstallDirectory = Join-Path $testRoot 'Laptop Care Tëst 安装'
+$customInstallDirectory = Join-Path $testRoot 'Laptop Care Tëst Ünïcode'
 $exportedReportDirectory = Join-Path $testRoot 'Exported Report Tëst'
 $exportedReportPath = Join-Path $exportedReportDirectory 'LaptopCare Report Tëst.txt'
 $exportedReportContent = 'SYNTHETIC EXPORTED REPORT - must be preserved by uninstall.'
