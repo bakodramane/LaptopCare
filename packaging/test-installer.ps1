@@ -313,7 +313,7 @@ $machineUninstallKeys = @(
     "HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\${appId}_is1",
     "HKCU:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\${appId}_is1"
 )
-$programsDirectory = [Environment]::GetFolderPath('Programs')
+$programsDirectory = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
 $shortcutPath = Join-Path $programsDirectory 'LaptopCare.lnk'
 $defaultInstallDirectory = Join-Path $env:LOCALAPPDATA 'Programs\LaptopCare'
 $dataDirectory = Join-Path $env:LOCALAPPDATA 'LaptopCare'
