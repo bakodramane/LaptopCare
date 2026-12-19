@@ -69,6 +69,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _activity = activity;
         Pages = [Home, Storage, AppsMemory, Browsers, _activity];
         _selectedPage = Home;
+        NextPageCommand = new RelayCommand(() => NavigatePage(1), () => Pages.Count > 1);
+        PreviousPageCommand = new RelayCommand(() => NavigatePage(-1), () => Pages.Count > 1);
+        CancelActiveOperationCommand = new RelayCommand(CancelActiveOperation, () => CanCancelActiveOperation);
         _localization.Changed += OnLocalizationChanged;
     }
 
@@ -88,6 +91,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public ActivityViewModel Activity => _activity;
 
+    public RelayCommand NextPageCommand { get; }
+
+    public RelayCommand PreviousPageCommand { get; }
+
+    public RelayCommand CancelActiveOperationCommand { get; }
+
     public PageViewModel SelectedPage
     {
         get => _selectedPage;
@@ -103,6 +112,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             {
                 previous.OnDeactivated();
                 value.OnActivated();
+                CancelActiveOperationCommand.RaiseCanExecuteChanged();
             }
         }
     }
@@ -120,6 +130,39 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
 
     private void OnLocalizationChanged(object? sender, EventArgs e) => OnPropertyChanged(nameof(T));
+
+    private void NavigatePage(int offset)
+    {
+        if (Pages.Count == 0)
+        {
+            return;
+        }
+
+        var currentIndex = 0;
+        for (var index = 0; index < Pages.Count; index++)
+        {
+            if (ReferenceEquals(Pages[index], SelectedPage))
+            {
+                currentIndex = index;
+                break;
+            }
+        }
+
+        var nextIndex = (currentIndex + offset + Pages.Count) % Pages.Count;
+        SelectedPage = Pages[nextIndex];
+    }
+
+    private bool CanCancelActiveOperation =>
+        SelectedPage.ActiveCancellationCommand is { } command && command.CanExecute(null);
+
+    private void CancelActiveOperation()
+    {
+        var command = SelectedPage.ActiveCancellationCommand;
+        if (command is not null && command.CanExecute(null))
+        {
+            command.Execute(null);
+        }
+    }
 
     public void Dispose()
     {

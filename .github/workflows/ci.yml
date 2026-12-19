@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-      - freebuff/phase6-settings-retention-race
+      - freebuff/phase6-keyboard-shortcuts
   pull_request:
 
 permissions:

@@ -49,6 +49,8 @@ public sealed class HomeViewModel : PageViewModel
 
     public AsyncRelayCommand RetryCommand { get; }
 
+    public override ICommand? ActiveCancellationCommand => CancelCommand;
+
     public bool IsScanning
     {
         get => _isScanning;

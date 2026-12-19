@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Windows.Input;
 using LaptopCare.Application.Abstractions;
 using LaptopCare.Application.Diagnostics;
 using LaptopCare.Application.Models;
@@ -146,6 +147,12 @@ public sealed class StorageViewModel : PageViewModel
     public AsyncRelayCommand ShowDuplicateInExplorerCommand { get; }
 
     public RelayCommand ClearFiltersCommand { get; }
+
+    public override ICommand? ActiveCancellationCommand =>
+        IsScanning ? CancelScanCommand :
+        IsDiscoveringDuplicates ? CancelDuplicatesCommand :
+        IsRevalidating ? CancelRevalidationCommand :
+        null;
 
     public string ExclusionsText
     {

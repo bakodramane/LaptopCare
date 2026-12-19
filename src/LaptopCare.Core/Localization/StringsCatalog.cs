@@ -250,6 +250,12 @@ public sealed class StringsCatalog
     public string ActivityRetentionSettingsFailed => Get("Activity.RetentionSettingsFailed");
     public string ActivityRetentionHistoryFailed => Get("Activity.RetentionHistoryFailed");
     public string ActivitySettingsNote => Get("Activity.SettingsNote");
+    public string ShortcutsHeading => Get("Shortcuts.Heading");
+    public string ShortcutsNextPage => Get("Shortcuts.NextPage");
+    public string ShortcutsPreviousPage => Get("Shortcuts.PreviousPage");
+    public string ShortcutsToggleFocus => Get("Shortcuts.ToggleFocus");
+    public string ShortcutsCancelOperation => Get("Shortcuts.CancelOperation");
+    public string ShortcutsNote => Get("Shortcuts.Note");
     public string ActivityDiagnosticHeading => Get("Activity.DiagnosticHeading");
     public string ActivityDiagnosticIntro => Get("Activity.DiagnosticIntro");
     public string ActivitySaveDiagnostic => Get("Activity.SaveDiagnostic");

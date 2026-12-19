@@ -169,6 +169,12 @@
   <data name="Activity.RetentionSettingsFailed" xml:space="preserve"><value>La préférence de conservation de l’historique n’a pas pu être enregistrée. L’historique n’a pas été modifié. Vérifiez que le fichier de paramètres est disponible, puis réessayez.</value></data>
   <data name="Activity.RetentionHistoryFailed" xml:space="preserve"><value>La préférence de conservation de l’historique a été enregistrée, mais les entrées plus anciennes n’ont pas pu être supprimées. L’historique existant a été conservé. Vérifiez que le fichier d’historique est disponible, puis réessayez.</value></data>
   <data name="Activity.SettingsNote" xml:space="preserve"><value>Les paramètres et l’historique restent sur cet ordinateur, dans le dossier de données d’application de l’utilisateur actuel.</value></data>
+  <data name="Shortcuts.Heading" xml:space="preserve"><value>Raccourcis clavier</value></data>
+  <data name="Shortcuts.NextPage" xml:space="preserve"><value>Ctrl+Page vers le bas : page suivante</value></data>
+  <data name="Shortcuts.PreviousPage" xml:space="preserve"><value>Ctrl+Page vers le haut : page précédente</value></data>
+  <data name="Shortcuts.ToggleFocus" xml:space="preserve"><value>F6 : déplacer le focus entre la navigation et le contenu de la page</value></data>
+  <data name="Shortcuts.CancelOperation" xml:space="preserve"><value>Échap : annuler l’opération en lecture seule en cours (analyse rapide, analyse de dossier, recherche de doublons, vérification de proposition ou liste des applications)</value></data>
+  <data name="Shortcuts.Note" xml:space="preserve"><value>Ces raccourcis naviguent, déplacent le focus ou annulent seulement une opération déjà en cours. Ils ne démarrent aucune analyse, ne modifient aucun paramètre, n’effacent aucun historique et n’ouvrent aucun outil. Échap ne fait rien lorsqu’aucune opération n’est en cours et ne ferme pas LaptopCare. Tab, Maj+Tab, Ctrl+C, Ctrl+V et les autres touches d’édition standard conservent leur comportement habituel.</value></data>
   <data name="Outcome.OpenedSettings" xml:space="preserve"><value>Paramètres Windows ouverts</value></data>
   <data name="Outcome.OpenedTool" xml:space="preserve"><value>Outil Windows ouvert</value></data>
   <data name="Outcome.OpenedFolder" xml:space="preserve"><value>Dossier Windows ouvert</value></data>

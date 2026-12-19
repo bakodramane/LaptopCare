@@ -1,4 +1,7 @@
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 using LaptopCare.Desktop.ViewModels;
 
 namespace LaptopCare.Desktop;
@@ -8,6 +11,9 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+
+        ToggleFocusCommand = new RelayCommand(() => ToggleFocusBetweenNavigationAndContent());
+        InputBindings.Add(new KeyBinding(ToggleFocusCommand, Key.F6, ModifierKeys.None));
 
         // Keep the initial window inside the usable desktop area, including high-DPI
         // displays where the work area is smaller than the default size in DIPs.
@@ -24,6 +30,59 @@ public partial class MainWindow : Window
 
         Loaded += OnLoaded;
         Closed += OnClosed;
+    }
+
+    public ICommand ToggleFocusCommand { get; }
+
+    private bool ToggleFocusBetweenNavigationAndContent()
+    {
+        if (NavList.IsKeyboardFocusWithin)
+        {
+            return FocusFirstContentControl();
+        }
+
+        if (NavList.SelectedItem is not null)
+        {
+            NavList.ScrollIntoView(NavList.SelectedItem);
+        }
+
+        return NavList.Focus();
+    }
+
+    private bool FocusFirstContentControl()
+    {
+        if (ContentScroller.Content is not DependencyObject content)
+        {
+            return false;
+        }
+
+        var target = FindFirstFocusableControl(content);
+        return target is not null && target.Focus();
+    }
+
+    private static Control? FindFirstFocusableControl(DependencyObject parent)
+    {
+        var childCount = VisualTreeHelper.GetChildrenCount(parent);
+        for (var index = 0; index < childCount; index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child is Control control &&
+                control.Focusable &&
+                control.IsTabStop &&
+                control.IsVisible &&
+                control.IsEnabled)
+            {
+                return control;
+            }
+
+            var nested = FindFirstFocusableControl(child);
+            if (nested is not null)
+            {
+                return nested;
+            }
+        }
+
+        return null;
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)

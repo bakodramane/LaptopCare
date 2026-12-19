@@ -2,6 +2,7 @@ using System.IO;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using LaptopCare.Application.Abstractions;
@@ -10,6 +11,7 @@ using LaptopCare.Application.Services;
 using LaptopCare.Core.Activity;
 using LaptopCare.Core.Actions;
 using LaptopCare.Core.Diagnostics;
+using LaptopCare.Core.Measurements;
 using LaptopCare.Core.Software;
 using LaptopCare.Core.Storage;
 using LaptopCare.Desktop;
@@ -791,6 +793,207 @@ public sealed class SmokeTests
         Assert.Empty(launcher.Calls);
         Assert.Empty(activityStore.Records);
         Assert.True(viewModel.Home.Drives.Count > 0);
+
+        // Keyboard shortcuts are registered WPF key bindings that reuse existing commands.
+        viewModel.SelectedPage = viewModel.Home;
+        PumpDispatcher();
+        var bindings = window.InputBindings.OfType<KeyBinding>().ToArray();
+        Assert.Equal(4, bindings.Length);
+        var nextPageBinding = Assert.Single(bindings, binding => binding.Key == Key.PageDown && binding.Modifiers == ModifierKeys.Control);
+        var previousPageBinding = Assert.Single(bindings, binding => binding.Key == Key.PageUp && binding.Modifiers == ModifierKeys.Control);
+        var escapeBinding = Assert.Single(bindings, binding => binding.Key == Key.Escape && binding.Modifiers == ModifierKeys.None);
+        var focusBinding = Assert.Single(bindings, binding => binding.Key == Key.F6 && binding.Modifiers == ModifierKeys.None);
+        Assert.Same(viewModel.NextPageCommand, nextPageBinding.Command);
+        Assert.Same(viewModel.PreviousPageCommand, previousPageBinding.Command);
+        Assert.Same(viewModel.CancelActiveOperationCommand, escapeBinding.Command);
+        Assert.Same(window.ToggleFocusCommand, focusBinding.Command);
+        Assert.DoesNotContain(bindings, binding =>
+            binding.Key is Key.Tab or Key.C or Key.V or Key.X or Key.A or Key.Z ||
+            binding.Key is Key.Delete or Key.Enter or Key.Space);
+
+        // Page navigation works and wraps in both directions without changing settings or history.
+        var settingsBeforeShortcuts = settingsStore.Settings;
+        nextPageBinding.Command.Execute(null);
+        Assert.Same(viewModel.Storage, viewModel.SelectedPage);
+        previousPageBinding.Command.Execute(null);
+        Assert.Same(viewModel.Home, viewModel.SelectedPage);
+        previousPageBinding.Command.Execute(null);
+        Assert.Same(viewModel.Activity, viewModel.SelectedPage);
+        nextPageBinding.Command.Execute(null);
+        Assert.Same(viewModel.Home, viewModel.SelectedPage);
+        Assert.Equal(settingsBeforeShortcuts, settingsStore.Settings);
+        Assert.Empty(activityStore.Records);
+        Assert.Empty(launcher.Calls);
+
+        // Escape is disabled when idle, does nothing and does not close the window.
+        Assert.False(escapeBinding.Command.CanExecute(null));
+        escapeBinding.Command.Execute(null);
+        PumpDispatcher();
+        Assert.True(window.IsLoaded);
+
+        // F6 moves keyboard focus between the navigation rail and page content.
+        var navList = FindVisualChildByName<ListBox>(window, "NavList");
+        var contentScroller = FindVisualChildByName<ScrollViewer>(window, "ContentScroller");
+        Assert.NotNull(navList);
+        Assert.NotNull(contentScroller);
+        window.Activate();
+        PumpDispatcher();
+        navList!.Focus();
+        Keyboard.Focus(navList);
+        PumpDispatcher();
+        Assert.True(navList.IsKeyboardFocusWithin);
+        focusBinding.Command.Execute(null);
+        PumpDispatcher();
+        Assert.True(contentScroller!.IsKeyboardFocusWithin);
+        Assert.False(navList.IsKeyboardFocusWithin);
+        var focusedContentControl = Assert.IsAssignableFrom<Control>(Keyboard.FocusedElement);
+        Assert.True(focusedContentControl.IsVisible);
+        Assert.True(focusedContentControl.IsEnabled);
+        focusBinding.Command.Execute(null);
+        PumpDispatcher();
+        Assert.True(navList.IsKeyboardFocusWithin);
+
+        // Focused text controls keep their editing state; shortcuts do not bind standard editing keys.
+        viewModel.SelectedPage = viewModel.Storage;
+        PumpDispatcher();
+        var exclusionsBox = FindVisualChildByName<TextBox>(window, "ExclusionsTextBox");
+        Assert.NotNull(exclusionsBox);
+        Assert.True(exclusionsBox!.Focus());
+        PumpDispatcher();
+        exclusionsBox.Text = "skip.txt";
+        PumpDispatcher();
+        Assert.True(exclusionsBox.IsKeyboardFocused);
+        Assert.False(escapeBinding.Command.CanExecute(null));
+        escapeBinding.Command.Execute(null);
+        PumpDispatcher();
+        Assert.True(exclusionsBox.IsKeyboardFocused);
+        Assert.Equal("skip.txt", exclusionsBox.Text);
+        Assert.True(window.IsLoaded);
+        nextPageBinding.Command.Execute(null);
+        Assert.Same(viewModel.AppsMemory, viewModel.SelectedPage);
+        Assert.Equal("skip.txt", viewModel.Storage.ExclusionsText);
+        previousPageBinding.Command.Execute(null);
+        Assert.Same(viewModel.Storage, viewModel.SelectedPage);
+        PumpDispatcher();
+        viewModel.Storage.ExclusionsText = string.Empty;
+        PumpDispatcher();
+
+        // Escape cancels the active read-only operation on the current page using its existing cancel command.
+        viewModel.SelectedPage = viewModel.Home;
+        PumpDispatcher();
+        var homeStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var homeGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        memory.Handler = async token =>
+        {
+            homeStarted.TrySetResult();
+            await homeGate.Task.WaitAsync(token);
+            return new MemoryMeasurement(16L * 1024 * 1024 * 1024, 8L * 1024 * 1024 * 1024);
+        };
+        var homeScanTask = viewModel.Home.ScanOnLaunchAsync();
+        WaitWithDispatcher(homeStarted.Task, "home scan shortcut start");
+        PumpDispatcher();
+        Assert.True(viewModel.Home.IsScanning);
+        Assert.True(viewModel.Home.CancelCommand.CanExecute(null));
+        Assert.True(escapeBinding.Command.CanExecute(null));
+        escapeBinding.Command.Execute(null);
+        WaitWithDispatcher(homeScanTask, "home scan shortcut cancellation");
+        memory.Handler = _ => Task.FromResult(new MemoryMeasurement(16L * 1024 * 1024 * 1024, 8L * 1024 * 1024 * 1024));
+        PumpDispatcher();
+        Assert.False(viewModel.Home.IsScanning);
+        Assert.Equal(localization.Current.HomeScanCancelled, viewModel.Home.SummaryText);
+        Assert.False(escapeBinding.Command.CanExecute(null));
+
+        viewModel.SelectedPage = viewModel.AppsMemory;
+        PumpDispatcher();
+        var softwareStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        installedSoftwareReader.Handler = token =>
+        {
+            softwareStarted.TrySetResult();
+            token.WaitHandle.WaitOne(TimeSpan.FromSeconds(30));
+            token.ThrowIfCancellationRequested();
+            return new InstalledSoftwareReadResult([], []);
+        };
+        var softwareTask = viewModel.AppsMemory.LoadInstalledSoftwareAsync();
+        WaitWithDispatcher(softwareStarted.Task, "software shortcut start");
+        PumpDispatcher();
+        Assert.True(viewModel.AppsMemory.IsLoadingSoftware);
+        Assert.True(viewModel.AppsMemory.CancelSoftwareCommand.CanExecute(null));
+        Assert.True(escapeBinding.Command.CanExecute(null));
+        escapeBinding.Command.Execute(null);
+        WaitWithDispatcher(softwareTask, "software shortcut cancellation");
+        installedSoftwareReader.Handler = null;
+        PumpDispatcher();
+        Assert.False(viewModel.AppsMemory.IsLoadingSoftware);
+        Assert.False(escapeBinding.Command.CanExecute(null));
+        Assert.Equal(localization.Current.SoftwareOutcomeCancelled, viewModel.AppsMemory.SoftwareOutcomeText);
+
+        viewModel.SelectedPage = viewModel.Storage;
+        PumpDispatcher();
+        WaitWithDispatcher(viewModel.Storage.PickFolderAsync(), "folder pick for shortcut scan");
+        var storageScanStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        storageFileSystem.EnumerateHandler = (_, token) =>
+        {
+            storageScanStarted.TrySetResult();
+            token.WaitHandle.WaitOne(TimeSpan.FromSeconds(30));
+            token.ThrowIfCancellationRequested();
+            return storageFileSystem.Directories[documentRoot];
+        };
+        var storageScanTask = viewModel.Storage.StartScanAsync();
+        WaitWithDispatcher(storageScanStarted.Task, "folder scan shortcut start");
+        PumpDispatcher();
+        Assert.True(viewModel.Storage.IsScanning);
+        Assert.True(viewModel.Storage.CancelScanCommand.CanExecute(null));
+        Assert.True(escapeBinding.Command.CanExecute(null));
+        escapeBinding.Command.Execute(null);
+        WaitWithDispatcher(storageScanTask, "folder scan shortcut cancellation");
+        storageFileSystem.EnumerateHandler = null;
+        PumpDispatcher();
+        Assert.False(viewModel.Storage.IsScanning);
+        Assert.False(escapeBinding.Command.CanExecute(null));
+        Assert.Equal(localization.Current.FolderOutcomeCancelled, viewModel.Storage.OutcomeText);
+        Assert.Empty(activityStore.Records);
+        Assert.Empty(launcher.Calls);
+
+        // Shortcut help is visible, localised and switches language with the rest of the page.
+        viewModel.SelectedPage = viewModel.Activity;
+        PumpDispatcher();
+        var shortcutsHeading = FindVisualChildByName<TextBlock>(window, "ShortcutsHeadingText");
+        var shortcutsNextPage = FindVisualChildByName<TextBlock>(window, "ShortcutsNextPageText");
+        var shortcutsPreviousPage = FindVisualChildByName<TextBlock>(window, "ShortcutsPreviousPageText");
+        var shortcutsToggleFocus = FindVisualChildByName<TextBlock>(window, "ShortcutsToggleFocusText");
+        var shortcutsCancel = FindVisualChildByName<TextBlock>(window, "ShortcutsCancelOperationText");
+        var shortcutsNote = FindVisualChildByName<TextBlock>(window, "ShortcutsNoteText");
+        Assert.NotNull(shortcutsHeading);
+        Assert.NotNull(shortcutsNextPage);
+        Assert.NotNull(shortcutsPreviousPage);
+        Assert.NotNull(shortcutsToggleFocus);
+        Assert.NotNull(shortcutsCancel);
+        Assert.NotNull(shortcutsNote);
+        Assert.True(shortcutsHeading!.IsVisible);
+        Assert.Equal(localization.Current.ShortcutsHeading, shortcutsHeading.Text);
+        Assert.Equal(localization.Current.ShortcutsNextPage, shortcutsNextPage!.Text);
+        Assert.Equal(localization.Current.ShortcutsPreviousPage, shortcutsPreviousPage!.Text);
+        Assert.Equal(localization.Current.ShortcutsToggleFocus, shortcutsToggleFocus!.Text);
+        Assert.Equal(localization.Current.ShortcutsCancelOperation, shortcutsCancel!.Text);
+        Assert.Equal(localization.Current.ShortcutsNote, shortcutsNote!.Text);
+        Assert.Contains("Ctrl+Page Down", shortcutsNextPage.Text, StringComparison.Ordinal);
+        Assert.Contains("Ctrl+Page Up", shortcutsPreviousPage.Text, StringComparison.Ordinal);
+        Assert.Contains("F6", shortcutsToggleFocus.Text, StringComparison.Ordinal);
+        Assert.Contains("Esc", shortcutsCancel.Text, StringComparison.Ordinal);
+        Assert.Contains("does not close LaptopCare", shortcutsNote.Text, StringComparison.OrdinalIgnoreCase);
+        localization.SetLanguagePreference("fr");
+        PumpDispatcher();
+        Assert.Equal(localization.Current.ShortcutsHeading, shortcutsHeading.Text);
+        Assert.Equal(localization.Current.ShortcutsNextPage, shortcutsNextPage.Text);
+        Assert.Equal(localization.Current.ShortcutsPreviousPage, shortcutsPreviousPage.Text);
+        Assert.Equal(localization.Current.ShortcutsToggleFocus, shortcutsToggleFocus.Text);
+        Assert.Equal(localization.Current.ShortcutsCancelOperation, shortcutsCancel.Text);
+        Assert.Equal(localization.Current.ShortcutsNote, shortcutsNote.Text);
+        Assert.Contains("Ctrl+Page vers le bas", shortcutsNextPage.Text, StringComparison.Ordinal);
+        Assert.Contains("Échap", shortcutsCancel.Text, StringComparison.Ordinal);
+        Assert.Contains("ne ferme pas LaptopCare", shortcutsNote.Text, StringComparison.OrdinalIgnoreCase);
+        localization.SetLanguagePreference("en-GB");
+        PumpDispatcher();
 
         // A 1366x768 display at 200% scaling has a 683x384 DIP screen area
         // (less taskbar space). The window must shrink to that area instead of
