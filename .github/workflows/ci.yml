@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-      - freebuff/phase6-keyboard-shortcuts
+      - freebuff/phase6-portable-package-provenance
   pull_request:
 
 permissions:
@@ -83,24 +83,43 @@ jobs:
           }
 
       - name: Publish self-contained win-x64 portable folder
-        run: dotnet publish src/LaptopCare.Desktop/LaptopCare.Desktop.csproj --configuration Release -r win-x64 --self-contained true -o artifacts/portable
+        run: dotnet publish src/LaptopCare.Desktop/LaptopCare.Desktop.csproj --configuration Release -r win-x64 --self-contained true -p:DebugType=None -p:DebugSymbols=false -o artifacts/portable
 
-      - name: Create portable ZIP
+      - name: Create portable package with manifest and checksums
         shell: pwsh
         run: |
-          if (-not (Test-Path "artifacts/portable/LaptopCare.exe")) {
-            throw "LaptopCare.exe was not produced by publish."
-          }
-          if (-not (Test-Path "artifacts/portable/fr/LaptopCare.Core.resources.dll")) {
-            throw "The French satellite resources were not produced by publish."
-          }
-          Compress-Archive -Path "artifacts/portable/*" -DestinationPath "artifacts/LaptopCare-win-x64-portable.zip" -Force
-          Get-FileHash "artifacts/LaptopCare-win-x64-portable.zip" -Algorithm SHA256
+          $sdk = (& dotnet --version).Trim()
+          $version = (& dotnet msbuild src/LaptopCare.Desktop/LaptopCare.Desktop.csproj -getProperty:Version).Trim()
+          $nugetPackages = ((& dotnet nuget locals global-packages --list) -replace '^global-packages:\s*', '').Trim()
+          $tool = "tools/LaptopCare.PackageTool/LaptopCare.PackageTool.csproj"
+          & dotnet run --project $tool --configuration Release --no-build -- package `
+            --publish-dir "artifacts/portable" `
+            --repo-root "." `
+            --output-dir "artifacts" `
+            --stage-dir "artifacts/portable-package" `
+            --nuget-packages "$nugetPackages" `
+            --version "$version" `
+            --commit "$env:GITHUB_SHA" `
+            --rid "win-x64" `
+            --configuration "Release" `
+            --sdk-version "$sdk"
+          if ($LASTEXITCODE -ne 0) { throw "Portable package creation failed." }
 
-      - name: Upload portable ZIP artefact
+      - name: Verify portable package from fresh extraction
+        shell: pwsh
+        run: |
+          $tool = "tools/LaptopCare.PackageTool/LaptopCare.PackageTool.csproj"
+          & dotnet run --project $tool --configuration Release --no-build -- verify-zip `
+            --zip "artifacts/LaptopCare-win-x64-portable.zip" `
+            --checksum-file "artifacts/LaptopCare-win-x64-portable.zip.sha256"
+          if ($LASTEXITCODE -ne 0) { throw "Portable package verification failed." }
+
+      - name: Upload portable package artefact
         uses: actions/upload-artifact@v4
         with:
           name: laptopcare-win-x64-portable
-          path: artifacts/LaptopCare-win-x64-portable.zip
+          path: |
+            artifacts/LaptopCare-win-x64-portable.zip
+            artifacts/LaptopCare-win-x64-portable.zip.sha256
           if-no-files-found: error
           retention-days: 14

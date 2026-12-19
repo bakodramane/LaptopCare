@@ -4,7 +4,7 @@ A free, lightweight, offline-first Windows maintenance dashboard for ordinary la
 
 LaptopCare answers three questions: what is consuming resources, what can I safely change, and what changed afterwards. It measures fixed-drive capacity and physical memory, opens built-in Windows tools for storage, apps, startup and the Recycle Bin, and analyses a chosen folder in read-only mode. It never deletes files, changes settings or requests elevation.
 
-> **Status: early development build (version 0.1.0).** Phases 0 and 1 are implemented. The read-only increments of Phase 2 (folder storage analysis and explicit duplicate discovery), Phase 3 (installed software inventory), the Phase 4 increments (supervised handoff to Windows Installed apps, read-only duplicate review with a proposed recycling plan, explicit read-only revalidation of that plan, and clearer guided use of the existing Show in Explorer handoff in duplicate review) the first bounded Phase 5 increment (offline guidance for browsers' native cache controls) the Phase 6 diagnostic summary export (an explicit local redacted UTF-8 text report), configurable local activity-history retention (default record limit with 7, 30 and 90 day age choices) and a small fixed keyboard-shortcut set (Ctrl+Page Up/Down page navigation, F6 focus movement, Esc cancellation of the active read-only operation and English/French in-app help) are implemented. The Phase 4 recycling execution-safety design and portable fake-boundary contracts are also documented and tested, but production recycling is blocked by Windows API limitations. The guided Explorer handoff is not recycling and does not relax those guarantees. Leftover detection, ownership evidence, custom cache cleanup, deletion, recycling, direct uninstall execution, installer and signed release are not implemented yet. See [docs/STATUS.md](docs/STATUS.md).
+> **Status: early development build (version 0.1.0).** Phases 0 and 1 are implemented. The read-only increments of Phase 2 (folder storage analysis and explicit duplicate discovery), Phase 3 (installed software inventory), the Phase 4 increments (supervised handoff to Windows Installed apps, read-only duplicate review with a proposed recycling plan, explicit read-only revalidation of that plan, and clearer guided use of the existing Show in Explorer handoff in duplicate review) the first bounded Phase 5 increment (offline guidance for browsers' native cache controls) the Phase 6 diagnostic summary export (an explicit local redacted UTF-8 text report), configurable local activity-history retention (default record limit with 7, 30 and 90 day age choices), a small fixed keyboard-shortcut set (Ctrl+Page Up/Down page navigation, F6 focus movement, Esc cancellation of the active read-only operation and English/French in-app help) and a verified unsigned portable-package distribution increment (self-contained win-x64 ZIP with a build-provenance manifest, SHA-256 checksums, supplied runtime notices and a portable README) are implemented. The Phase 4 recycling execution-safety design and portable fake-boundary contracts are also documented and tested, but production recycling is blocked by Windows API limitations. The guided Explorer handoff is not recycling and does not relax those guarantees. Leftover detection, ownership evidence, custom cache cleanup, deletion, recycling, direct uninstall execution, installer, code signing and signed release are not implemented yet. See [docs/STATUS.md](docs/STATUS.md).
 
 ## What works now
 
@@ -36,8 +36,26 @@ dotnet restore
 dotnet build --configuration Release --no-restore
 dotnet test --configuration Release --no-build
 dotnet run --project src/LaptopCare.Desktop/LaptopCare.Desktop.csproj
-dotnet publish src/LaptopCare.Desktop/LaptopCare.Desktop.csproj -c Release -r win-x64 --self-contained true -o artifacts/portable
-Compress-Archive -Path artifacts/portable/* -DestinationPath artifacts/LaptopCare-win-x64-portable.zip -Force
+dotnet publish src/LaptopCare.Desktop/LaptopCare.Desktop.csproj -c Release -r win-x64 --self-contained true -p:DebugType=None -p:DebugSymbols=false -o artifacts/portable
+
+$sdk = (dotnet --version).Trim()
+$version = (dotnet msbuild src/LaptopCare.Desktop/LaptopCare.Desktop.csproj -getProperty:Version).Trim()
+$commit = (git rev-parse HEAD).Trim()
+$nugetPackages = ((dotnet nuget locals global-packages --list) -replace '^global-packages:\s*', '').Trim()
+dotnet run --project tools/LaptopCare.PackageTool/LaptopCare.PackageTool.csproj --configuration Release -- package `
+  --publish-dir "artifacts/portable" `
+  --repo-root "." `
+  --output-dir "artifacts" `
+  --stage-dir "artifacts/portable-package" `
+  --nuget-packages "$nugetPackages" `
+  --version "$version" `
+  --commit "$commit" `
+  --rid "win-x64" `
+  --configuration "Release" `
+  --sdk-version "$sdk"
+dotnet run --project tools/LaptopCare.PackageTool/LaptopCare.PackageTool.csproj --configuration Release -- verify-zip `
+  --zip "artifacts/LaptopCare-win-x64-portable.zip" `
+  --checksum-file "artifacts/LaptopCare-win-x64-portable.zip.sha256"
 ```
 
 On Linux, the same restore/build commands work with Windows targeting enabled automatically, but only the portable tests can run:
@@ -50,7 +68,7 @@ dotnet test tests/LaptopCare.UnitTests/LaptopCare.UnitTests.csproj --configurati
 
 `dotnet test` on Windows runs both `tests/LaptopCare.UnitTests` (portable) and `tests/LaptopCare.WindowsTests` (Windows adapters, disposable filesystem fixtures, an in-memory uninstall-registry fixture and a WPF STA smoke test). The smoke tests use fake services and never open Settings or touch personal user files. The Windows filesystem fixtures create and remove their own temporary junctions, hard links, sparse files, Unicode names and long paths. The registry fixture is entirely in memory and never reads, creates or modifies real installed-application entries or personal registry keys.
 
-The portable publish produces `artifacts/portable/LaptopCare.exe` (unsigned, self-contained, win-x64). Extract the ZIP to any folder, including a path with spaces, and start `LaptopCare.exe`. No .NET runtime installation is needed.
+The portable publish produces `artifacts/portable/LaptopCare.exe` (unsigned, self-contained, win-x64). Packaging produces `artifacts/LaptopCare-win-x64-portable.zip` and the separate ZIP checksum `artifacts/LaptopCare-win-x64-portable.zip.sha256`, then verifies the package from a fresh extraction. The ZIP contains `LaptopCare.exe`, the required runtime and French resource files, `LICENSE.txt`, `THIRD-PARTY-NOTICES.txt`, `PORTABLE-README.txt`, `package-manifest.json` and `SHA256SUMS.txt`. Extract the ZIP to any folder, including a path with spaces, and start `LaptopCare.exe`; no .NET runtime installation is needed. Checksums verify file integrity only and do not establish publisher identity, signing or Windows acceptance. Because the runtime is bundled, .NET runtime security updates require a rebuilt and redistributed package. See [docs/PACKAGING.md](docs/PACKAGING.md).
 
 ## Safety boundaries
 
@@ -84,7 +102,7 @@ The portable publish produces `artifacts/portable/LaptopCare.exe` (unsigned, sel
 - Not yet implemented: file recycling or cleanup that executes a duplicate plan (only read-only duplicate discovery, an in-memory proposed recycling plan, its explicit read-only revalidation and portable fake-boundary execution contracts exist), direct uninstall execution, supervised uninstall queues (remaining Phase 4 work), leftover detection or custom cache cleanup (remaining Phase 5 work; the first increment provides native browser cache guidance only), refinement beyond the bounded diagnostic summary export and activity-history retention, installer and signing (Phase 6). The execution-safety design and state model are in [docs/PHASE4_RECYCLING_EXECUTION_DESIGN.md](docs/PHASE4_RECYCLING_EXECUTION_DESIGN.md); fake tests do not establish Windows execution safety. Supported Windows Shell recycling APIs cannot meet the identity, scope, reparse-point and keep-one guarantee across path replacement or prevent permanent fallback, so no production writer exists. The guarded Explorer handoff in duplicate review is not a recycling boundary, does not implement the execution contract and does not change that decision. The product decision and remaining prerequisites are documented in [docs/DECISIONS.md](docs/DECISIONS.md).
 - Folder analysis, duplicate discovery, the duplicate recycling plan, proposal revalidation and installed software inventory are strictly read-only: no deletion, recycling, direct uninstall execution, registry change, automatic selection, original marking or maintenance queue exists. The first Phase 4 increment adds only a supervised handoff to Windows Installed apps; Windows performs any uninstall outside LaptopCare. Phase 2 is complete only for the implemented read-only analysis and duplicate-discovery behaviour, Phase 3 only for the read-only inventory, and Phase 4 only for the handoff and this read-only proposal plan.
 - Interactive Windows GUI checks in [docs/MANUAL_CHECKS.md](docs/MANUAL_CHECKS.md) still need a Windows desktop/VM. CI runs automated Windows tests, including disposable filesystem fixtures and a WPF STA smoke test, but that is not a substitute for interactive GUI validation. A Linux cross-build is not evidence that the GUI runs.
-- The portable ZIP is an unsigned development build produced by CI or locally; it is not a release.
+- The portable ZIP is an unsigned development build produced by CI or locally; it is not a release. It has a manifest, payload checksums and a separate ZIP checksum, but no installer, code signing, public release, tag, auto-updater, complete SBOM or full legal audit. Clean-Windows extraction and launch checks remain manual.
 
 ## Repository layout
 
@@ -94,9 +112,11 @@ The portable publish produces `artifacts/portable/LaptopCare.exe` (unsigned, sel
 | `src/LaptopCare.Application` | Use cases (`DashboardService`, `MaintenanceActionService`, `FolderScopeService`, `StorageAnalysisService`, `DuplicateDiscoveryService`, `DuplicateProposalRevalidationService`, `InstalledSoftwareService`), interfaces, JSON settings and activity stores |
 | `src/LaptopCare.Windows` | Windows adapters: drive/memory/process providers, read-only folder filesystem adapter, read-only uninstall-registry reader, shell presenter and the trusted platform launcher |
 | `src/LaptopCare.Desktop` | WPF views, view models, folder picker, resources and composition root |
-| `tests/LaptopCare.UnitTests` | Portable tests with filesystem fakes and deterministic clocks |
+| `tools/LaptopCare.PackageTool` | Portable package builder and verifier for manifest, checksums and fresh-extraction checks |
+| `packaging` | Concise portable-package README included in the ZIP |
+| `tests/LaptopCare.UnitTests` | Portable tests with filesystem fakes and deterministic clocks, including package verification tests |
 | `tests/LaptopCare.WindowsTests` | Windows adapter and disposable filesystem fixture tests plus STA view smoke test |
-| `docs` | Status, decisions, Phase 4 recycling execution design, manual checks |
+| `docs` | Status, decisions, packaging, Phase 4 recycling execution design, manual checks |
 | `.github/workflows/ci.yml` | Linux portable job and Windows build, test, publish and artefact job |
 
 ## Documentation
@@ -108,4 +128,5 @@ The portable publish produces `artifacts/portable/LaptopCare.exe` (unsigned, sel
 - [docs/DIAGNOSTIC_REPORT.md](docs/DIAGNOSTIC_REPORT.md) — diagnostic summary format, exact fields, exclusions, validation and limitations
 - [docs/ACTIVITY_RETENTION.md](docs/ACTIVITY_RETENTION.md) — activity-history retention options, cutoff rules, failure behaviour and limitations
 - [docs/KEYBOARD_SHORTCUTS.md](docs/KEYBOARD_SHORTCUTS.md) — exact keyboard shortcuts, scope, conflict review, limitations and validation
+- [docs/PACKAGING.md](docs/PACKAGING.md) — portable-package contents, manifest, checksums, notices, verification commands, signing status and limitations
 - [docs/MANUAL_CHECKS.md](docs/MANUAL_CHECKS.md) — interactive Windows checks that need a desktop or VM

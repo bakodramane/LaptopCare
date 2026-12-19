@@ -1,0 +1,100 @@
+using LaptopCare.PackageTool;
+
+try
+{
+    if (args.Length == 0)
+    {
+        PrintUsage();
+        return 2;
+    }
+
+    var command = args[0];
+    var options = ParseOptions(args.Skip(1).ToArray());
+
+    switch (command)
+    {
+        case "package":
+        {
+            var request = new PackageRequest(
+                Required(options, "publish-dir"),
+                Required(options, "repo-root"),
+                Required(options, "output-dir"),
+                Required(options, "stage-dir"),
+                Required(options, "nuget-packages"),
+                Required(options, "version"),
+                Required(options, "commit"),
+                Required(options, "rid"),
+                Required(options, "configuration"),
+                Required(options, "sdk-version"));
+            var result = PortablePackage.Build(request);
+            Console.WriteLine($"Package created: {result.ZipPath}");
+            Console.WriteLine($"Package checksum file: {result.ZipChecksumPath}");
+            Console.WriteLine($"ZIP SHA-256: {result.ZipSha256}");
+            Console.WriteLine($"Payload files: {result.PayloadFileCount}");
+            Console.WriteLine($"Total files: {result.TotalFileCount}");
+            Console.WriteLine("Fresh extraction verification: passed");
+            return 0;
+        }
+        case "verify-dir":
+        {
+            var result = PortablePackage.VerifyDirectory(Required(options, "package-dir"));
+            Console.WriteLine($"Directory verification: passed ({result.PayloadFileCount} payload files, {result.TotalFileCount} total)");
+            return 0;
+        }
+        case "verify-zip":
+        {
+            var result = PortablePackage.VerifyZip(
+                Required(options, "zip"),
+                Required(options, "checksum-file"));
+            Console.WriteLine($"ZIP checksum and fresh extraction verification: passed ({result.PayloadFileCount} payload files, {result.TotalFileCount} total)");
+            return 0;
+        }
+        default:
+            Console.Error.WriteLine($"error: unknown command '{command}'");
+            PrintUsage();
+            return 2;
+    }
+}
+catch (PackageException exception)
+{
+    Console.Error.WriteLine($"error: {exception.Message}");
+    return 1;
+}
+
+static Dictionary<string, string> ParseOptions(string[] arguments)
+{
+    var options = new Dictionary<string, string>(StringComparer.Ordinal);
+    for (var index = 0; index < arguments.Length; index += 2)
+    {
+        if (!arguments[index].StartsWith("--", StringComparison.Ordinal) || index + 1 >= arguments.Length)
+        {
+            throw new PackageException($"Invalid argument: {arguments[index]}");
+        }
+
+        var name = arguments[index][2..];
+        if (!options.TryAdd(name, arguments[index + 1]))
+        {
+            throw new PackageException($"Duplicate option: --{name}");
+        }
+    }
+
+    return options;
+}
+
+static string Required(Dictionary<string, string> options, string name)
+{
+    if (!options.TryGetValue(name, out var value) || string.IsNullOrWhiteSpace(value))
+    {
+        throw new PackageException($"Missing required option --{name}.");
+    }
+
+    return value;
+}
+
+static void PrintUsage()
+{
+    Console.Error.WriteLine("Usage:");
+    Console.Error.WriteLine("  LaptopCare.PackageTool package --publish-dir <dir> --repo-root <dir> --output-dir <dir> --stage-dir <dir> --nuget-packages <dir> --version <version> --commit <40-char-sha> --rid win-x64 --configuration Release --sdk-version <version>");
+    Console.Error.WriteLine("  LaptopCare.PackageTool verify-dir --package-dir <dir>");
+    Console.Error.WriteLine("  LaptopCare.PackageTool verify-zip --zip <zip> --checksum-file <zip.sha256>");
+}
