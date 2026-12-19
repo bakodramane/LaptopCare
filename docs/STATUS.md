@@ -181,6 +181,13 @@
 
 - Windows tests, fixtures and the WPF STA smoke test cannot run on Linux; they run in Windows CI. No local or CI test recycles, deletes or modifies user files. Local Linux packaging verifies contents and checksums only; it does not prove that the Windows GUI starts.
 
+### Phase 6 portable package contents and build provenance CI
+
+- **Run 50490004947** (run #101) on code commit `2343b051c21911067039943ba59da0c847785269` (branch `freebuff/phase6-portable-package-provenance`): **completed successfully** on Linux (job `155790358525`) and Windows (job `155790358744`).
+- The Windows job ran the actual Windows publish without debug symbols, package creation, the separate fresh-extraction `verify-zip` step and upload of the CI artefact `laptopcare-win-x64-portable` containing the ZIP and its sidecar.
+- CI artefact digest and size were not retrieved because no authenticated GitHub API session was available in the workspace; the ZIP produced by CI is not the same file as the local Linux-built package. The final documentation commit changes only documentation.
+- Clean-Windows manual checks 80–83 remain **blocked/unrun**: successful CI extraction and checksum verification do not prove that the GUI starts or works.
+
 ### Phase 6 activity retention settings race CI
 
 - **Run 50476402921** on code and test head `85f3861cc7d3d67ffb9742356e33c63adbd8673e` (this branch): **success** on Linux and Windows, including Release build, 245 portable tests, Windows tests, the new gated `ActivityRetentionRaceTests`, existing retention tests and the WPF smoke test. The final documentation commit changes only documentation; CI on the final branch head is checked and reported in the handover.
