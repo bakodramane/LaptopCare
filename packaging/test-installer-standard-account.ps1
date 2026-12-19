@@ -111,7 +111,7 @@ $plainIndex = 0
 foreach ($character in (New-RandomToken -Length 28 -Alphabet $passwordAlphabet).ToCharArray()) {
     $securePassword.AppendChar($character)
 }
-foreach ($required in 'Aa1!') {
+foreach ($required in 'Aa1!'.ToCharArray()) {
     $securePassword.AppendChar($required)
 }
 $securePassword.MakeReadOnly()
