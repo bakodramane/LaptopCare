@@ -66,7 +66,7 @@ function Invoke-PackageTool {
     param([string[]]$Arguments)
     & dotnet run --project $PackageToolProject --configuration Release --no-build -- @Arguments
     if ($LASTEXITCODE -ne 0) {
-        throw "PackageTool failed with exit code $LASTEXITCODE: $($Arguments -join ' ')"
+        throw "PackageTool failed with exit code ${LASTEXITCODE}: $($Arguments -join ' ')"
     }
 }
 
@@ -342,6 +342,13 @@ try {
     Write-Report 'Custom-path uninstall, file/shortcut/uninstall-entry removal and data preservation: passed'
     Write-Report ''
     Write-Report 'All installer checks passed.'
+}
+catch {
+    $failureMessage = $_.Exception.Message
+    Write-Host "Installer validation failed: $failureMessage"
+    Write-Output "::error title=Installer validation failed::$failureMessage"
+    $script:reportLines.Add("ERROR: $failureMessage")
+    throw
 }
 finally {
     if ($null -ne $mutexHolder) {
