@@ -18,15 +18,41 @@ $ProgressPreference = 'SilentlyContinue'
 $exitCode = 1
 
 try {
-    $missingEnvironment = @()
-    foreach ($variableName in @('USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'USERNAME')) {
-        if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($variableName))) {
-            $missingEnvironment += $variableName
-        }
+    $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent()
+    $actualSid = $identity.User.Value
+    if (-not [string]::Equals($actualSid, $ExpectedAccountSid, [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Child process identity does not match the expected temporary standard-account SID.'
     }
-    if ($missingEnvironment.Count -gt 0) {
-        throw "Required profile environment variables are empty: $($missingEnvironment -join ', ')."
+    $separatorIndex = $identity.Name.IndexOf('\')
+    if ($separatorIndex -lt 1) {
+        throw 'Child process identity name is not in machine\\user form.'
     }
+    $accountName = $identity.Name.Substring($separatorIndex + 1)
+    $machineName = $identity.Name.Substring(0, $separatorIndex)
+
+    # Start-Process inherits some profile variables from the privileged caller.
+    # Replace them with the loaded profile paths of the actual standard account.
+    $profileDirectory = [Environment]::GetFolderPath('UserProfile')
+    $localApplicationData = [Environment]::GetFolderPath('LocalApplicationData')
+    $roamingApplicationData = [Environment]::GetFolderPath('ApplicationData')
+    if ([string]::IsNullOrWhiteSpace($profileDirectory) -or [string]::IsNullOrWhiteSpace($localApplicationData) -or [string]::IsNullOrWhiteSpace($roamingApplicationData)) {
+        throw 'The loaded standard-account profile paths could not be resolved.'
+    }
+    if ($profileDirectory -notmatch ('\\' + [regex]::Escape($accountName) + '$')) {
+        throw 'The loaded profile directory does not belong to the standard test account.'
+    }
+    $env:USERPROFILE = $profileDirectory
+    $env:LOCALAPPDATA = $localApplicationData
+    $env:APPDATA = $roamingApplicationData
+    $env:USERNAME = $accountName
+    $env:USERDOMAIN = $machineName
+    $profileRoot = [System.IO.Path]::GetPathRoot($profileDirectory).TrimEnd([char]'\')
+    $env:HOMEDRIVE = $profileRoot
+    $env:HOMEPATH = $profileDirectory.Substring($profileRoot.Length)
+    $tempDirectory = Join-Path $localApplicationData 'Temp'
+    New-Item -ItemType Directory -Force -Path $tempDirectory | Out-Null
+    $env:TEMP = $tempDirectory
+    $env:TMP = $tempDirectory
 
     $parameters = @{
         InstallerPath       = $InstallerPath
