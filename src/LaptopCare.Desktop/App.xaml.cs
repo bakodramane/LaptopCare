@@ -25,13 +25,15 @@ public partial class App : System.Windows.Application
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "LaptopCare");
             var settingsStore = new JsonSettingsStore(Path.Combine(dataDirectory, "settings.json"));
-            var activityStore = new JsonActivityStore(Path.Combine(dataDirectory, "activity.json"));
-
             var settings = await settingsStore.LoadAsync(CancellationToken.None);
             var localization = new LocalizationService();
             localization.SetLanguagePreference(settings.Language);
 
             var clock = new SystemClock();
+            var activityStore = new JsonActivityStore(
+                Path.Combine(dataDirectory, "activity.json"),
+                clock,
+                settings.ActivityRetentionDays);
             var memoryProvider = new WindowsMemoryInfoProvider();
             var launcher = new TrustedPlatformLauncher();
             var actions = new MaintenanceActionService(launcher, activityStore, clock);

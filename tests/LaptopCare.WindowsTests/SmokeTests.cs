@@ -7,6 +7,7 @@ using System.Windows.Threading;
 using LaptopCare.Application.Abstractions;
 using LaptopCare.Application.Models;
 using LaptopCare.Application.Services;
+using LaptopCare.Core.Activity;
 using LaptopCare.Core.Actions;
 using LaptopCare.Core.Diagnostics;
 using LaptopCare.Core.Software;
@@ -550,9 +551,49 @@ public sealed class SmokeTests
         Assert.Equal(2, softwareGrid.Items.Count);
         Assert.Empty(activityStore.Records);
 
-        // Diagnostic summary export is explicit, local and redacted; the boundary is fake.
+        // History retention is explicit, persisted before pruning and uses only local files.
+        activityStore.Records.Add(new ActivityRecord(
+            Guid.NewGuid(),
+            clock.UtcNow.AddDays(-10),
+            MaintenanceActionId.ReviewTemporaryFiles,
+            ActivityOutcome.OpenedSettings,
+            ErrorCategory.None));
+        activityStore.Records.Add(new ActivityRecord(
+            Guid.NewGuid(),
+            clock.UtcNow.AddDays(-1),
+            MaintenanceActionId.OpenTaskManager,
+            ActivityOutcome.OpenedTool,
+            ErrorCategory.None));
         viewModel.SelectedPage = viewModel.Activity;
         PumpDispatcher();
+        var retentionCombo = FindVisualChildByName<ComboBox>(window, "ActivityRetentionComboBox");
+        Assert.NotNull(retentionCombo);
+        Assert.Equal(localization.Current.ActivityRetentionLabel, System.Windows.Automation.AutomationProperties.GetName(retentionCombo!));
+        Assert.Equal(4, retentionCombo!.Items.Count);
+        var retentionExplanation = FindVisualChildByName<TextBlock>(window, "RetentionExplanationText");
+        Assert.NotNull(retentionExplanation);
+        Assert.Equal(localization.Current.ActivityRetentionExplanation, retentionExplanation!.Text);
+        var historyCountText = FindVisualChildByName<TextBlock>(window, "ActivityHistoryCountText");
+        Assert.NotNull(historyCountText);
+        Assert.Equal("Entries shown: 2", historyCountText!.Text);
+        viewModel.Activity.SelectedRetention = viewModel.Activity.RetentionOptions.Single(option => option.Days == 7);
+        PumpDispatcher();
+        Assert.Equal(7, settingsStore.Settings.ActivityRetentionDays);
+        Assert.Single(activityStore.Records);
+        Assert.Single(viewModel.Activity.Entries);
+        Assert.Equal("Entries shown: 1", viewModel.Activity.HistoryCountText);
+        Assert.Equal("Entries shown: 1", historyCountText.Text);
+        var retentionStatus = FindVisualChildByName<TextBlock>(window, "RetentionStatusText");
+        Assert.NotNull(retentionStatus);
+        Assert.Equal(localization.Current.ActivityRetentionSaved, retentionStatus!.Text);
+        Assert.Equal("7 days", viewModel.Activity.SelectedRetention.Label);
+        viewModel.Activity.ClearHistoryCommand.Execute(null);
+        PumpDispatcher();
+        Assert.Empty(activityStore.Records);
+        Assert.Empty(viewModel.Activity.Entries);
+        Assert.Equal("Entries shown: 0", historyCountText.Text);
+
+        // Diagnostic summary export is explicit, local and redacted; the boundary is fake.
         var diagnosticIntro = FindVisualChildByName<TextBlock>(window, "DiagnosticReportIntroText");
         Assert.NotNull(diagnosticIntro);
         Assert.Equal(localization.Current.ActivityDiagnosticIntro, diagnosticIntro!.Text);
@@ -636,6 +677,10 @@ public sealed class SmokeTests
         localization.SetLanguagePreference("fr");
         PumpDispatcher();
         Assert.Equal("LaptopCare — Maintenance de l’ordinateur portable", window.Title);
+        Assert.Equal("7 jours", viewModel.Activity.SelectedRetention.Label);
+        Assert.Equal(localization.Current.ActivityRetentionExplanation, viewModel.Activity.RetentionExplanation);
+        Assert.Equal("Entrées affichées : 0", viewModel.Activity.HistoryCountText);
+        Assert.Equal(7, settingsStore.Settings.ActivityRetentionDays);
         Assert.StartsWith("Terminée", viewModel.Storage.OutcomeText);
         Assert.StartsWith("Terminée", viewModel.Storage.DuplicateOutcomeText);
         Assert.Equal(localization.Current.FolderDuplicateExplorerSuccess(copyPath), viewModel.Storage.ExplorerStatusText);

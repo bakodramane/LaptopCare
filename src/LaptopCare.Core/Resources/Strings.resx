@@ -157,6 +157,16 @@
   <data name="Activity.ClearHistory" xml:space="preserve"><value>Clear history</value></data>
   <data name="Activity.HistoryCleared" xml:space="preserve"><value>History cleared.</value></data>
   <data name="Activity.HistoryEmpty" xml:space="preserve"><value>No actions recorded yet.</value></data>
+  <data name="Activity.HistoryCountFormat" xml:space="preserve"><value>Entries shown: {0}</value></data>
+  <data name="Activity.RetentionLabel" xml:space="preserve"><value>History retention</value></data>
+  <data name="Activity.RetentionDefault" xml:space="preserve"><value>Keep up to 200 records (default)</value></data>
+  <data name="Activity.Retention7Days" xml:space="preserve"><value>7 days</value></data>
+  <data name="Activity.Retention30Days" xml:space="preserve"><value>30 days</value></data>
+  <data name="Activity.Retention90Days" xml:space="preserve"><value>90 days</value></data>
+  <data name="Activity.RetentionExplanation" xml:space="preserve"><value>LaptopCare keeps at most 200 history records. An age limit removes LaptopCare history records older than 7, 30 or 90 days. Shortening retention permanently removes older LaptopCare history records; it does not undo, repeat or change any maintenance action or any other file.</value></data>
+  <data name="Activity.RetentionSaved" xml:space="preserve"><value>History retention saved. Older LaptopCare history records were removed if needed.</value></data>
+  <data name="Activity.RetentionSettingsFailed" xml:space="preserve"><value>The history retention preference could not be saved. History was not changed. Check that the settings file is available, then try again.</value></data>
+  <data name="Activity.RetentionHistoryFailed" xml:space="preserve"><value>The history retention preference was saved, but older history could not be removed. Existing history was kept. Check that the history file is available, then try again.</value></data>
   <data name="Activity.SettingsNote" xml:space="preserve"><value>Settings and history stay on this PC in the current user's app data folder.</value></data>
   <data name="Outcome.OpenedSettings" xml:space="preserve"><value>Opened Windows Settings</value></data>
   <data name="Outcome.OpenedTool" xml:space="preserve"><value>Opened a Windows tool</value></data>

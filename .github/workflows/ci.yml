@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-      - freebuff/phase6-report-save-hardening
+      - freebuff/phase6-activity-retention
   pull_request:
 
 permissions:

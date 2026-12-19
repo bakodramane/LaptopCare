@@ -239,6 +239,15 @@ public sealed class StringsCatalog
     public string ActivityClearHistory => Get("Activity.ClearHistory");
     public string ActivityHistoryCleared => Get("Activity.HistoryCleared");
     public string ActivityHistoryEmpty => Get("Activity.HistoryEmpty");
+    public string ActivityRetentionLabel => Get("Activity.RetentionLabel");
+    public string ActivityRetentionDefault => Get("Activity.RetentionDefault");
+    public string ActivityRetention7Days => Get("Activity.Retention7Days");
+    public string ActivityRetention30Days => Get("Activity.Retention30Days");
+    public string ActivityRetention90Days => Get("Activity.Retention90Days");
+    public string ActivityRetentionExplanation => Get("Activity.RetentionExplanation");
+    public string ActivityRetentionSaved => Get("Activity.RetentionSaved");
+    public string ActivityRetentionSettingsFailed => Get("Activity.RetentionSettingsFailed");
+    public string ActivityRetentionHistoryFailed => Get("Activity.RetentionHistoryFailed");
     public string ActivitySettingsNote => Get("Activity.SettingsNote");
     public string ActivityDiagnosticHeading => Get("Activity.DiagnosticHeading");
     public string ActivityDiagnosticIntro => Get("Activity.DiagnosticIntro");
