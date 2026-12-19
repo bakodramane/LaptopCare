@@ -152,6 +152,7 @@
   <data name="Activity.LanguageSystem" xml:space="preserve"><value>Langue du système</value></data>
   <data name="Activity.LanguageEnglish" xml:space="preserve"><value>English</value></data>
   <data name="Activity.LanguageFrench" xml:space="preserve"><value>Français</value></data>
+  <data name="Activity.LanguageSaveFailed" xml:space="preserve"><value>La langue a changé pour cette session, mais la nouvelle préférence n’a pas pu être enregistrée. Vérifiez que le fichier de paramètres est disponible, puis réessayez.</value></data>
   <data name="Activity.HistoryHeading" xml:space="preserve"><value>Historique d’activité</value></data>
   <data name="Activity.HistoryNote" xml:space="preserve"><value>LaptopCare enregistre les boutons utilisés et le résultat. Il n’enregistre pas les chemins de fichiers, les noms d’applications, l’historique des navigateurs ni les lignes de commande.</value></data>
   <data name="Activity.ClearHistory" xml:space="preserve"><value>Effacer l’historique</value></data>

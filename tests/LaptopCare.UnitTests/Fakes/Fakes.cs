@@ -149,8 +149,17 @@ public sealed class InMemoryActivityStore : IActivityStore
 
     public Func<int?, Task>? OnApplyRetention { get; set; }
 
-    public Task<IReadOnlyList<ActivityRecord>> LoadAsync(CancellationToken cancellationToken) =>
-        Task.FromResult(ActivityRetentionPolicy.Apply(Records, Clock.UtcNow, RetentionDays, 200));
+    public Func<CancellationToken, Task<IReadOnlyList<ActivityRecord>>>? OnLoad { get; set; }
+
+    public async Task<IReadOnlyList<ActivityRecord>> LoadAsync(CancellationToken cancellationToken)
+    {
+        if (OnLoad is not null)
+        {
+            return await OnLoad(cancellationToken).ConfigureAwait(false);
+        }
+
+        return ActivityRetentionPolicy.Apply(Records, Clock.UtcNow, RetentionDays, 200).ToList();
+    }
 
     public async Task AppendAsync(ActivityRecord record, CancellationToken cancellationToken)
     {

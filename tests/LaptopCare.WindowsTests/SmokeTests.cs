@@ -570,6 +570,9 @@ public sealed class SmokeTests
         Assert.NotNull(retentionCombo);
         Assert.Equal(localization.Current.ActivityRetentionLabel, System.Windows.Automation.AutomationProperties.GetName(retentionCombo!));
         Assert.Equal(4, retentionCombo!.Items.Count);
+        var languageStatusText = FindVisualChildByName<TextBlock>(window, "LanguageStatusText");
+        Assert.NotNull(languageStatusText);
+        Assert.Equal(string.Empty, languageStatusText!.Text);
         var retentionExplanation = FindVisualChildByName<TextBlock>(window, "RetentionExplanationText");
         Assert.NotNull(retentionExplanation);
         Assert.Equal(localization.Current.ActivityRetentionExplanation, retentionExplanation!.Text);
