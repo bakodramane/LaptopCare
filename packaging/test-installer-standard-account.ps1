@@ -240,7 +240,7 @@ function Invoke-TestAccountCleanup {
 }
 
 try {
-    New-LocalUser -Name $userName -Password $securePassword -AccountNeverExpires -PasswordNeverExpires -UserMayNotChangePassword -Description 'Temporary LaptopCare standard-account CI validation account; removed after the test' | Out-Null
+    New-LocalUser -Name $userName -Password $securePassword -AccountNeverExpires -PasswordNeverExpires -UserMayNotChangePassword -Description 'Temporary LaptopCare standard-account CI test' | Out-Null
     $accountCreated = $true
     $user = Get-LocalUser -Name $userName
     $sid = $user.SID.Value
