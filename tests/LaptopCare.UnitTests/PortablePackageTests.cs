@@ -1,3 +1,5 @@
+using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using LaptopCare.PackageTool;
@@ -79,6 +81,90 @@ public sealed class PortablePackageTests
 
         Assert.Contains("Forbidden or unexpected file", exception.Message);
         Assert.Contains("LaptopCare.pdb", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("credentials.json")]
+    [InlineData("secrets.json")]
+    [InlineData("environment-dump.json")]
+    [InlineData("unexpected.json")]
+    public void Build_FailsWhenPublishContainsUnexpectedJson(string fileName)
+    {
+        using var fixture = new PackageFixture();
+        File.WriteAllText(
+            Path.Combine(fixture.PublishDir, fileName),
+            "{\"marker\":\"harmless synthetic fixture text\"}",
+            new UTF8Encoding(false));
+
+        var exception = Assert.Throws<PackageException>(() => fixture.Build());
+
+        Assert.Contains("Forbidden or unexpected file", exception.Message);
+        Assert.Contains(fileName, exception.Message);
+        Assert.Contains("LaptopCare.deps.json", exception.Message);
+        Assert.Contains("LaptopCare.runtimeconfig.json", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("credentials.exe")]
+    [InlineData("secrets.exe")]
+    [InlineData("fr/credentials.resources.dll")]
+    public void Build_FailsWhenPublishContainsUnexpectedExecutableOrFrenchResource(string relativePath)
+    {
+        using var fixture = new PackageFixture();
+        var fullPath = Path.Combine(fixture.PublishDir, relativePath.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        File.WriteAllText(fullPath, "harmless synthetic fixture text", new UTF8Encoding(false));
+
+        var exception = Assert.Throws<PackageException>(() => fixture.Build());
+
+        Assert.Contains("Forbidden or unexpected file", exception.Message);
+        Assert.Contains(relativePath, exception.Message);
+    }
+
+    [Theory]
+    [InlineData("credentials.json")]
+    [InlineData("secrets.json")]
+    [InlineData("environment-dump.json")]
+    [InlineData("unexpected.json")]
+    public void VerifyDirectory_FailsWhenUnexpectedJsonIsListedInChecksums(string fileName)
+    {
+        using var fixture = new PackageFixture();
+        fixture.Build();
+        const string marker = "{\"marker\":\"harmless synthetic fixture text\"}";
+        var fullPath = Path.Combine(fixture.StageDir, fileName);
+        File.WriteAllText(fullPath, marker, new UTF8Encoding(false));
+        AppendValidChecksum(fixture.StageDir, fileName, marker);
+
+        var exception = Assert.Throws<PackageException>(() => PortablePackage.VerifyDirectory(fixture.StageDir));
+
+        Assert.Contains("Unexpected or forbidden file", exception.Message);
+        Assert.Contains(fileName, exception.Message);
+        Assert.DoesNotContain("SHA-256 mismatch", exception.Message);
+    }
+
+    [Fact]
+    public void VerifyZip_FailsWhenUnexpectedJsonIsAddedWithValidChecksumAndSidecar()
+    {
+        using var fixture = new PackageFixture();
+        var result = fixture.Build();
+        var extracted = Path.Combine(fixture.Root, "extracted");
+        ZipFile.ExtractToDirectory(result.ZipPath, extracted);
+        const string marker = "{\"marker\":\"harmless synthetic fixture text\"}";
+        File.WriteAllText(Path.Combine(extracted, "credentials.json"), marker, new UTF8Encoding(false));
+        AppendValidChecksum(extracted, "credentials.json", marker);
+        var contaminatedZip = Path.Combine(fixture.OutputDir, "contaminated.zip");
+        ZipFile.CreateFromDirectory(extracted, contaminatedZip, CompressionLevel.Optimal, includeBaseDirectory: false);
+        var contaminatedSidecar = contaminatedZip + ".sha256";
+        using (var stream = File.OpenRead(contaminatedZip))
+        {
+            var hash = Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
+            File.WriteAllText(contaminatedSidecar, $"{hash}  {Path.GetFileName(contaminatedZip)}\n", new UTF8Encoding(false));
+        }
+
+        var exception = Assert.Throws<PackageException>(() => PortablePackage.VerifyZip(contaminatedZip, contaminatedSidecar));
+
+        Assert.Contains("Unexpected or forbidden file", exception.Message);
+        Assert.Contains("credentials.json", exception.Message);
     }
 
     [Fact]
@@ -207,6 +293,16 @@ public sealed class PortablePackageTests
         var exception = Assert.Throws<PackageException>(() => PortablePackage.VerifyZip(result.ZipPath, result.ZipChecksumPath));
 
         Assert.Contains("SHA-256 mismatch for the package ZIP", exception.Message);
+    }
+
+    private static void AppendValidChecksum(string packageDirectory, string relativePath, string content)
+    {
+        var fullPath = Path.Combine(packageDirectory, relativePath.Replace('/', Path.DirectorySeparatorChar));
+        var hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(fullPath))).ToLowerInvariant();
+        var checksumPath = Path.Combine(packageDirectory, PortablePackage.ChecksumsFileName);
+        File.AppendAllText(checksumPath, $"{hash}  {relativePath}\n", new UTF8Encoding(false));
+        Assert.True(File.Exists(fullPath));
+        Assert.Equal(content, File.ReadAllText(fullPath, Encoding.UTF8));
     }
 
     private static string FindRepositoryRoot()

@@ -52,8 +52,9 @@ On systems with sha256sum (for example WSL): sha256sum -c SHA256SUMS.txt
 
 Package contents
 ----------------
-- LaptopCare.exe and the self-contained runtime files (DLLs and runtime JSON)
-- fr\*.resources.dll (French resources)
+- LaptopCare.exe, createdump.exe and the self-contained runtime and application DLLs
+- LaptopCare.deps.json and LaptopCare.runtimeconfig.json (the only allowed publish JSON files)
+- the listed fr\*.resources.dll files (French resources)
 - LICENSE.txt (LaptopCare MIT licence)
 - THIRD-PARTY-NOTICES.txt (supplied .NET runtime licence and notice texts)
 - PORTABLE-README.txt (this file)
@@ -63,5 +64,7 @@ Package contents
 Local data
 ----------
 LaptopCare stores settings and activity history under
-%LOCALAPPDATA%\LaptopCare. No personal data, local settings, history, logs,
-credentials, test results or caches are included in this package.
+%LOCALAPPDATA%\LaptopCare. The package builder accepts only the named
+application and runtime files described above. It does not collect local
+settings or history, and it does not scan file contents for secrets.
+Checksums verify file integrity, not publisher identity or code signing.

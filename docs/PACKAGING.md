@@ -58,7 +58,19 @@ The ZIP root contains:
 - `package-manifest.json`, the build provenance manifest.
 - `SHA256SUMS.txt`, the per-file SHA-256 list.
 
-Publish output is restricted to `.dll`, `.exe` and `.json` files (and `fr/*.resources.dll`). Debug symbols are not published (`DebugType=None`, `DebugSymbols=false`). Packaging and verification reject debug symbols (`.pdb`), source and project files, solution files, test results (`.trx`), logs, caches, archives, NuGet packages, local `settings.json` and `activity.json`, hidden files or directories, unexpected directories, credential-like files and other development files. Packaging fails if a publication file is not permitted or if any required payload file or notice is missing.
+The payload policy is a filename allowlist, applied identically during packaging, directory verification and ZIP verification:
+
+- Root-level `.json` files: only `LaptopCare.deps.json` and `LaptopCare.runtimeconfig.json`. Other root-level JSON files, including `credentials.json`, `secrets.json`, environment dumps and any innocuous unexpected JSON file, are rejected even if their checksum is valid and listed in `SHA256SUMS.txt`.
+- Root-level executable files: only `LaptopCare.exe` and `createdump.exe` (the runtime crash-dump helper). Other executable names are rejected.
+- French resources: only the explicit `fr/*.resources.dll` names in `AllowedFrenchResourceFiles` in `tools/LaptopCare.PackageTool/PortablePackage.cs` (the bundled WPF resources and `fr/LaptopCare.Core.resources.dll`). Other `fr` resource names are rejected.
+- Root-level `.dll` files: allowed for the self-contained .NET runtime and LaptopCare application assemblies. This is an extension allowance, not a content scan or a check against `LaptopCare.deps.json`; a stray or renamed `.dll` in the publish output would be accepted.
+- Named metadata files: `LICENSE.txt`, `THIRD-PARTY-NOTICES.txt`, `PORTABLE-README.txt`, `package-manifest.json` and `SHA256SUMS.txt`. Package verification skips the allowlist for these exact names because they are required package metadata; a publish-output file with one of those names is rejected because it is not an allowed published file.
+
+Debug symbols are not published (`DebugType=None`, `DebugSymbols=false`). Hidden files or directories, nested directories other than the listed `fr` resources, debug symbols (`.pdb`), source and project files, solution files, test results (`.trx`), logs, caches, archives, NuGet packages, local `settings.json` and `activity.json` and other files outside the policy are rejected. Packaging fails if a publish file is not permitted, any required payload file or notice is missing, or checksum or metadata verification fails. This policy limits accidental packaging of unexpected publish files. It is not a secret scanner or a malware scanner and cannot prove that an allowed file contains no sensitive or unwanted content.
+
+## Updating the payload allowlist
+
+When an intentional application or runtime change adds or removes a published JSON file, executable file or French resource file, packaging fails closed with an error that names the unexpected file and, for JSON and executable files, lists the allowed names. Update the matching explicit array in `tools/LaptopCare.PackageTool/PortablePackage.cs` (`AllowedPublishJsonFiles`, `AllowedExecutableFiles`, `AllowedFrenchResourceFiles` or the required payload list), update `PortablePackageTests` fixtures and negative cases, and run the Release build, portable tests and Windows CI packaging and fresh-extraction verification before merging. Runtime updates may change the root `.dll` set; root `.dll` names are accepted without a fixed list for that reason. Do not add wildcard JSON or executable extensions to fix a failure.
 
 ## Manifest and provenance
 
@@ -87,7 +99,7 @@ Verification from a fresh extraction checks:
 
 - the ZIP sidecar hash and archive name;
 - the presence of the required executable, runtime files, French resources, licence, notices, README, manifest and checksum file;
-- that no forbidden or unintended development file is present;
+- that every payload file matches the explicit allowlist (JSON, executable, French resource and root `.dll` rules) and no forbidden or unexpected file is present;
 - the manifest fields and runtime versions;
 - that the checksum list contains no duplicates, missing files or unlisted payload files;
 - that every listed payload file matches its SHA-256 hash.
@@ -118,8 +130,8 @@ This is a self-contained build: it bundles .NET and therefore does not use a mac
 On Linux with .NET SDK 10.0.405:
 
 - Release build passed with 0 warnings and 0 errors.
-- Portable tests passed: 260 passed, 0 failed, 0 skipped, including new `PortablePackageTests` for successful packaging and verification, missing required files, tampered payloads, tampered checksum files and sidecars, invalid manifest fields, missing runtime notices and forbidden development files.
-- Local `dotnet publish` followed by `package` and `verify-zip` passed. The local package contained 262 payload files and 264 total files, no `.pdb` files and the required French resource `fr/LaptopCare.Core.resources.dll`.
-- Windows CI run `50490004947` on commit `2343b051c21911067039943ba59da0c847785269` completed successfully on Linux and Windows. The Windows job ran the actual Windows publish, package creation, separate fresh-extraction `verify-zip` step and upload of CI artefact `laptopcare-win-x64-portable` (ZIP plus sidecar). Windows tests run in CI; WPF tests and the Windows launcher cannot run on Linux. The CI artefact digest was not retrieved because no authenticated GitHub API session was available.
+- Portable tests passed: 272 passed, 0 failed, 0 skipped. This includes the original `PortablePackageTests` for successful packaging and verification, missing required files, tampered payloads, tampered checksum files and sidecars, invalid manifest fields, missing runtime notices and forbidden development files, plus new negative cases for `credentials.json`, `secrets.json`, `environment-dump.json` and `unexpected.json` in publish output, extracted packages with valid checksum entries and a rebuilt ZIP with valid checksum and sidecar. Unexpected executables and French-resource names are also rejected.
+- Local `dotnet publish` followed by `package` and `verify-zip` passed with the stricter policy. The local package contained 262 payload files and 264 total files, no `.pdb` files and the required French resource `fr/LaptopCare.Core.resources.dll`.
+- Windows CI run `50494480309` (run #105) on commit `e24dc7694e91cd246cfe4f4480b7063ed0cb8d34` completed successfully on Linux and Windows with the stricter policy. The Windows job ran the actual Windows publish, package creation, separate fresh-extraction `verify-zip` step and upload of CI artefact `laptopcare-win-x64-portable` (ZIP plus sidecar; 62,058,823 bytes; artefact id `17312626243`; API digest `sha256:4d41c00f0eec857022812c6f3195296909b048365cc41e18a0ac47284a311492`). Windows tests run in CI; WPF tests and the Windows launcher cannot run on Linux.
 
 Successful extraction and hash verification do not prove that the GUI starts or works. Clean Windows launch checks remain manual and are recorded in [MANUAL_CHECKS.md](MANUAL_CHECKS.md) as checks 80–83 and remain **blocked/unrun** until performed on a disposable Windows 11 x64 VM.
