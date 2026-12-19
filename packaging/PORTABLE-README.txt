@@ -1,24 +1,44 @@
-LaptopCare portable package
-===========================
+LaptopCare package
+==================
 
 LaptopCare is a free, offline-first Windows maintenance dashboard for ordinary
-laptop owners and standard accounts. This portable package is an unsigned
-development build. It is not a signed release.
+laptop owners and standard accounts. This package is an unsigned development
+build. It is not a signed release.
 
-Run
----
+Run the portable copy
+---------------------
 1. Extract the whole ZIP to any local folder (paths with spaces are fine).
 2. Start LaptopCare.exe. .NET 10 is bundled; no separate .NET installation is
    needed.
 3. Supported target: Windows 11 x64. Windows 10 1809 or later is declared in
    the application manifest but is not the initially supported target.
 
+Installed copy
+--------------
+The per-user Windows installer creates a Start-menu shortcut named LaptopCare
+and installs under %LOCALAPPDATA%\Programs\LaptopCare by default. It requests
+no elevation and makes no machine-wide changes. It adds no launch-at-sign-in,
+service, scheduled task, file association, telemetry or updater. It never
+starts LaptopCare automatically.
+
+To upgrade, run the installer again for the same user. It reuses the previous
+installation directory and replaces installer-owned files. If LaptopCare is
+running, the installer and uninstaller ask you to close it first; they do not
+close it for you and do not report success when it is still running.
+
+To uninstall, use Settings > Apps > Installed apps > LaptopCare > Uninstall,
+or run %LOCALAPPDATA%\Programs\LaptopCare\unins000.exe in PowerShell:
+  & "$env:LOCALAPPDATA\Programs\LaptopCare\unins000.exe"
+Uninstall removes only installer-owned files and the Start-menu shortcut.
+LaptopCare settings and activity history under %LOCALAPPDATA%\LaptopCare and
+exported reports are kept by default.
+
 Unsigned build
 --------------
-The executable is not code-signed. Windows may show an unknown-publisher or
-SmartScreen warning. Checksums verify file integrity only. They do not prove
-who built the package, do not establish publisher identity, and do not mean
-that Windows or an organisation accepts the build.
+The executable and installer are not code-signed. Windows may show an
+unknown-publisher or SmartScreen warning. Checksums verify file integrity only.
+They do not prove who built the package, do not establish publisher identity,
+and do not mean that Windows or an organisation accepts the build.
 
 Bundled runtime and security updates
 ------------------------------------
@@ -33,6 +53,8 @@ LaptopCare-win-x64-portable.zip.sha256 contains the SHA-256 of the final ZIP.
 In PowerShell, from the folder that contains the ZIP:
   (Get-FileHash .\LaptopCare-win-x64-portable.zip -Algorithm SHA256).Hash.ToLower()
 Compare the result with the hash in LaptopCare-win-x64-portable.zip.sha256.
+LaptopCare-win-x64-setup.exe.sha256 is the equivalent separate checksum for
+the installer executable.
 
 SHA256SUMS.txt lists SHA-256 hashes for every payload file and for the packaged
 README, licence and notices. It excludes package-manifest.json and
@@ -60,6 +82,10 @@ Package contents
 - PORTABLE-README.txt (this file)
 - package-manifest.json (version, source commit, RID, configuration and SDK)
 - SHA256SUMS.txt (payload checksums)
+
+An installed copy also contains the Inno Setup uninstaller files unins000.exe
+and unins000.dat. Those two files are permitted only by installed-payload
+verification and are not part of the portable ZIP.
 
 Local data
 ----------

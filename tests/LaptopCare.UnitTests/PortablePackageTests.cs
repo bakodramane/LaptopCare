@@ -168,6 +168,76 @@ public sealed class PortablePackageTests
     }
 
     [Fact]
+    public void InstallerChecksum_CreatesAndVerifiesSidecar()
+    {
+        using var fixture = new PackageFixture();
+        fixture.Build();
+        var installerPath = Path.Combine(fixture.OutputDir, PortablePackage.InstallerFileName);
+        File.WriteAllText(installerPath, "MZ synthetic installer fixture", new UTF8Encoding(false));
+
+        var result = PortablePackage.WriteInstallerChecksum(installerPath, fixture.OutputDir);
+
+        Assert.Equal(Path.Combine(fixture.OutputDir, PortablePackage.InstallerChecksumFileName), result.ChecksumPath);
+        Assert.Matches("^[0-9a-f]{64}$", result.Sha256);
+        Assert.Equal(
+            $"{result.Sha256}  {PortablePackage.InstallerFileName}\n",
+            File.ReadAllText(result.ChecksumPath));
+        Assert.Equal(result.Sha256, PortablePackage.VerifyInstaller(installerPath, result.ChecksumPath));
+
+        File.AppendAllText(installerPath, "tampered", new UTF8Encoding(false));
+        var exception = Assert.Throws<PackageException>(() => PortablePackage.VerifyInstaller(installerPath, result.ChecksumPath));
+        Assert.Contains("SHA-256 mismatch for the installer", exception.Message);
+    }
+
+    [Fact]
+    public void InstallerChecksum_RejectsWrongInstallerFileName()
+    {
+        using var fixture = new PackageFixture();
+        fixture.Build();
+        var installerPath = Path.Combine(fixture.OutputDir, "other-name.exe");
+        File.WriteAllText(installerPath, "MZ synthetic installer fixture", new UTF8Encoding(false));
+
+        var exception = Assert.Throws<PackageException>(() => PortablePackage.WriteInstallerChecksum(installerPath, fixture.OutputDir));
+
+        Assert.Contains(PortablePackage.InstallerFileName, exception.Message);
+    }
+
+    [Fact]
+    public void VerifyInstalled_AcceptsInstallerOwnedFilesAndKeepsPortableAllowlistStrict()
+    {
+        using var fixture = new PackageFixture();
+        var result = fixture.Build();
+        File.WriteAllText(Path.Combine(fixture.StageDir, "unins000.exe"), "synthetic uninstaller", new UTF8Encoding(false));
+        File.WriteAllText(Path.Combine(fixture.StageDir, "unins000.dat"), "synthetic uninstaller data", new UTF8Encoding(false));
+
+        var installed = PortablePackage.VerifyInstalled(fixture.StageDir);
+
+        Assert.Equal(result.PayloadFileCount, installed.PayloadFileCount);
+        Assert.Equal(result.TotalFileCount, installed.TotalFileCount);
+        var portableException = Assert.Throws<PackageException>(() => PortablePackage.VerifyDirectory(fixture.StageDir));
+        Assert.Contains("Unexpected or forbidden file", portableException.Message);
+        Assert.Contains("unins000", portableException.Message);
+    }
+
+    [Fact]
+    public void VerifyInstalled_RejectsMissingUninstallerAndUnexpectedFiles()
+    {
+        using var fixture = new PackageFixture();
+        fixture.Build();
+
+        var missingException = Assert.Throws<PackageException>(() => PortablePackage.VerifyInstalled(fixture.StageDir));
+        Assert.Contains("unins000.exe", missingException.Message);
+
+        File.WriteAllText(Path.Combine(fixture.StageDir, "unins000.exe"), "synthetic uninstaller", new UTF8Encoding(false));
+        File.WriteAllText(Path.Combine(fixture.StageDir, "unins000.dat"), "synthetic uninstaller data", new UTF8Encoding(false));
+        File.WriteAllText(Path.Combine(fixture.StageDir, "unexpected.txt"), "synthetic extra file", new UTF8Encoding(false));
+
+        var extraException = Assert.Throws<PackageException>(() => PortablePackage.VerifyInstalled(fixture.StageDir));
+        Assert.Contains("Unexpected or forbidden file", extraException.Message);
+        Assert.Contains("unexpected.txt", extraException.Message);
+    }
+
+    [Fact]
     public void Build_FailsWhenSourceCommitIsNotFullSha()
     {
         using var fixture = new PackageFixture();

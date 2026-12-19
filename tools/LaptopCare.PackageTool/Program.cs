@@ -49,6 +49,29 @@ try
             Console.WriteLine($"ZIP checksum and fresh extraction verification: passed ({result.PayloadFileCount} payload files, {result.TotalFileCount} total)");
             return 0;
         }
+        case "installer-checksum":
+        {
+            var result = PortablePackage.WriteInstallerChecksum(
+                Required(options, "installer"),
+                Required(options, "output-dir"));
+            Console.WriteLine($"Installer checksum file created: {result.ChecksumPath}");
+            Console.WriteLine($"Installer SHA-256: {result.Sha256}");
+            return 0;
+        }
+        case "verify-installer":
+        {
+            var sha256 = PortablePackage.VerifyInstaller(
+                Required(options, "installer"),
+                Required(options, "checksum-file"));
+            Console.WriteLine($"Installer checksum verification: passed ({sha256})");
+            return 0;
+        }
+        case "verify-installed":
+        {
+            var result = PortablePackage.VerifyInstalled(Required(options, "install-dir"));
+            Console.WriteLine($"Installed payload verification: passed ({result.PayloadFileCount} package files, {result.TotalFileCount} total)");
+            return 0;
+        }
         default:
             Console.Error.WriteLine($"error: unknown command '{command}'");
             PrintUsage();
@@ -97,4 +120,7 @@ static void PrintUsage()
     Console.Error.WriteLine("  LaptopCare.PackageTool package --publish-dir <dir> --repo-root <dir> --output-dir <dir> --stage-dir <dir> --nuget-packages <dir> --version <version> --commit <40-char-sha> --rid win-x64 --configuration Release --sdk-version <version>");
     Console.Error.WriteLine("  LaptopCare.PackageTool verify-dir --package-dir <dir>");
     Console.Error.WriteLine("  LaptopCare.PackageTool verify-zip --zip <zip> --checksum-file <zip.sha256>");
+    Console.Error.WriteLine("  LaptopCare.PackageTool installer-checksum --installer <installer.exe> --output-dir <dir>");
+    Console.Error.WriteLine("  LaptopCare.PackageTool verify-installer --installer <installer.exe> --checksum-file <installer.exe.sha256>");
+    Console.Error.WriteLine("  LaptopCare.PackageTool verify-installed --install-dir <dir>");
 }

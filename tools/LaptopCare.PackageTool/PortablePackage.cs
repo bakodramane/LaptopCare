@@ -35,6 +35,8 @@ public sealed record PackageResult(
 
 public sealed record VerificationResult(int PayloadFileCount, int TotalFileCount);
 
+public sealed record InstallerChecksumResult(string InstallerPath, string ChecksumPath, string Sha256);
+
 /// <summary>
 /// Builds and verifies the self-contained win-x64 portable package.
 /// </summary>
@@ -50,6 +52,16 @@ public static partial class PortablePackage
     public const string LicenceFileName = "LICENSE.txt";
     public const string ThirdPartyNoticesFileName = "THIRD-PARTY-NOTICES.txt";
     public const string PortableReadmeFileName = "PORTABLE-README.txt";
+    public const string InstallerFileName = "LaptopCare-win-x64-setup.exe";
+    public const string InstallerChecksumFileName = InstallerFileName + ".sha256";
+
+    // Inno Setup creates these files in the installation directory. They are not
+    // part of the portable payload and are accepted only by VerifyInstalled.
+    private static readonly string[] InstallerOwnedFileNames =
+    [
+        "unins000.exe",
+        "unins000.dat",
+    ];
 
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
@@ -243,6 +255,16 @@ public static partial class PortablePackage
 
     public static VerificationResult VerifyDirectory(string packageDirectory)
     {
+        return VerifyDirectory(packageDirectory, installedLayout: false);
+    }
+
+    public static VerificationResult VerifyInstalled(string installDirectory)
+    {
+        return VerifyDirectory(installDirectory, installedLayout: true);
+    }
+
+    private static VerificationResult VerifyDirectory(string packageDirectory, bool installedLayout)
+    {
         var root = Path.GetFullPath(packageDirectory);
         if (!Directory.Exists(root))
         {
@@ -271,6 +293,23 @@ public static partial class PortablePackage
         if (allFiles.Count == 0)
         {
             throw new PackageException("The package directory is empty.");
+        }
+
+        if (installedLayout)
+        {
+            foreach (var installerFile in InstallerOwnedFileNames)
+            {
+                if (!allFiles.Remove(installerFile))
+                {
+                    throw new PackageException($"Installed package is missing the installer-owned file: {installerFile}");
+                }
+
+                var installerFilePath = Path.Combine(root, installerFile);
+                if (new FileInfo(installerFilePath).Length == 0)
+                {
+                    throw new PackageException($"Installer-owned file is empty: {installerFile}");
+                }
+            }
         }
 
         allFiles.Sort(StringComparer.Ordinal);
@@ -507,6 +546,86 @@ public static partial class PortablePackage
                 // Best-effort cleanup of the temporary extraction directory.
             }
         }
+    }
+
+    public static InstallerChecksumResult WriteInstallerChecksum(string installerPath, string outputDirectory)
+    {
+        installerPath = Path.GetFullPath(installerPath);
+        outputDirectory = Path.GetFullPath(outputDirectory);
+
+        if (!File.Exists(installerPath))
+        {
+            throw new PackageException($"Installer was not found: {installerPath}");
+        }
+
+        if (!string.Equals(Path.GetFileName(installerPath), InstallerFileName, StringComparison.Ordinal))
+        {
+            throw new PackageException($"Installer file name must be {InstallerFileName}.");
+        }
+
+        if (new FileInfo(installerPath).Length == 0)
+        {
+            throw new PackageException("The installer file is empty.");
+        }
+
+        Directory.CreateDirectory(outputDirectory);
+        var sha256 = ComputeFileSha256(installerPath);
+        var checksumPath = Path.Combine(outputDirectory, InstallerChecksumFileName);
+        File.WriteAllText(checksumPath, $"{sha256}  {InstallerFileName}\n", Utf8NoBom);
+        return new InstallerChecksumResult(installerPath, checksumPath, sha256);
+    }
+
+    public static string VerifyInstaller(string installerPath, string checksumFilePath)
+    {
+        installerPath = Path.GetFullPath(installerPath);
+        checksumFilePath = Path.GetFullPath(checksumFilePath);
+
+        if (!File.Exists(installerPath))
+        {
+            throw new PackageException($"Installer was not found: {installerPath}");
+        }
+
+        if (!File.Exists(checksumFilePath))
+        {
+            throw new PackageException($"Installer checksum file was not found: {checksumFilePath}");
+        }
+
+        if (new FileInfo(installerPath).Length == 0)
+        {
+            throw new PackageException("The installer file is empty.");
+        }
+
+        if (!string.Equals(Path.GetFileName(installerPath), InstallerFileName, StringComparison.Ordinal))
+        {
+            throw new PackageException($"Installer file name must be {InstallerFileName}.");
+        }
+
+        var checksumLines = File.ReadAllLines(checksumFilePath, Encoding.UTF8);
+        if (checksumLines.Length != 1)
+        {
+            throw new PackageException("The installer checksum file must contain exactly one checksum line.");
+        }
+
+        var match = ChecksumLineRegex().Match(checksumLines[0]);
+        if (!match.Success)
+        {
+            throw new PackageException("The installer checksum file is malformed.");
+        }
+
+        var expectedHash = match.Groups[1].Value;
+        var expectedName = match.Groups[2].Value;
+        if (!string.Equals(expectedName, InstallerFileName, StringComparison.Ordinal))
+        {
+            throw new PackageException("The installer checksum file names a different file.");
+        }
+
+        var actualHash = ComputeFileSha256(installerPath);
+        if (!string.Equals(expectedHash, actualHash, StringComparison.Ordinal))
+        {
+            throw new PackageException("SHA-256 mismatch for the installer.");
+        }
+
+        return actualHash;
     }
 
     private static void WriteManifest(
