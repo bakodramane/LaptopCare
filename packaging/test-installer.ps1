@@ -245,6 +245,7 @@ try {
     Write-Report "Installer: $InstallerPath"
     Write-Report "Installer SHA-256: $((Get-FileHash -LiteralPath $InstallerPath -Algorithm SHA256).Hash.ToLowerInvariant())"
     Write-Report "App version: $AppVersion"
+    Write-Output "::notice title=Installer privilege context::CI account $($identity.Name); Administrator role in current token: $isAdministrator; Interactive session: $([Environment]::UserInteractive)"
 
     Assert-True (-not (Test-Path -LiteralPath $defaultInstallDirectory)) "Default per-user install directory already exists: $defaultInstallDirectory"
     Assert-True (-not (Test-Path -LiteralPath $shortcutPath)) "Start-menu shortcut already exists: $shortcutPath"
