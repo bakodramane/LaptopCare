@@ -17,11 +17,11 @@ public sealed class ActivityRetentionTests
     public async Task ChangingRetention_SavesPreferenceBeforePruningAndUpdatesCountsAndLanguage()
     {
         var localization = new LocalizationService();
-        localization.SetLanguagePreference("en");
+        localization.SetLanguagePreference("en-GB");
         var clock = new FakeClock { UtcNow = FixedTime };
         var settingsStore = new InMemorySettingsStore
         {
-            Settings = new AppSettings(1, "en", null),
+            Settings = new AppSettings(1, "en-GB", null),
         };
         var activityStore = new InMemoryActivityStore { Clock = clock };
         var oldRecord = CreateRecord(FixedTime.AddDays(-10), MaintenanceActionId.ReviewTemporaryFiles);
@@ -56,7 +56,7 @@ public sealed class ActivityRetentionTests
         Assert.Equal(7, retentionDuringPrune);
         Assert.Equal(7, settingsDuringSave?.ActivityRetentionDays);
         Assert.Equal(7, settingsStore.Settings.ActivityRetentionDays);
-        Assert.Equal("en", settingsStore.Settings.Language);
+        Assert.Equal("en-GB", settingsStore.Settings.Language);
         Assert.Equal(7, viewModel.SelectedRetention.Days);
         Assert.Equal([freshRecord], activityStore.Records);
         Assert.Single(viewModel.Entries);
@@ -79,11 +79,11 @@ public sealed class ActivityRetentionTests
     public async Task RetentionSettingsFailure_RevertsSelectionLeavesHistoryAndShowsErrorWithoutRawException()
     {
         var localization = new LocalizationService();
-        localization.SetLanguagePreference("en");
+        localization.SetLanguagePreference("en-GB");
         var clock = new FakeClock { UtcNow = FixedTime };
         var settingsStore = new InMemorySettingsStore
         {
-            Settings = new AppSettings(1, "en", null),
+            Settings = new AppSettings(1, "en-GB", null),
             OnSave = _ => throw new IOException("Sensitive settings path C:\\Users\\alice\\secret.json"),
         };
         var activityStore = new InMemoryActivityStore { Clock = clock };
@@ -116,11 +116,11 @@ public sealed class ActivityRetentionTests
     public async Task RetentionHistoryFailure_AfterSettingsSaveKeepsDisplayedHistoryAndShowsError()
     {
         var localization = new LocalizationService();
-        localization.SetLanguagePreference("en");
+        localization.SetLanguagePreference("en-GB");
         var clock = new FakeClock { UtcNow = FixedTime };
         var settingsStore = new InMemorySettingsStore
         {
-            Settings = new AppSettings(1, "en", null),
+            Settings = new AppSettings(1, "en-GB", null),
         };
         var activityStore = new InMemoryActivityStore { Clock = clock };
         activityStore.Records.Add(CreateRecord(FixedTime.AddDays(-20), MaintenanceActionId.ReviewTemporaryFiles));
