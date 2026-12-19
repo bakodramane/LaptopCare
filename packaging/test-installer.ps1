@@ -351,13 +351,16 @@ try {
         Assert-True (-not $isAdministrator) "Standard-account validation child process has the Administrator role in its token."
         Assert-True (-not $hasAdminGroupInToken) "Standard-account validation child token contains the Administrators group SID."
         Assert-True (-not $isElevated) "Standard-account validation child process token is elevated."
-        $actualProfile = [Environment]::GetFolderPath('UserProfile')
-        $actualLocalAppData = [Environment]::GetFolderPath('LocalApplicationData')
-        $actualRoamingAppData = [Environment]::GetFolderPath('ApplicationData')
-        $profileMatches = ($env:USERPROFILE -eq $actualProfile) -and
-            ($env:LOCALAPPDATA -eq $actualLocalAppData) -and
-            ($env:APPDATA -eq $actualRoamingAppData) -and
-            ($identity.Name -ieq "$env:COMPUTERNAME\$env:USERNAME")
+        $separatorIndex = $identity.Name.IndexOf('\')
+        $identityUserName = $identity.Name.Substring($separatorIndex + 1)
+        $expectedProfile = Join-Path $env:SystemDrive "Users\$identityUserName"
+        $profileMatches = ($env:USERNAME -ieq $identityUserName) -and
+            ($identity.Name -ieq "$env:COMPUTERNAME\$env:USERNAME") -and
+            ($env:USERPROFILE -ieq $expectedProfile) -and
+            ($env:LOCALAPPDATA -ieq (Join-Path $expectedProfile 'AppData\Local')) -and
+            ($env:APPDATA -ieq (Join-Path $expectedProfile 'AppData\Roaming')) -and
+            (Test-Path -LiteralPath $env:LOCALAPPDATA) -and
+            (Test-Path -LiteralPath $env:APPDATA)
         Assert-True $profileMatches "Child process environment does not match the standard test account profile."
         Write-Report 'Validation account mode: StandardAccount'
         Write-Report 'Account type: temporary local standard user (name omitted)'

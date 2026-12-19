@@ -33,14 +33,16 @@ try {
     # Start-Process inherits some profile variables from the privileged caller.
     # Replace them with the loaded profile paths of the actual standard account.
     $profileDirectory = [Environment]::GetFolderPath('UserProfile')
-    $localApplicationData = [Environment]::GetFolderPath('LocalApplicationData')
-    $roamingApplicationData = [Environment]::GetFolderPath('ApplicationData')
-    if ([string]::IsNullOrWhiteSpace($profileDirectory) -or [string]::IsNullOrWhiteSpace($localApplicationData) -or [string]::IsNullOrWhiteSpace($roamingApplicationData)) {
-        throw 'The loaded standard-account profile paths could not be resolved.'
+    if ([string]::IsNullOrWhiteSpace($profileDirectory)) {
+        throw 'The loaded standard-account profile directory could not be resolved.'
     }
     if ($profileDirectory -notmatch ('\\' + [regex]::Escape($accountName) + '$')) {
         throw 'The loaded profile directory does not belong to the standard test account.'
     }
+    $localApplicationData = Join-Path $profileDirectory 'AppData\Local'
+    $roamingApplicationData = Join-Path $profileDirectory 'AppData\Roaming'
+    New-Item -ItemType Directory -Force -Path $localApplicationData | Out-Null
+    New-Item -ItemType Directory -Force -Path $roamingApplicationData | Out-Null
     $env:USERPROFILE = $profileDirectory
     $env:LOCALAPPDATA = $localApplicationData
     $env:APPDATA = $roamingApplicationData
