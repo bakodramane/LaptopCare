@@ -160,11 +160,9 @@ public sealed class KeyboardAccessibilityTests
         var retentionCombo = Assert.IsType<ComboBox>(Keyboard.FocusedElement);
         Assert.NotNull(retentionCombo.FocusVisualStyle);
 
+        // Clear history is disabled with empty history, so WPF skips it and wraps to navigation.
         fixture.SendKey(window, Key.Tab);
-        fixture.WaitUntil(
-            () => Keyboard.FocusedElement is Button button && button.Content?.ToString() == localization.Current.ActivityClearHistory,
-            "Tab to Clear history");
-        Assert.NotNull(Assert.IsType<Button>(Keyboard.FocusedElement).FocusVisualStyle);
+        fixture.WaitUntil(() => navList.IsKeyboardFocusWithin, "Tab wrap to navigation");
 
         // Actual Space key activation runs an explicit Storage action through the UI.
         viewModel.SelectedPage = viewModel.Storage;
