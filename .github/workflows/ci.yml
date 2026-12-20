@@ -95,7 +95,7 @@ jobs:
           $version = (& dotnet msbuild src/LaptopCare.Desktop/LaptopCare.Desktop.csproj -getProperty:Version).Trim()
           $nugetPackages = ((& dotnet nuget locals global-packages --list) -replace '^global-packages:\s*', '').Trim()
           $tool = "tools/LaptopCare.PackageTool/LaptopCare.PackageTool.csproj"
-          & dotnet run --project $tool --configuration Release --no-build -- package `
+          $output = & dotnet run --project $tool --configuration Release --no-build -- package `
             --publish-dir "artifacts/portable" `
             --repo-root "." `
             --output-dir "artifacts" `
@@ -106,8 +106,14 @@ jobs:
             --commit "$env:GITHUB_SHA" `
             --rid "win-x64" `
             --configuration "Release" `
-            --sdk-version "$sdk"
-          if ($LASTEXITCODE -ne 0) { throw "Portable package creation failed." }
+            --sdk-version "$sdk" 2>&1 | Out-String
+          Write-Output $output
+          if ($LASTEXITCODE -ne 0) {
+            $escaped = $output.Trim().Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            if ($escaped.Length -gt 32000) { $escaped = $escaped.Substring(0, 32000) }
+            Write-Output "::error title=Portable package creation failed::$escaped"
+            throw "Portable package creation failed."
+          }
 
       - name: Verify portable package and SBOM from fresh extraction
         shell: pwsh
