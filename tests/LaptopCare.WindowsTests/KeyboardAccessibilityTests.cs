@@ -235,7 +235,7 @@ public sealed class KeyboardAccessibilityTests
         fixture.Pump();
         var addressBox = Assert.Single(
             FindVisualChildren<TextBox>(window),
-            box => box.DataContext is BrowserCardViewModel card && card.InternalAddress == "edge://extensions");
+            box => box.Text == "edge://extensions");
         Assert.True(addressBox.Focus());
         fixture.Pump();
         var addressBefore = addressBox.Text;
@@ -498,11 +498,11 @@ public sealed class KeyboardAccessibilityTests
         AssertAccessible(edgeCacheButton, AutomationControlType.Button, edgeCard.CacheCopyButtonName);
         var edgeAddressBox = Assert.Single(
             FindVisualChildren<TextBox>(window),
-            box => box.DataContext is BrowserCardViewModel card && card.InternalAddress == edgeCard.InternalAddress);
+            box => box.Text == edgeCard.InternalAddress);
         AssertAccessible(edgeAddressBox, AutomationControlType.Edit, edgeCard.AddressLabel);
         var edgeCacheBox = Assert.Single(
             FindVisualChildren<TextBox>(window),
-            box => box.DataContext is BrowserCardViewModel card && card.CacheInternalAddress == edgeCard.CacheInternalAddress);
+            box => box.Text == edgeCard.CacheInternalAddress);
         AssertAccessible(edgeCacheBox, AutomationControlType.Edit, edgeCard.CacheAddressLabel);
 
         viewModel.SelectedPage = viewModel.Activity;
@@ -770,51 +770,53 @@ public sealed class KeyboardAccessibilityTests
 
         public static void Send(Key key, ModifierKeys modifiers)
         {
-            var inputs = new List<INPUT>();
+            // WPF evaluates KeyBinding modifiers from the live keyboard state when it
+            // processes the key message. Hold each modifier until that state is visible,
+            // then release it only after the key has been processed.
             if (modifiers.HasFlag(ModifierKeys.Control))
             {
-                Add(inputs, VirtualKeyControl, keyUp: false);
+                SendOne(VirtualKeyControl, keyUp: false);
+                WaitForModifier(ModifierKeys.Control, pressed: true);
             }
 
             if (modifiers.HasFlag(ModifierKeys.Shift))
             {
-                Add(inputs, VirtualKeyShift, keyUp: false);
+                SendOne(VirtualKeyShift, keyUp: false);
+                WaitForModifier(ModifierKeys.Shift, pressed: true);
             }
 
             if (modifiers.HasFlag(ModifierKeys.Alt))
             {
-                Add(inputs, VirtualKeyMenu, keyUp: false);
+                SendOne(VirtualKeyMenu, keyUp: false);
+                WaitForModifier(ModifierKeys.Alt, pressed: true);
             }
 
             var virtualKey = (ushort)KeyInterop.VirtualKeyFromKey(key);
-            Add(inputs, virtualKey, keyUp: false);
-            Add(inputs, virtualKey, keyUp: true);
+            SendOne(virtualKey, keyUp: false);
+            SendOne(virtualKey, keyUp: true);
 
             if (modifiers.HasFlag(ModifierKeys.Alt))
             {
-                Add(inputs, VirtualKeyMenu, keyUp: true);
+                SendOne(VirtualKeyMenu, keyUp: true);
+                WaitForModifier(ModifierKeys.Alt, pressed: false);
             }
 
             if (modifiers.HasFlag(ModifierKeys.Shift))
             {
-                Add(inputs, VirtualKeyShift, keyUp: true);
+                SendOne(VirtualKeyShift, keyUp: true);
+                WaitForModifier(ModifierKeys.Shift, pressed: false);
             }
 
             if (modifiers.HasFlag(ModifierKeys.Control))
             {
-                Add(inputs, VirtualKeyControl, keyUp: true);
+                SendOne(VirtualKeyControl, keyUp: true);
+                WaitForModifier(ModifierKeys.Control, pressed: false);
             }
-
-            var array = inputs.ToArray();
-            var sent = SendInput((uint)array.Length, array, Marshal.SizeOf<INPUT>());
-            Assert.True(
-                sent == array.Length,
-                $"SendInput sent {sent} of {array.Length} keyboard events for {key} ({modifiers}); Win32 error {Marshal.GetLastWin32Error()}.");
         }
 
-        private static void Add(List<INPUT> inputs, ushort virtualKey, bool keyUp)
+        private static void SendOne(ushort virtualKey, bool keyUp)
         {
-            inputs.Add(new INPUT
+            var input = new INPUT
             {
                 Type = InputKeyboard,
                 Union = new InputUnion
@@ -828,7 +830,26 @@ public sealed class KeyboardAccessibilityTests
                         ExtraInfo = IntPtr.Zero,
                     },
                 },
-            });
+            };
+            var sent = SendInput(1, [input], Marshal.SizeOf<INPUT>());
+            Assert.True(
+                sent == 1,
+                $"SendInput sent {sent} of 1 keyboard event for virtual key {virtualKey}; Win32 error {Marshal.GetLastWin32Error()}.");
+            PumpDispatcher();
+            Thread.Sleep(15);
+            PumpDispatcher();
+        }
+
+        private static void WaitForModifier(ModifierKeys modifier, bool pressed)
+        {
+            var deadline = DateTime.UtcNow.AddSeconds(3);
+            while (Keyboard.Modifiers.HasFlag(modifier) != pressed && DateTime.UtcNow < deadline)
+            {
+                PumpDispatcher();
+                Thread.Sleep(10);
+            }
+
+            Assert.Equal(pressed, Keyboard.Modifiers.HasFlag(modifier));
         }
 
         [DllImport("user32.dll", SetLastError = true)]
