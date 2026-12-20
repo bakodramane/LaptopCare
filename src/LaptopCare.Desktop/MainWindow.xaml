@@ -41,11 +41,18 @@
                  ItemsSource="{Binding Pages}"
                  SelectedItem="{Binding SelectedPage, Mode=TwoWay}"
                  DisplayMemberPath="NavTitle"
-                 AutomationProperties.Name="{Binding T.AppTitle}"
+                 AutomationProperties.Name="{Binding T.NavNavigationList}"
+                 FocusVisualStyle="{DynamicResource {x:Static SystemParameters.FocusVisualStyleKey}}"
                  Background="Transparent"
                  BorderThickness="0"
                  FontSize="14"
-                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ListBox.ItemContainerStyle>
+          <Style TargetType="ListBoxItem">
+            <Setter Property="FocusVisualStyle" Value="{DynamicResource {x:Static SystemParameters.FocusVisualStyleKey}}" />
+          </Style>
+        </ListBox.ItemContainerStyle>
+      </ListBox>
       </DockPanel>
     </Border>
 

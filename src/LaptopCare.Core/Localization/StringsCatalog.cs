@@ -38,6 +38,7 @@ public sealed class StringsCatalog
     public string NavAppsMemory => Get("Nav.AppsMemory");
     public string NavBrowsers => Get("Nav.Browsers");
     public string NavActivitySettings => Get("Nav.ActivitySettings");
+    public string NavNavigationList => Get("Nav.NavigationList");
 
     public string CommonUnknown => Get("Common.Unknown");
     public string CommonRefresh => Get("Common.Refresh");

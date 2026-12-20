@@ -26,6 +26,8 @@ public sealed class LanguageOption : ObservableObject, IDisposable
 
     public string Label => _label(_localization.Current);
 
+    public override string ToString() => Label;
+
     private void OnLanguageChanged(object? sender, EventArgs e) => OnPropertyChanged(nameof(Label));
 
     public void Dispose()
@@ -51,6 +53,8 @@ public sealed class ActivityRetentionOption : ObservableObject, IDisposable
     public int? Days { get; }
 
     public string Label => _label(_localization.Current);
+
+    public override string ToString() => Label;
 
     private void OnLanguageChanged(object? sender, EventArgs e) => OnPropertyChanged(nameof(Label));
 
