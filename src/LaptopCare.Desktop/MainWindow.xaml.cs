@@ -35,6 +35,7 @@ public partial class MainWindow : Window
 
         Loaded += OnLoaded;
         Activated += OnActivated;
+        PreviewKeyDown += OnPreviewKeyDown;
         Closed += OnClosed;
         DataContextChanged += OnDataContextChanged;
     }
@@ -121,6 +122,28 @@ public partial class MainWindow : Window
 
     private void OnActivated(object? sender, EventArgs e) => FocusInitialNavigation();
 
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        // The focused ListBox handles Page Up/Down for its own selection before the
+        // window InputBindings run. Handle the Ctrl+Page shortcuts in the preview phase
+        // so they work from the navigation rail and from every page control.
+        if (Keyboard.Modifiers != ModifierKeys.Control ||
+            e.Key is not (Key.PageUp or Key.PageDown) ||
+            DataContext is not MainViewModel viewModel)
+        {
+            return;
+        }
+
+        var command = e.Key == Key.PageDown ? viewModel.NextPageCommand : viewModel.PreviousPageCommand;
+        if (!command.CanExecute(null))
+        {
+            return;
+        }
+
+        command.Execute(null);
+        e.Handled = true;
+    }
+
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
         if (_attachedViewModel is not null)
@@ -165,6 +188,7 @@ public partial class MainWindow : Window
     {
         Loaded -= OnLoaded;
         Activated -= OnActivated;
+        PreviewKeyDown -= OnPreviewKeyDown;
         Closed -= OnClosed;
         DataContextChanged -= OnDataContextChanged;
         if (_attachedViewModel is not null)
