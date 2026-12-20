@@ -8,4 +8,9 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\LaptopCare.Core\LaptopCare.Core.csproj" />
+    <ProjectReference Include="..\..\src\LaptopCare.Application\LaptopCare.Application.csproj" />
+  </ItemGroup>
+
 </Project>
