@@ -3,6 +3,7 @@ param(
     [string]$PackageToolProject = "",
     [string]$AppVersion = "",
     [string]$ReportPath = "",
+    [string]$PackageDirectory = "",
     [switch]$SkipSmokeLaunch
 )
 
@@ -35,6 +36,16 @@ if (-not $AppVersion) {
     $manifest = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
     $AppVersion = $manifest.version
 }
+if (-not $PackageDirectory) {
+    $PackageDirectory = Join-Path $repoRoot 'artifacts\portable-package'
+}
+if (-not (Test-Path -LiteralPath $PackageDirectory -PathType Container)) {
+    throw 'The verified staged package directory was not found.'
+}
+if (-not (Test-Path -LiteralPath (Join-Path $PackageDirectory 'LaptopCare.exe') -PathType Leaf)) {
+    throw 'The verified staged package does not contain LaptopCare.exe.'
+}
+$PackageDirectory = (Resolve-Path -LiteralPath $PackageDirectory).Path
 $InstallerPath = (Resolve-Path -LiteralPath $InstallerPath).Path
 $PackageToolProject = (Resolve-Path -LiteralPath $PackageToolProject).Path
 $PackageToolOutput = Join-Path (Split-Path -Parent $PackageToolProject) 'bin\Release\net10.0'
@@ -44,11 +55,15 @@ if (-not (Test-Path -LiteralPath $PackageToolDllPath)) {
 }
 $TestScriptPath = Join-Path $PSScriptRoot 'test-installer.ps1'
 $WorkerScriptPath = Join-Path $PSScriptRoot 'standard-account-test-worker.ps1'
+$RecoverySmokeScriptPath = Join-Path $PSScriptRoot 'packaged-recovery-smoke.ps1'
 if (-not (Test-Path -LiteralPath $TestScriptPath)) {
     throw "Installer test script was not found: $TestScriptPath"
 }
 if (-not (Test-Path -LiteralPath $WorkerScriptPath)) {
     throw "Standard-account worker script was not found: $WorkerScriptPath"
+}
+if (-not (Test-Path -LiteralPath $RecoverySmokeScriptPath)) {
+    throw "Packaged recovery smoke script was not found: $RecoverySmokeScriptPath"
 }
 $reportDirectory = Split-Path -Parent $ReportPath
 if ($reportDirectory) {
@@ -139,6 +154,12 @@ function Protect-StandardAccountText {
     }
     if ($sid) {
         $protected = $protected -replace [regex]::Escape($sid), '<test-account-sid>'
+    }
+    if ($sharedRoot) {
+        $protected = $protected -replace [regex]::Escape($sharedRoot), '<shared-test-directory>'
+    }
+    if ($env:COMPUTERNAME) {
+        $protected = $protected -replace [regex]::Escape($env:COMPUTERNAME), '<machine>'
     }
     return $protected
 }
@@ -278,6 +299,15 @@ try {
     Copy-Item -LiteralPath $TestScriptPath -Destination $childTestScript
     $childWorkerScript = Join-Path $sharedRoot 'standard-account-test-worker.ps1'
     Copy-Item -LiteralPath $WorkerScriptPath -Destination $childWorkerScript
+    $childRecoveryScript = Join-Path $sharedRoot 'packaged-recovery-smoke.ps1'
+    Copy-Item -LiteralPath $RecoverySmokeScriptPath -Destination $childRecoveryScript
+    $childAppDirectory = Join-Path $sharedRoot 'app'
+    New-Item -ItemType Directory -Path $childAppDirectory | Out-Null
+    Copy-Item -Path (Join-Path $PackageDirectory '*') -Destination $childAppDirectory -Recurse -Force
+    $childRecoveryExecutable = Join-Path $childAppDirectory 'LaptopCare.exe'
+    if (-not (Test-Path -LiteralPath $childRecoveryExecutable -PathType Leaf)) {
+        throw 'The copied staged package does not contain LaptopCare.exe.'
+    }
     $childReport = Join-Path $sharedRoot 'child-standard-account-report.txt'
     $workerOutput = Join-Path $sharedRoot 'child-standard-account-output.txt'
 
@@ -292,7 +322,9 @@ try {
         '-ReportPath', $childReport,
         '-TempRoot', $tempRoot,
         '-ExpectedAccountSid', $sid,
-        '-OutputPath', $workerOutput
+        '-OutputPath', $workerOutput,
+        '-RecoverySmokeScript', $childRecoveryScript,
+        '-RecoveryExecutable', $childRecoveryExecutable
     )
     if (-not $SkipSmokeLaunch) {
         $argumentList += '-SmokeLaunch'
@@ -318,6 +350,9 @@ try {
     if ($childReportRaw -notmatch 'All installer checks passed\.') {
         throw 'Standard-account installer test report does not record a passing result.'
     }
+    if ($workerOutputRaw -notmatch 'Packaged recovery smoke: all checks passed\.') {
+        throw 'Packaged recovery smoke did not record a passing result.'
+    }
 }
 catch {
     $failure = $_.Exception.Message
@@ -336,6 +371,7 @@ finally {
 }
 
 $installerHash = (Get-FileHash -LiteralPath $InstallerPath -Algorithm SHA256).Hash.ToLowerInvariant()
+$recoverySmokePassed = (-not $failure) -and ($workerOutputRaw -match 'Packaged recovery smoke: all checks passed\.')
 $finalLines = [System.Collections.Generic.List[string]]::new()
 $finalLines.Add('Standard-account installer validation')
 $finalLines.Add('Validation account mode: StandardAccount')
@@ -348,6 +384,7 @@ $finalLines.Add("Temporary account confirmed outside Administrators group: $admi
 $finalLines.Add("Installer SHA-256: $installerHash")
 $finalLines.Add("App version: $AppVersion")
 $finalLines.Add("Child process exit code: $childExitCode")
+$finalLines.Add("Packaged recovery smoke passed: $recoverySmokePassed")
 $finalLines.Add('Cleanup: temporary local account, profile and shared test directory removal attempted and checked by the caller')
 if ($cleanupIssues.Count -gt 0) {
     $finalLines.Add('Cleanup result: FAILED')
@@ -403,8 +440,14 @@ if ($failure) {
         if ($outputTail.Length -gt 1800) { $outputTail = $outputTail.Substring($outputTail.Length - 1800) }
         Write-Output "::error title=Standard-account child output tail::$outputTail"
     }
+    $recoveryFailureMatch = [regex]::Match($workerOutputRaw, 'PACKAGED_RECOVERY_SMOKE_ERROR: ([^\r\n]+)')
+    if ($recoveryFailureMatch.Success) {
+        $safeRecoveryFailure = Protect-StandardAccountText -Text $recoveryFailureMatch.Groups[1].Value.Trim()
+        if ($safeRecoveryFailure.Length -gt 1800) { $safeRecoveryFailure = $safeRecoveryFailure.Substring(0, 1800) }
+        Write-Output "::error title=Packaged recovery smoke failed::$safeRecoveryFailure"
+    }
     Write-Output "::error title=Standard-account installer validation failed::$safeFailure"
     throw $safeFailure
 }
 
-Write-Output "::notice title=Standard-account installer validation passed::Temporary local standard account; Administrator role in token: False; Elevated: False; child exit code: 0"
+Write-Output "::notice title=Standard-account installer validation passed::Temporary local standard account; Administrator role in token: False; Elevated: False; child exit code: 0; packaged recovery smoke passed: True"

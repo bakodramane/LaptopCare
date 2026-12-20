@@ -30,11 +30,21 @@ public partial class App : System.Windows.Application
             _startupReadinessSignal = StartupReadinessSignal.TryCreateFromEnvironment();
             try
             {
-                _instanceMutex = new Mutex(initiallyOwned: false, name: InstanceMutexName);
+                _instanceMutex = new Mutex(initiallyOwned: true, name: InstanceMutexName, out var createdNew);
+                if (!createdNew)
+                {
+                    // Another LaptopCare instance already holds the session mutex.
+                    // Exit cleanly without creating a second window or touching data.
+                    _instanceMutex.Dispose();
+                    _instanceMutex = null;
+                    Shutdown(0);
+                    return;
+                }
             }
             catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
             {
-                // Installer detection is best effort; startup must not fail because of it.
+                // Installer detection and single-instance enforcement are best effort;
+                // startup must not fail because of them.
                 _instanceMutex = null;
             }
 
