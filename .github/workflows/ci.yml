@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - freebuff/phase6-startup-idle-measurements
+      - freebuff/phase6-scan-measurements
   pull_request:
 
 permissions:
@@ -209,6 +210,21 @@ jobs:
             throw
           }
 
+      - name: Measure folder scan, peak memory and cancellation under temporary standard account
+        shell: pwsh
+        run: |
+          try {
+            $version = (& dotnet msbuild src/LaptopCare.Desktop/LaptopCare.Desktop.csproj -getProperty:Version).Trim()
+            & ./packaging/measure-folder-scan.ps1 `
+              -ScanToolDll "tools/LaptopCare.ScanMeasurementTool/bin/Release/net10.0-windows/LaptopCare.ScanMeasurementTool.dll" `
+              -SourceCommit "$env:GITHUB_SHA" `
+              -ApplicationVersion "$version" `
+              -ReportDirectory "artifacts/performance"
+          } catch {
+            Write-Output "::error title=Folder-scan measurement stage failed::$($_.Exception.Message)"
+            throw
+          }
+
       - name: Upload installer artefact
         uses: actions/upload-artifact@v4
         with:
@@ -221,7 +237,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload startup and idle measurement results
+      - name: Upload performance measurement results
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -229,5 +245,7 @@ jobs:
           path: |
             artifacts/performance/startup-idle-results.json
             artifacts/performance/startup-idle-summary.txt
+            artifacts/performance/folder-scan-results.json
+            artifacts/performance/folder-scan-summary.txt
           if-no-files-found: warn
           retention-days: 14

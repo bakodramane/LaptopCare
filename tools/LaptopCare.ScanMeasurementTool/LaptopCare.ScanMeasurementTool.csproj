@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>LaptopCare.ScanMeasurementTool</RootNamespace>
+    <AssemblyName>LaptopCare.ScanMeasurementTool</AssemblyName>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\LaptopCare.Application\LaptopCare.Application.csproj" />
+    <ProjectReference Include="..\..\src\LaptopCare.Windows\LaptopCare.Windows.csproj" />
+    <ProjectReference Include="..\LaptopCare.MeasurementTool\LaptopCare.MeasurementTool.csproj" />
+  </ItemGroup>
+
+</Project>

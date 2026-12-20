@@ -22,6 +22,7 @@
     <ProjectReference Include="..\..\src\LaptopCare.Application\LaptopCare.Application.csproj" />
     <ProjectReference Include="..\..\src\LaptopCare.Windows\LaptopCare.Windows.csproj" />
     <ProjectReference Include="..\..\src\LaptopCare.Desktop\LaptopCare.Desktop.csproj" />
+    <ProjectReference Include="..\..\tools\LaptopCare.MeasurementTool\LaptopCare.MeasurementTool.csproj" />
   </ItemGroup>
 
   <ItemGroup>

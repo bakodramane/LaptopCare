@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Globalization;
-using System.Runtime.InteropServices;
 
 namespace LaptopCare.MeasurementTool;
 
@@ -27,7 +26,11 @@ public static class MeasurementRunner
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        var environment = CaptureEnvironment(options);
+        var environment = RunnerEnvironment.Capture(
+            options.PrivilegeContext,
+            options.AdministratorRoleInToken,
+            options.TokenElevated,
+            options.InteractiveSession);
         var methodology = BuildMethodology(options);
         var application = new ApplicationInfo();
         var samples = new List<StartupIdleSample>();
@@ -123,7 +126,7 @@ public static class MeasurementRunner
 
         var finalEnvironment = environment with
         {
-            AvailablePhysicalMemoryBytesAtEnd = TryReadMemory()?.AvailablePhysicalMemoryBytes
+            AvailablePhysicalMemoryBytesAtEnd = RunnerEnvironment.TryReadPhysicalMemory()?.AvailablePhysicalMemoryBytes
         };
         var summary = MeasurementSummary.Evaluate(samples, options.Samples);
         var observations = MeasurementSummary.BuildPerformanceObservations(
@@ -508,76 +511,4 @@ public static class MeasurementRunner
         }
     }
 
-    private static EnvironmentInfo CaptureEnvironment(MeasurementRunOptions options)
-    {
-        var memory = TryReadMemory();
-        return new EnvironmentInfo
-        {
-            OsVersion = RuntimeInformation.OSDescription,
-            OsArchitecture = RuntimeInformation.OSArchitecture.ToString(),
-            ProcessArchitecture = RuntimeInformation.ProcessArchitecture.ToString(),
-            RuntimeVersion = System.Environment.Version.ToString(),
-            LogicalProcessorCount = System.Environment.ProcessorCount,
-            TotalPhysicalMemoryBytes = memory?.TotalPhysicalMemoryBytes,
-            AvailablePhysicalMemoryBytesAtStart = memory?.AvailablePhysicalMemoryBytes,
-            AvailablePhysicalMemoryBytesAtEnd = null,
-            PrivilegeContext = options.PrivilegeContext,
-            AdministratorRoleInToken = options.AdministratorRoleInToken,
-            TokenElevated = options.TokenElevated,
-            InteractiveSession = options.InteractiveSession
-        };
-    }
-
-    private static MemoryStatus? TryReadMemory()
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            return null;
-        }
-
-        try
-        {
-            var status = new MemoryStatusEx
-            {
-                Length = (uint)Marshal.SizeOf<MemoryStatusEx>()
-            };
-            if (!GlobalMemoryStatusEx(ref status))
-            {
-                return null;
-            }
-
-            if (status.TotalPhys <= 0)
-            {
-                return null;
-            }
-
-            return new MemoryStatus(
-                checked((long)Math.Min(status.TotalPhys, (ulong)long.MaxValue)),
-                checked((long)Math.Min(status.AvailPhys, (ulong)long.MaxValue)));
-        }
-        catch (Exception)
-        {
-            return null;
-        }
-    }
-
-    private sealed record MemoryStatus(long TotalPhysicalMemoryBytes, long AvailablePhysicalMemoryBytes);
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MemoryStatusEx
-    {
-        public uint Length;
-        public uint MemoryLoad;
-        public ulong TotalPhys;
-        public ulong AvailPhys;
-        public ulong TotalPageFile;
-        public ulong AvailPageFile;
-        public ulong TotalVirtual;
-        public ulong AvailVirtual;
-        public ulong AvailExtendedVirtual;
-    }
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GlobalMemoryStatusEx(ref MemoryStatusEx buffer);
 }
