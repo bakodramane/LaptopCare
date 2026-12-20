@@ -211,6 +211,23 @@
   <data name="Folder.TotalsExplanation" xml:space="preserve"><value>Les totaux comptent chaque fichier unique une seule fois, d’après le volume et l’identifiant de fichier, dans cette analyse. La taille logique est la longueur du fichier. La taille allouée est l’espace occupé sur le disque et peut être inconnue. Les filtres ne modifient pas les totaux du dossier. Ces tailles ne sont pas de l’espace garanti récupérable.</value></data>
   <data name="Folder.IdentityUnknownNoteFormat" xml:space="preserve"><value>L’identité du fichier n’était pas disponible pour {0} fichier(s) ; les liens physiques peuvent donc être comptés pour ces fichiers.</value></data>
   <data name="Folder.AgeNote" xml:space="preserve"><value>La date de dernière modification est une information seulement. Elle ne prouve pas qu’un fichier peut être supprimé sans risque. LaptopCare ne supprime aucun fichier.</value></data>
+  <data name="FolderUsage.Heading" xml:space="preserve"><value>Résumé de l’espace utilisé</value></data>
+  <data name="FolderUsage.Intro" xml:space="preserve"><value>Taille logique observée des fichiers inclus dans le résultat d’analyse actuel. La taille logique est la longueur du fichier, et non l’espace alloué sur disque, l’espace récupérable ou les économies liées aux doublons.</value></data>
+  <data name="FolderUsage.GroupingRuleFormat" xml:space="preserve"><value>Les groupes de dossiers affichent les {0} dossiers enfants directs ayant les plus grandes tailles logiques observées. Les autres dossiers enfants sont regroupés dans Autres dossiers. Les fichiers situés directement dans le dossier sélectionné sont affichés séparément. Les groupes sont classés par taille logique, puis par nom.</value></data>
+  <data name="FolderUsage.DenominatorNote" xml:space="preserve"><value>Les pourcentages utilisent comme dénominateur les octets logiques de tous les fichiers inclus dans le résultat d’analyse actuel. Ils ne représentent pas une part de la capacité du disque ni une estimation de l’ensemble du dossier sélectionné.</value></data>
+  <data name="FolderUsage.CountingNote" xml:space="preserve"><value>Chaque fichier inclus est compté une seule fois. Les fichiers déjà ignorés par l’analyse comme identités en double ne sont pas comptés à nouveau. Les éléments ignorés ou exclus ne sont pas estimés.</value></data>
+  <data name="FolderUsage.SkippedNoteFormat" xml:space="preserve"><value>Éléments ignorés ou exclus par cette analyse : {0}. Leur taille logique est inconnue et n’est pas estimée dans ce résumé.</value></data>
+  <data name="FolderUsage.PartialNote" xml:space="preserve"><value>Ce résultat est partiel. Certains éléments n’ont pas pu être lus ou ont changé pendant l’analyse. Le résumé affiche seulement les octets observés dans les fichiers inclus.</value></data>
+  <data name="FolderUsage.CancelledNote" xml:space="preserve"><value>L’analyse a été annulée. Le résumé affiche seulement les octets observés dans les fichiers inclus avant l’annulation. Les éléments non visités ne sont pas estimés.</value></data>
+  <data name="FolderUsage.EmptyNote" xml:space="preserve"><value>Aucun fichier n’a été inclus dans ce résultat d’analyse, il n’y a donc aucune utilisation du stockage à afficher.</value></data>
+  <data name="FolderUsage.ZeroBytesNote" xml:space="preserve"><value>Les fichiers inclus ont une taille logique nulle, les pourcentages sont donc affichés comme 0 %.</value></data>
+  <data name="FolderUsage.InaccessibleNote" xml:space="preserve"><value>Aucun résumé de l’espace utilisé n’est disponible car le dossier sélectionné n’a pas pu être analysé.</value></data>
+  <data name="FolderUsage.TotalFormat" xml:space="preserve"><value>Taille logique observée dans les fichiers inclus : {0} ({1} fichier(s))</value></data>
+  <data name="FolderUsage.OtherFoldersFormat" xml:space="preserve"><value>Autres dossiers ({0} dossiers)</value></data>
+  <data name="FolderUsage.RootFilesLabel" xml:space="preserve"><value>Fichiers directement dans ce dossier</value></data>
+  <data name="FolderUsage.PercentFormat" xml:space="preserve"><value>{0:0.0} %</value></data>
+  <data name="FolderUsage.ValueFormat" xml:space="preserve"><value>{0} — {1}</value></data>
+  <data name="FolderUsage.RowAccessibleFormat" xml:space="preserve"><value>{0} : taille logique observée {1}, {2} des octets logiques du résultat d’analyse actuel</value></data>
   <data name="Folder.SkippedHeading" xml:space="preserve"><value>Éléments ignorés</value></data>
   <data name="Folder.SkippedNone" xml:space="preserve"><value>Aucun élément n’a été ignoré.</value></data>
   <data name="Folder.SkippedCountFormat" xml:space="preserve"><value>{0} : {1}</value></data>

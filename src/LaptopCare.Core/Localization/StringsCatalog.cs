@@ -92,6 +92,16 @@ public sealed class StringsCatalog
     public string FolderOutcomeCancelled => Get("Folder.OutcomeCancelled");
     public string FolderOutcomeInaccessible => Get("Folder.OutcomeInaccessible");
     public string FolderTotalsHeading => Get("Folder.TotalsHeading");
+    public string FolderUsageHeading => Get("FolderUsage.Heading");
+    public string FolderUsageIntro => Get("FolderUsage.Intro");
+    public string FolderUsageDenominatorNote => Get("FolderUsage.DenominatorNote");
+    public string FolderUsageCountingNote => Get("FolderUsage.CountingNote");
+    public string FolderUsagePartialNote => Get("FolderUsage.PartialNote");
+    public string FolderUsageCancelledNote => Get("FolderUsage.CancelledNote");
+    public string FolderUsageEmptyNote => Get("FolderUsage.EmptyNote");
+    public string FolderUsageZeroBytesNote => Get("FolderUsage.ZeroBytesNote");
+    public string FolderUsageInaccessibleNote => Get("FolderUsage.InaccessibleNote");
+    public string FolderUsageRootFilesLabel => Get("FolderUsage.RootFilesLabel");
     public string FolderAllocatedUnknownNote => Get("Folder.AllocatedUnknownNote");
     public string FolderTotalsExplanation => Get("Folder.TotalsExplanation");
     public string FolderAgeNote => Get("Folder.AgeNote");
@@ -371,6 +381,27 @@ public sealed class StringsCatalog
 
     public string FolderTotalsAllocated(FolderTotals totals) =>
         Format("Folder.AllocatedTotalFormat", FormatBytes(totals.AllocatedBytes));
+
+    public string FolderUsageGroupingRule(int maximumFolderGroups) =>
+        Format("FolderUsage.GroupingRuleFormat", maximumFolderGroups);
+
+    public string FolderUsageTotal(FolderUsageSummary summary) =>
+        Format("FolderUsage.TotalFormat", FormatBytes(summary.RepresentedLogicalBytes), summary.IncludedFileCount);
+
+    public string FolderUsageOtherFoldersLabel(int groupCount) =>
+        Format("FolderUsage.OtherFoldersFormat", groupCount);
+
+    public string FolderUsageSkippedNote(int skippedCount) =>
+        Format("FolderUsage.SkippedNoteFormat", skippedCount);
+
+    public string FolderUsagePercent(double percent) =>
+        Format("FolderUsage.PercentFormat", percent);
+
+    public string FolderUsageValue(string sizeText, string percentText) =>
+        Format("FolderUsage.ValueFormat", sizeText, percentText);
+
+    public string FolderUsageRowAccessible(string label, string sizeText, string percentText) =>
+        Format("FolderUsage.RowAccessibleFormat", label, sizeText, percentText);
 
     public string FolderIdentityUnknownNote(int count) =>
         Format("Folder.IdentityUnknownNoteFormat", count);

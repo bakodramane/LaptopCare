@@ -1,6 +1,6 @@
 # Manual release checks (interactive Windows 11 x64 VM)
 
-These 88 checks need a Windows 11 x64 VM with an interactive desktop. **None of checks 1–88 has been run.** No manual check is passed. Automated CI is not a substitute for this runbook.
+These 93 checks need a Windows 11 x64 VM with an interactive desktop. **None of checks 1–93 has been run.** No manual check is passed. Automated CI is not a substitute for this runbook.
 
 ## What CI verifies and what it does not
 
@@ -32,10 +32,10 @@ Run the sections in this order. Checks keep their original IDs so existing recor
 5. **Browser cache guidance:** checks 62–65.
 6. **Duplicate review, plan, revalidation and Explorer handoff:** checks 45–61.
 7. **Installed software inventory and Installed apps handoff:** checks 34–44.
-8. **Folder analysis and duplicate discovery:** checks 16–33.
+8. **Folder analysis, usage summary and duplicate discovery:** checks 16–33 and 89–93.
 9. **Dashboard, settings and general UI:** checks 1–15.
 
-Cross-cutting checks 12, 24, 33, 38, 42, 49, 55, 59, 65, 69, 71 and 79 cover French, keyboard, high contrast and 200% scaling. Repeat the relevant checks on every screen you change.
+Cross-cutting checks 12, 24, 33, 38, 42, 49, 55, 59, 65, 69, 71 and 79 cover French, keyboard, high contrast and 200% scaling. Checks 89–93 cover keyboard access, screen-reader text, high contrast, French layout, 200% scaling and narrow-window use of the folder storage usage summary. Repeat the relevant checks on every screen you change.
 
 ## 1. Installer release blockers (checks 84–88)
 
@@ -162,6 +162,18 @@ Use disposable folders and synthetic files only.
 | 32 | Duplicate failures and cancellation | Deny read access to one candidate. Search several candidates and cancel. Start another search. | Access failure is isolated and reported as skipped. Cancelled is distinct and incomplete. No overlap or stale UI result. Handles are released so files can be deleted afterwards. |
 | 33 | Duplicate Show in Explorer, privacy and French | Select a confirmed member and use Show in Explorer. Inspect history and `activity.json`. Switch to French. Use keyboard and high contrast/200% scaling. | Explorer opens with the member through the validated adapter. No scanned path, content or hash appears in history or logs. Duplicate text switches to French and stays usable with keyboard and scaling. |
 
+### Folder storage usage summary (checks 89–93)
+
+Use disposable folders with nested child folders, root-level files, empty files and enough child folders to exceed the top-eight display. All checks below are **unrun**.
+
+| ID | Check | Steps | Pass criteria |
+|---|---|---|---|
+| 89 | Keyboard access and focus | Scan a disposable folder with nested child folders and root-level files. Use Tab/Shift+Tab, arrow keys and F6 to move through Storage and cleanup and the file results grid. Switch language while the summary is visible. | The summary adds no keyboard trap or hidden focus stop. Existing scan, cancel, filter, Show in Explorer and navigation controls keep their order and focus behaviour. The summary updates from the current result without starting a scan. Detailed file results remain available. |
+| 90 | Screen-reader text and honest states | With a screen reader, read the summary heading, introductory notes, total, each group row and each bar. Repeat with an empty folder, zero-byte files, a partial scan, a cancelled scan and an inaccessible result. | The screen reader reads the observed logical size label, grouping rule, denominator note, counting note, total, row label, readable size and percentage. Each bar has an accessible name that states the label, observed logical size and percentage of the current scan result. Empty, zero-byte, partial, cancelled and inaccessible states are announced honestly; skipped or excluded items are not estimated. Detailed results remain reachable. |
+| 91 | High contrast and colour independence | Enable a Windows high-contrast theme. Scan a folder with several child folders and root-level files. Review the summary, bars, totals and partial or skipped notes. | Text, bars, headings and cards use readable system colours. No value, percentage, grouping or state relies on colour alone. Bar values are also written as readable size and percentage text. Focus remains visible. No cleanup, reclaimable-space or duplicate-savings claim appears. |
+| 92 | French layout and labels | Switch to French. Scan a folder with several child folders and root-level files. Review the heading, notes, total, rows, percentages, Other folders bucket and accessible names. | Heading, notes, labels, Other folders and root-level file labels, totals, percentages and accessible names switch to French. Decimal percentages use French formatting. Long folder names wrap without clipping. Detailed results and existing controls remain localised and usable. |
+| 93 | 200% scaling, narrow window and long names | Use a 1366 × 768 display at 200% scaling and shrink the window to its minimum. Scan a folder with more than eight child folders, root-level files, long or Unicode child folder names and zero-byte files. Review the summary and file results. | The summary shows at most eight largest child folders, an Other folders bucket for the remainder and root-level files separately. Rows and notes wrap and scroll without horizontal clipping or unreachable controls. Percentages sum to the represented logical bytes of the current result, not drive capacity. Values stay readable and no control overlaps. |
+
 ## 9. Dashboard, settings and general UI (checks 1–15)
 
 | ID | Check | Steps | Pass criteria |
@@ -230,6 +242,7 @@ Use disposable folders and synthetic files only.
 | 75–79 Keyboard shortcuts, AZERTY, focus, high contrast, narrow window | | |
 | 80–83 Portable package clean-VM checks | | |
 | 84–88 Installer release-blocker checks | | |
+| 89–93 Folder storage usage summary keyboard, screen reader, high contrast, French and scaling | | |
 
 ### Failed or blocked checks
 

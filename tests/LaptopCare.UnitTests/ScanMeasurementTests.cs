@@ -288,7 +288,9 @@ public sealed class ScanMeasurementTests
         var plan = SmallPlan();
         var fixture = new FakeScanFixture(plan, FixtureRoot);
         var factory = new FakeScanFixtureFactory(fixture);
-        var fileSystem = BuildFakeFileSystem(plan, FixtureRoot, SlowHandler(200));
+        // Keep a full 1 s of slow file work after the first progress report so a
+        // loaded CI runner still cancels while the scan is active.
+        var fileSystem = BuildFakeFileSystem(plan, FixtureRoot, SlowHandler(1000));
         var options = Options() with
         {
             FixturePlan = plan,

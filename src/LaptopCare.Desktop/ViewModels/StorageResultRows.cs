@@ -41,6 +41,49 @@ public sealed class FileResultRow
 }
 
 /// <summary>
+/// One row of the storage usage summary. Text carries the value so colour and
+/// the bar are not the only way to read the row.
+/// </summary>
+public sealed class FolderUsageRow
+{
+    public FolderUsageRow(
+        string label,
+        long logicalBytes,
+        int fileCount,
+        double sharePercent,
+        string sizeText,
+        string percentText,
+        string valueText,
+        string accessibleText)
+    {
+        Label = label;
+        LogicalBytes = logicalBytes;
+        FileCount = fileCount;
+        SharePercent = sharePercent;
+        SizeText = sizeText;
+        PercentText = percentText;
+        ValueText = valueText;
+        AccessibleText = accessibleText;
+    }
+
+    public string Label { get; }
+
+    public long LogicalBytes { get; }
+
+    public int FileCount { get; }
+
+    public double SharePercent { get; }
+
+    public string SizeText { get; }
+
+    public string PercentText { get; }
+
+    public string ValueText { get; }
+
+    public string AccessibleText { get; }
+}
+
+/// <summary>
 /// One confirmed duplicate member. A group has no original or recommended copy.
 /// Marking a member only proposes a recycling candidate in memory.
 /// </summary>
