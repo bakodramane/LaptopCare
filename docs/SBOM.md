@@ -54,7 +54,7 @@ Checksums and SBOM content are separate from the other assurance claims:
 
 - **Checksums and SBOM verification**: integrity and content consistency of the built package/installer only.
 - **SBOM completeness**: scope is the shipped payload components listed above; it does not enumerate individual native files inside runtime packages or OS components.
-- **Vulnerability assessment**: none is performed. No vulnerability database, scanner, VEX or security score is included.
+- **Vulnerability assessment**: the SBOM itself contains no vulnerability database, scanner, VEX or security score. A separate read-only CI audit (below) queries advisories for solution packages and SBOM NuGet components and writes a human-readable summary; it does not change the SBOM or the shipped payload.
 - **Publisher authentication**: none. Builds are unsigned; checksums and SBOM do not establish who built the package or that Windows/SmartScreen accepts it.
 
 ## Commands
@@ -91,6 +91,57 @@ dotnet run --project tools/LaptopCare.PackageTool/LaptopCare.PackageTool.csproj 
 dotnet test tests/LaptopCare.UnitTests/LaptopCare.UnitTests.csproj --configuration Release --no-build --filter "FullyQualifiedName~PortablePackageTests"
 ```
 
+## Automated dependency and SBOM security audit (CI-only)
+
+A separate read-only audit complements the SBOM. It does not change the SBOM schema, generator, payload allowlist or shipped files, and it is not a production dependency.
+
+- **Tool**: `tools/LaptopCare.AuditTool`, a zero-dependency .NET 10 console project in the solution. It is a CI-only helper, is not packaged or installed, and adds no runtime network call to LaptopCare.
+- **CI step**: the Windows job runs the audit after portable package creation and before the installer is built. It uploads `artifacts/security/sbom-audit-summary.txt` as the `laptopcare-security-audit` artefact (14 days, `if: always()` so a failure summary is kept when the audit fails). The branch trigger `freebuff/phase6-sbom-vuln-check` is added; existing build, test, Windows, package, SBOM, installer, standard-account and performance stages are unchanged.
+- **Local command** (after restore, Release build and package creation, as in [PACKAGING.md](PACKAGING.md)):
+
+```powershell
+dotnet restore
+dotnet build --configuration Release
+dotnet restore src/LaptopCare.Desktop/LaptopCare.Desktop.csproj --runtime win-x64 -p:SelfContained=true --force
+dotnet publish src/LaptopCare.Desktop/LaptopCare.Desktop.csproj -c Release -r win-x64 --self-contained true --no-restore -p:DebugType=None -p:DebugSymbols=false -o artifacts/portable
+# run the package command from PACKAGING.md to create artifacts/portable-package
+
+dotnet run --project tools/LaptopCare.AuditTool/LaptopCare.AuditTool.csproj --configuration Release --no-build -- audit `
+  --solution "LaptopCare.sln" `
+  --sbom "artifacts/portable-package/LaptopCare-win-x64.cdx.json" `
+  --summary "artifacts/security/sbom-audit-summary.txt"
+```
+
+### What the audit checks
+
+1. **Solution package graph**: runs `dotnet list <solution> package --vulnerable --include-transitive --format json --no-restore` and `dotnet list <solution> package --deprecated --format json --no-restore`, then parses the JSON strictly. It checks all solution projects, including test projects and tools; package entries are reported only when the SDK reports a finding.
+2. **SBOM structural integrity**: parses `LaptopCare-win-x64.cdx.json` and requires CycloneDX 1.6 JSON, the metadata source commit/payload digest/target RID/configuration/SDK, non-empty unique components and dependencies, supported hash algorithms with the correct hex length, NuGet purls matching the component name and version, and valid dependency references. This is a structural and hash-format check only. Payload hashes and checksums are still verified by `verify-dir`, `verify-zip`, `verify-installed` and the package checksum steps.
+3. **SBOM component advisories**: queries the OSV.dev API (`https://api.osv.dev/v1/query`) with the NuGet package name and version for every SBOM component that has a NuGet purl (the two bundled runtime packs). Internal LaptopCare project libraries have no purl and no advisory lookup. The API endpoint and query code are pinned in the repository; there is no installer script, no `curl | sh` step and no secret.
+
+### Pass/fail policy and failures
+
+- **Fails CI**: any vulnerability reported by the NuGet scan or the OSV query, at any severity (low, moderate, high, critical or unknown). The audit exits 1 after writing the findings summary.
+- **Fails CI as broken execution**: a non-zero `dotnet list` exit code, timeout, unreadable SBOM, network/feed/API failure, non-success HTTP status, empty or malformed JSON, or missing required metadata. It exits 2 and writes a short `FAILED` summary; it never reports a clean result. Network and feed errors are not swallowed or downgraded to warnings.
+- **Reported but non-gating**: deprecated package notices from `dotnet list package --deprecated` (currently `xunit` 2.9.3 `Legacy` in both test projects). They are informational because deprecation is not a reported vulnerability; no package upgrade or dependency change is made by this increment.
+
+### Summary contents and privacy
+
+The summary is UTF-8 without BOM with LF line endings. It states the projects and package entries scanned, package sources, SBOM file name and application metadata, every component checked, findings with severity, package/component versions and advisory references, deprecation notices, advisory source details and the limits. Project paths from `dotnet list` are reduced to project file names. The summary contains no absolute workspace or user paths, machine names, credentials or secrets.
+
+### Advisory sources and dates
+
+- **NuGet**: data comes from the live package sources reported by the .NET SDK (for example `https://api.nuget.org/v3/index.json`) at scan time. The SDK JSON output does not provide an advisory database version or snapshot date; the summary records the UTC scan time.
+- **OSV.dev**: queried at the UTC time shown in the summary. OSV query responses do not include a database version or snapshot date; finding IDs and returned `modified` dates are recorded when present.
+- No local advisory database snapshot is pinned. The audit requires online access to the NuGet source and OSV.dev; without them the audit fails and does not report a clean result.
+
+### Limits and what is NOT covered
+
+- This is not a penetration test, secure-code review, VEX document, reachability or exploitability analysis, CVSS rescoring, security certification, release approval or proof that the payload is vulnerability-free.
+- It does not audit individual native DLLs inside `Microsoft.NETCore.App.Runtime.win-x64` or `Microsoft.WindowsDesktop.App.Runtime.win-x64`, Windows OS components, drivers, the Inno Setup installer engine, the .NET SDK, the apphost template or build tools, or packages outside the solution and declared SBOM.
+- It does not perform a legal/licence audit, secret scan, malware scan, code-signing or Authenticode verification, or publisher identity verification. Supplied runtime notices remain in `THIRD-PARTY-NOTICES.txt`.
+- It does not cover runtime behaviour, dynamic testing, unpublished or 0-day advisories, or the installer engine's own dependencies. Test-only packages are scanned in the solution graph but are not shipped components.
+- All manual checks 1–93 in [MANUAL_CHECKS.md](MANUAL_CHECKS.md) remain unrun; this automated audit does not complete them.
+
 ## Known gaps and limitations
 
 - The LaptopCare supplier is recorded as unknown because repository metadata has no author or supplier field; no supplier is invented.
@@ -104,4 +155,5 @@ dotnet test tests/LaptopCare.UnitTests/LaptopCare.UnitTests.csproj --configurati
 ## Validation
 
 - **Local Linux, .NET SDK 10.0.405**: Release build passed with 0 warnings and 0 errors. Full portable tests passed **373 passed, 0 failed, 0 skipped**, including 10 new package/SBOM cases and official CycloneDX 1.6 schema validation. A local `win-x64` publish, `package`, fresh-extraction `verify-zip`, installed-layout `verify-installed` and `verify-dir` passed with **263 payload files and 265 total files**; the SBOM was **8,091 bytes**, contained no absolute workspace/user paths, and matched between the staged and installed payloads. Local ZIP SHA-256 `674e6d0823110b0e71891431fe4b6800615fc5075177be5add76221ddf4d93a1` (not a CI artefact).
+- **Dependency and SBOM security audit validation (2026-12-20)**: local Linux Release build passed with 0 warnings and 0 errors; full portable tests passed **414 passed, 0 failed, 0 skipped**, including 41 new `SecurityAuditTests`. A real local audit against the generated SBOM and solution exited 0 with `Result: PASSED` (10 solution projects, 5 SBOM components, 2 runtime packs queried on OSV.dev, 3 internal libraries without purl, 2 non-gating `xunit` deprecation notices, no reported vulnerabilities). Windows/Linux CI run `50658618118` on code head `644b3df0797fed607b76b0eac2b3c9fe8ae1da38` succeeded: Linux job `156316162112` passed the build and 414 portable tests; Windows job `156316161757` passed tests, package/SBOM verification, the new dependency and SBOM audit step, installer/standard-account stages and performance stages. CI artefact `laptopcare-security-audit` id `17378729378`, 1,706 bytes, API digest `sha256:f11fd7efbb84eb24793cdcd6452343e6d3ee9999a4ced05fb7a3a6b926ea26c3` (API size/digest cover the uploaded archive). All manual checks 1–93 remain **blocked/unrun**.
 - **Windows CI run `50623577507` on code head `362560876a7cd4423af1841c08d103e5e53efd72`**: **success** on the Linux and Windows jobs. The Linux job passed the Release build and 373 portable tests, including CycloneDX 1.6 schema validation. Windows job steps 10–22 passed: RID-specific restore, self-contained win-x64 publish, package creation with SBOM, fresh-extraction `verify-zip` with `SBOM verified`, installer build from the verified stage without rebuilding, installer checksum verification, administrative-runner and temporary-standard-account installer validation with installed-payload `SBOM verified`, preserved startup/idle and folder-scan measurement stages, and artefact uploads. CI artefacts: `laptopcare-win-x64-portable` id `17364324101`, 62,069,040 bytes, API digest `sha256:378a6a866289eeb7052c53453bce0e9b5d9de9324fd79c4d5ab66fd8ffa5d783`; `laptopcare-win-x64-installer` id `17365396579`, 45,212,364 bytes, API digest `sha256:48fdfe2f06d075ef06688f94e2bddb478de2d1adf12c0a1c8c71e2d110c49b3b`; `laptopcare-performance-measurements` id `17364823178`, 10,788 bytes, API digest `sha256:666f13511a7aa16be560ab9093a78f7185b2a45d4edd714f95030dd4f1e049b4`. API sizes/digests cover the uploaded artefact archives. The final documentation commit changes documentation only; its CI result and full limits are recorded in [STATUS.md](STATUS.md) and the pull-request handover.

@@ -92,6 +92,7 @@ Updating Inno Setup is a deliberate build-tool change. Update the URL, version, 
 | `startup-idle-results.json` | `artifacts/performance/` and CI artefact `laptopcare-performance-measurements` | Machine-readable startup and idle measurement result (individual samples, summary statistics, runner resources, methodology and informational target comparisons) |
 | `startup-idle-summary.txt` | `artifacts/performance/` and CI artefact `laptopcare-performance-measurements` | Concise human-readable summary of the startup and idle measurement result |
 | `package-manifest.json` | Inside the ZIP and the installation | Machine-readable build provenance |
+| `sbom-audit-summary.txt` | `artifacts/security/` and CI artefact `laptopcare-security-audit` | Sanitised dependency and SBOM security-audit summary (CI-only, not shipped) |
 | `LaptopCare-win-x64.cdx.json` | Inside the ZIP and the installation | CycloneDX 1.6 JSON software bill of materials for the shipped payload |
 | `SHA256SUMS.txt` | Inside the ZIP and the installation | Per-file SHA-256 checksums of the package payload, SBOM and packaged documentation/licence files |
 
@@ -193,7 +194,23 @@ The installer embeds the same verified staged files, including this manifest and
 
 ## Software bill of materials (SBOM)
 
-The package and installer contain `LaptopCare-win-x64.cdx.json`, a CycloneDX 1.6 JSON SBOM generated from `LaptopCare.deps.json`, `LaptopCare.runtimeconfig.json`, `project.assets.json`, restored NuGet `.nuspec`/`.nupkg.sha512` metadata and the staged payload. It lists the LaptopCare application and project libraries and the bundled `Microsoft.NETCore.App.Runtime.win-x64` and `Microsoft.WindowsDesktop.App.Runtime.win-x64` packages. Test libraries and build tools (including the SDK apphost template and Inno Setup) are excluded; apphost template provenance is documented in [SBOM.md](SBOM.md). The SBOM records the source commit, version, RID, configuration, SDK, dependency relationships, supported NuGet purls, hashes, licence/supplier information only from authoritative metadata and explicit unknown markers. It is an inventory only: it is not a vulnerability assessment, security certification, legal audit, code signing or proof of publisher identity. Full rules, metadata sources, gaps and runtime-update responsibility are in [SBOM.md](SBOM.md).
+The package and installer contain `LaptopCare-win-x64.cdx.json`, a CycloneDX 1.6 JSON SBOM generated from `LaptopCare.deps.json`, `LaptopCare.runtimeconfig.json`, `project.assets.json`, restored NuGet `.nuspec`/`.nupkg.sha512` metadata and the staged payload. It lists the LaptopCare application and project libraries and the bundled `Microsoft.NETCore.App.Runtime.win-x64` and `Microsoft.WindowsDesktop.App.Runtime.win-x64` packages. Test libraries and build tools (including the SDK apphost template and Inno Setup) are excluded; apphost template provenance is documented in [SBOM.md](SBOM.md). The SBOM records the source commit, version, RID, configuration, SDK, dependency relationships, supported NuGet purls, hashes, licence/supplier information only from authoritative metadata and explicit unknown markers. It is an inventory only: it is not a vulnerability assessment, security certification, legal audit, code signing or proof of publisher identity. A separate read-only CI audit queries solution packages and SBOM NuGet components for reported vulnerabilities and writes a sanitised summary; it is not a penetration test, VEX, native-binary audit or release approval. Full rules, metadata sources, gaps and runtime-update responsibility are in [SBOM.md](SBOM.md).
+
+## Dependency and SBOM security audit (CI-only)
+
+A separate read-only audit complements the SBOM and the package integrity checks. The Windows CI job runs it after package creation and before the installer build:
+
+```powershell
+dotnet run --project tools/LaptopCare.AuditTool/LaptopCare.AuditTool.csproj --configuration Release --no-build -- audit `
+  --solution "LaptopCare.sln" `
+  --sbom "artifacts/portable-package/LaptopCare-win-x64.cdx.json" `
+  --summary "artifacts/security/sbom-audit-summary.txt"
+```
+
+- **Scanned**: `dotnet list LaptopCare.sln package --vulnerable --include-transitive --format json --no-restore` and `dotnet list LaptopCare.sln package --deprecated --format json --no-restore` for every solution project; the CycloneDX 1.6 structure and hash-format metadata of the shipped SBOM; and OSV.dev advisory queries for SBOM components with NuGet purls (the bundled runtime packs).
+- **Pass/fail policy**: any reported vulnerability at any severity fails CI (exit 1). Deprecated package notices are reported but non-gating (currently `xunit` 2.9.3 `Legacy`). Non-zero command exits, timeouts, network/feed/API errors, HTTP failures, malformed or empty JSON and missing metadata fail CI as broken execution (exit 2) and are never treated as a clean result. The summary is uploaded as `laptopcare-security-audit` with `if: always()`; it contains no absolute workspace/user paths, machine names or secrets.
+- **Sources and dates**: NuGet data comes from the live package source at scan time and OSV.dev is queried live; the summary records the UTC time. Neither response supplies a database version or snapshot date. No local advisory snapshot is pinned, and offline execution fails loudly rather than passing.
+- **NOT covered**: this is not a penetration test, VEX, reachability analysis, native-binary audit, legal/licence audit, secret/malware scan, code-signing check, security certification or release approval. It does not audit individual native DLLs inside the runtime packs, OS components, drivers, Inno Setup, the .NET SDK/apphost template or packages outside the solution and SBOM. It does not replace `verify-dir`/`verify-zip`/`verify-installed` or checksum verification. The tool is CI-only and is not packaged; the payload allowlist and SBOM schema are unchanged. Full rules are in [SBOM.md](SBOM.md).
 
 ## Checksums and circular dependencies
 
@@ -270,6 +287,8 @@ The harness measures startup time from process launch to the opt-in usable Home 
 Observed Windows CI run `50552522199` (run #135) on `a22daab08d4b26407b133296052e35f4ebf89eaa` passed both jobs and step 18: 3/3 samples on `Microsoft Windows 10.0.26100`, 4 logical processors, 17,174,360,064 bytes total memory, 11,761,872,896 bytes available at start, temporary standard account, startup median 659.754 ms (first 1,295.625 ms; repeats 629.027 and 659.754 ms), settled private memory median 36.68 MiB and average idle CPU 0%. Run #134 (`fcca2aa`) recorded first startup 1,620.849 ms and repeat median 569.150 ms on the same runner image. These observations do not satisfy the documented 8 GB/32 GB target configurations and do not replace clean-VM, interactive or manual checks.
 
 ## Local validation
+
+Dependency and SBOM audit increment (2026-12-20): local Linux Release build passed with 0 warnings and 0 errors; full portable tests passed 414 passed, 0 failed, 0 skipped. A real local audit against the generated SBOM exited 0 with `Result: PASSED` and no reported vulnerabilities (2 non-gating `xunit` deprecation notices). CI run `50658618118` on code head `644b3df0797fed607b76b0eac2b3c9fe8ae1da38` passed on Linux and Windows, including Windows audit step 13 and the `laptopcare-security-audit` artefact (id `17378729378`, 1,706 bytes, API digest `sha256:f11fd7efbb84eb24793cdcd6452343e6d3ee9999a4ced05fb7a3a6b926ea26c3`). All manual checks 1–93 remain unrun. The earlier package and SBOM validation record follows.
 
 For the SBOM increment (Linux, .NET SDK 10.0.405; Windows CI run `50623577507` on code head `362560876a7cd4423af1841c08d103e5e53efd72` passed on both jobs): Release build passed with 0 warnings and 0 errors; portable tests passed **373 passed, 0 failed, 0 skipped**. RID-specific restore, publish, package, fresh-extraction `verify-zip`, installed-layout `verify-installed` and `verify-dir` passed with **263 payload files and 265 total files**, and the installer and installed-payload stages verified the same SBOM. Local ZIP SHA-256 `674e6d0823110b0e71891431fe4b6800615fc5075177be5add76221ddf4d93a1` (not a CI artefact). See [SBOM.md](SBOM.md) for details.
 
