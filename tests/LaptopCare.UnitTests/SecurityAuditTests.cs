@@ -104,7 +104,7 @@ public sealed class SecurityAuditTests
         }
         """;
 
-    private static string DefaultSbom => $$"""
+    private static string DefaultSbom => ($$"""
         {
           "bomFormat": "CycloneDX",
           "specVersion": "1.6",
@@ -157,7 +157,7 @@ public sealed class SecurityAuditTests
             { "ref": "Microsoft.NETCore.App.Runtime.win-x64", "dependsOn": [] }
           ]
         }
-        """;
+        """).Replace("\r\n", "\n");
 
     [Fact]
     public async Task RunAsync_CleanScan_ProducesPassingSanitisedSummary()
