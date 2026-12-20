@@ -9,6 +9,7 @@ on:
       - freebuff/phase6-scan-summary
       - freebuff/phase6-sbom
       - freebuff/phase6-keyboard-accessibility
+      - freebuff/phase6-sbom-vuln-check
   pull_request:
 
 permissions:
@@ -142,6 +143,29 @@ jobs:
             --zip "artifacts/LaptopCare-win-x64-portable.zip" `
             --checksum-file "artifacts/LaptopCare-win-x64-portable.zip.sha256"
           if ($LASTEXITCODE -ne 0) { throw "Portable package verification failed." }
+
+      - name: Audit NuGet dependencies and shipped SBOM
+        shell: pwsh
+        run: |
+          try {
+            & dotnet run --project tools/LaptopCare.AuditTool/LaptopCare.AuditTool.csproj --configuration Release --no-build -- audit `
+              --solution "LaptopCare.sln" `
+              --sbom "artifacts/portable-package/LaptopCare-win-x64.cdx.json" `
+              --summary "artifacts/security/sbom-audit-summary.txt"
+            if ($LASTEXITCODE -ne 0) { throw "Dependency and SBOM audit reported findings or failed (exit code $LASTEXITCODE)." }
+          } catch {
+            Write-Output "::error title=Dependency and SBOM audit failed::$($_.Exception.Message)"
+            throw
+          }
+
+      - name: Upload dependency and SBOM audit summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: laptopcare-security-audit
+          path: artifacts/security/sbom-audit-summary.txt
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Upload portable package artefact
         uses: actions/upload-artifact@v4

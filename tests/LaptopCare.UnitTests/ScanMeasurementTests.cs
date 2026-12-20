@@ -370,7 +370,9 @@ public sealed class ScanMeasurementTests
         var plan = SmallPlan();
         var fixture = new FakeScanFixture(plan, FixtureRoot);
         var factory = new FakeScanFixtureFactory(fixture);
-        var fileSystem = BuildFakeFileSystem(plan, FixtureRoot, SlowHandler(300));
+        // Keep the scan active well past the timeout so a loaded runner still
+        // records a real scan timeout instead of a completed scan.
+        var fileSystem = BuildFakeFileSystem(plan, FixtureRoot, SlowHandler(1000));
         var options = Options() with
         {
             FixturePlan = plan,
