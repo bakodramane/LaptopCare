@@ -12,6 +12,9 @@ using System.Windows.Threading;
 using LaptopCare.Application.Abstractions;
 using LaptopCare.Application.Models;
 using LaptopCare.Application.Services;
+using LaptopCare.Core.Activity;
+using LaptopCare.Core.Actions;
+using LaptopCare.Core.Diagnostics;
 using LaptopCare.Core.Measurements;
 using LaptopCare.Core.Software;
 using LaptopCare.Core.Storage;
@@ -111,6 +114,14 @@ public sealed class KeyboardAccessibilityTests
 
         fixture.SendKey(window, Key.PageUp, ModifierKeys.Control);
         fixture.WaitUntil(() => ReferenceEquals(viewModel.SelectedPage, viewModel.Activity), "Ctrl+PageUp wrap to Activity");
+        fixture.ActivityStore.Records.Add(new ActivityRecord(
+            Guid.NewGuid(),
+            fixture.Clock.UtcNow.AddHours(-1),
+            MaintenanceActionId.OpenTaskManager,
+            ActivityOutcome.OpenedTool,
+            ErrorCategory.None));
+        WaitWithDispatcher(viewModel.Activity.LoadAsync(), "seed activity history for tab order");
+        fixture.Pump();
 
         // A page change from content restores focus to the new page's first control.
         fixture.SendKey(window, Key.F6);
@@ -160,9 +171,15 @@ public sealed class KeyboardAccessibilityTests
         var retentionCombo = Assert.IsType<ComboBox>(Keyboard.FocusedElement);
         Assert.NotNull(retentionCombo.FocusVisualStyle);
 
-        // Clear history is disabled with empty history, so WPF skips it and wraps to navigation.
         fixture.SendKey(window, Key.Tab);
-        fixture.WaitUntil(() => navList.IsKeyboardFocusWithin, "Tab wrap to navigation");
+        fixture.WaitUntil(
+            () => Keyboard.FocusedElement is Button button && button.Content?.ToString() == localization.Current.ActivityClearHistory,
+            "Tab to Clear history");
+        var clearHistoryButton = Assert.IsType<Button>(Keyboard.FocusedElement);
+        Assert.NotNull(clearHistoryButton.FocusVisualStyle);
+        fixture.SendKey(window, Key.Space);
+        fixture.WaitUntil(() => viewModel.Activity.IsEmpty, "Space activates Clear history");
+        Assert.Empty(fixture.ActivityStore.Records);
 
         // Actual Space key activation runs an explicit Storage action through the UI.
         viewModel.SelectedPage = viewModel.Storage;
