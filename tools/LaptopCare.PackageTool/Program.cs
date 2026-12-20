@@ -21,6 +21,7 @@ try
                 Required(options, "output-dir"),
                 Required(options, "stage-dir"),
                 Required(options, "nuget-packages"),
+                Required(options, "assets-file"),
                 Required(options, "version"),
                 Required(options, "commit"),
                 Required(options, "rid"),
@@ -29,6 +30,7 @@ try
             var result = PortablePackage.Build(request);
             Console.WriteLine($"Package created: {result.ZipPath}");
             Console.WriteLine($"Package checksum file: {result.ZipChecksumPath}");
+            Console.WriteLine($"SBOM: {PortablePackage.SbomFileName} (CycloneDX {PortablePackage.SbomSpecVersion})");
             Console.WriteLine($"ZIP SHA-256: {result.ZipSha256}");
             Console.WriteLine($"Payload files: {result.PayloadFileCount}");
             Console.WriteLine($"Total files: {result.TotalFileCount}");
@@ -38,7 +40,7 @@ try
         case "verify-dir":
         {
             var result = PortablePackage.VerifyDirectory(Required(options, "package-dir"));
-            Console.WriteLine($"Directory verification: passed ({result.PayloadFileCount} payload files, {result.TotalFileCount} total)");
+            Console.WriteLine($"Directory verification: passed ({result.PayloadFileCount} payload files, {result.TotalFileCount} total; SBOM verified)");
             return 0;
         }
         case "verify-zip":
@@ -46,7 +48,7 @@ try
             var result = PortablePackage.VerifyZip(
                 Required(options, "zip"),
                 Required(options, "checksum-file"));
-            Console.WriteLine($"ZIP checksum and fresh extraction verification: passed ({result.PayloadFileCount} payload files, {result.TotalFileCount} total)");
+            Console.WriteLine($"ZIP checksum and fresh extraction verification: passed ({result.PayloadFileCount} payload files, {result.TotalFileCount} total; SBOM verified)");
             return 0;
         }
         case "installer-checksum":
@@ -69,7 +71,7 @@ try
         case "verify-installed":
         {
             var result = PortablePackage.VerifyInstalled(Required(options, "install-dir"));
-            Console.WriteLine($"Installed payload verification: passed ({result.PayloadFileCount} package files, {result.TotalFileCount} total)");
+            Console.WriteLine($"Installed payload verification: passed ({result.PayloadFileCount} package files, {result.TotalFileCount} total; SBOM verified)");
             return 0;
         }
         default:
@@ -117,7 +119,7 @@ static string Required(Dictionary<string, string> options, string name)
 static void PrintUsage()
 {
     Console.Error.WriteLine("Usage:");
-    Console.Error.WriteLine("  LaptopCare.PackageTool package --publish-dir <dir> --repo-root <dir> --output-dir <dir> --stage-dir <dir> --nuget-packages <dir> --version <version> --commit <40-char-sha> --rid win-x64 --configuration Release --sdk-version <version>");
+    Console.Error.WriteLine("  LaptopCare.PackageTool package --publish-dir <dir> --repo-root <dir> --output-dir <dir> --stage-dir <dir> --nuget-packages <dir> --assets-file <project.assets.json> --version <version> --commit <40-char-sha> --rid win-x64 --configuration Release --sdk-version <version>");
     Console.Error.WriteLine("  LaptopCare.PackageTool verify-dir --package-dir <dir>");
     Console.Error.WriteLine("  LaptopCare.PackageTool verify-zip --zip <zip> --checksum-file <zip.sha256>");
     Console.Error.WriteLine("  LaptopCare.PackageTool installer-checksum --installer <installer.exe> --output-dir <dir>");

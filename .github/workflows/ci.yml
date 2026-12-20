@@ -7,6 +7,7 @@ on:
       - freebuff/phase6-startup-idle-measurements
       - freebuff/phase6-scan-measurements
       - freebuff/phase6-scan-summary
+      - freebuff/phase6-sbom
   pull_request:
 
 permissions:
@@ -87,7 +88,7 @@ jobs:
       - name: Publish self-contained win-x64 portable folder
         run: dotnet publish src/LaptopCare.Desktop/LaptopCare.Desktop.csproj --configuration Release -r win-x64 --self-contained true -p:DebugType=None -p:DebugSymbols=false -o artifacts/portable
 
-      - name: Create portable package with manifest and checksums
+      - name: Create portable package with manifest, SBOM and checksums
         shell: pwsh
         run: |
           $sdk = (& dotnet --version).Trim()
@@ -100,6 +101,7 @@ jobs:
             --output-dir "artifacts" `
             --stage-dir "artifacts/portable-package" `
             --nuget-packages "$nugetPackages" `
+            --assets-file "src/LaptopCare.Desktop/obj/project.assets.json" `
             --version "$version" `
             --commit "$env:GITHUB_SHA" `
             --rid "win-x64" `
@@ -107,7 +109,7 @@ jobs:
             --sdk-version "$sdk"
           if ($LASTEXITCODE -ne 0) { throw "Portable package creation failed." }
 
-      - name: Verify portable package from fresh extraction
+      - name: Verify portable package and SBOM from fresh extraction
         shell: pwsh
         run: |
           $tool = "tools/LaptopCare.PackageTool/LaptopCare.PackageTool.csproj"

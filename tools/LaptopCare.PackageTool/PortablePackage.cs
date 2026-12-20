@@ -20,6 +20,7 @@ public sealed record PackageRequest(
     string OutputDirectory,
     string StageDirectory,
     string NuGetPackagesDirectory,
+    string AssetsFile,
     string Version,
     string SourceCommit,
     string TargetRid,
@@ -35,6 +36,14 @@ public sealed record PackageResult(
 
 public sealed record VerificationResult(int PayloadFileCount, int TotalFileCount);
 
+internal sealed record PackageManifestInfo(
+    string Version,
+    string SourceCommit,
+    string TargetRid,
+    string Configuration,
+    string SdkVersion,
+    IReadOnlyDictionary<string, string> RuntimeVersions);
+
 public sealed record InstallerChecksumResult(string InstallerPath, string ChecksumPath, string Sha256);
 
 /// <summary>
@@ -48,6 +57,8 @@ public static partial class PortablePackage
     public const string ZipFileName = "LaptopCare-win-x64-portable.zip";
     public const string ZipChecksumFileName = ZipFileName + ".sha256";
     public const string ManifestFileName = "package-manifest.json";
+    public const string SbomFileName = "LaptopCare-win-x64.cdx.json";
+    public const string SbomSpecVersion = "1.6";
     public const string ChecksumsFileName = "SHA256SUMS.txt";
     public const string LicenceFileName = "LICENSE.txt";
     public const string ThirdPartyNoticesFileName = "THIRD-PARTY-NOTICES.txt";
@@ -71,6 +82,7 @@ public static partial class PortablePackage
         ThirdPartyNoticesFileName,
         PortableReadmeFileName,
         ManifestFileName,
+        SbomFileName,
         ChecksumsFileName,
     ];
 
@@ -207,6 +219,13 @@ public static partial class PortablePackage
         }
 
         var runtimeVersions = ReadRuntimeVersions(publishDirectory);
+        foreach (var pair in runtimeVersions)
+        {
+            if (!VersionRegex().IsMatch(pair.Value))
+            {
+                throw new PackageException($"Runtime version for {pair.Key} is missing or invalid.");
+            }
+        }
 
         if (Directory.Exists(stageDirectory))
         {
@@ -234,6 +253,7 @@ public static partial class PortablePackage
         File.Copy(readmeSource, Path.Combine(stageDirectory, PortableReadmeFileName), overwrite: true);
         WriteThirdPartyNotices(stageDirectory, nugetPackages, runtimeVersions);
         WriteManifest(stageDirectory, request, runtimeVersions);
+        PackageSbom.Write(stageDirectory, request, runtimeVersions);
         WriteChecksums(stageDirectory);
 
         VerifyDirectory(stageDirectory);
@@ -353,7 +373,7 @@ public static partial class PortablePackage
             }
         }
 
-        foreach (var metadataName in new[] { ManifestFileName, PortableReadmeFileName, LicenceFileName })
+        foreach (var metadataName in new[] { ManifestFileName, PortableReadmeFileName, LicenceFileName, ThirdPartyNoticesFileName, SbomFileName })
         {
             var fullPath = Path.Combine(root, metadataName);
             if (new FileInfo(fullPath).Length == 0)
@@ -364,12 +384,13 @@ public static partial class PortablePackage
 
         VerifyNoAbsolutePaths(Path.Combine(root, ManifestFileName), ManifestFileName);
         VerifyNoAbsolutePaths(Path.Combine(root, PortableReadmeFileName), PortableReadmeFileName);
+        VerifyNoAbsolutePaths(Path.Combine(root, SbomFileName), SbomFileName);
 
-        var manifestRuntimeVersions = ReadManifest(root);
+        var manifest = ReadManifest(root);
         var runtimeConfigVersions = ReadRuntimeVersions(root);
         foreach (var pair in runtimeConfigVersions)
         {
-            if (!manifestRuntimeVersions.TryGetValue(pair.Key, out var manifestVersion) ||
+            if (!manifest.RuntimeVersions.TryGetValue(pair.Key, out var manifestVersion) ||
                 !string.Equals(manifestVersion, pair.Value, StringComparison.Ordinal))
             {
                 throw new PackageException(
@@ -436,6 +457,8 @@ public static partial class PortablePackage
         {
             throw new PackageException($"Payload file is not covered by SHA256SUMS.txt: {unlisted[0]}");
         }
+
+        PackageSbom.Verify(root, manifest);
 
         return new VerificationResult(payloadFiles.Count, allFiles.Count);
     }
@@ -742,7 +765,7 @@ public static partial class PortablePackage
         File.WriteAllText(Path.Combine(root, ChecksumsFileName), builder.ToString(), Utf8NoBom);
     }
 
-    private static IReadOnlyDictionary<string, string> ReadManifest(string root)
+    private static PackageManifestInfo ReadManifest(string root)
     {
         var manifestPath = Path.Combine(root, ManifestFileName);
         try
@@ -772,8 +795,18 @@ public static partial class PortablePackage
                 throw new PackageException("The package manifest sourceCommit is not a full 40-character lowercase SHA-1 commit id.");
             }
 
-            RequireManifestString(element, "targetRid", ExpectedRid);
-            RequireManifestString(element, "configuration", ExpectedConfiguration);
+            var targetRid = GetRequiredManifestString(element, "targetRid");
+            if (!string.Equals(targetRid, ExpectedRid, StringComparison.Ordinal))
+            {
+                throw new PackageException($"The package manifest field targetRid must be '{ExpectedRid}'.");
+            }
+
+            var configuration = GetRequiredManifestString(element, "configuration");
+            if (!string.Equals(configuration, ExpectedConfiguration, StringComparison.Ordinal))
+            {
+                throw new PackageException($"The package manifest field configuration must be '{ExpectedConfiguration}'.");
+            }
+
             var sdkVersion = GetRequiredManifestString(element, "sdkVersion");
             if (!VersionRegex().IsMatch(sdkVersion))
             {
@@ -807,7 +840,7 @@ public static partial class PortablePackage
                 throw new PackageException("The package manifest must list the bundled .NET runtime versions.");
             }
 
-            return runtimeVersions;
+            return new PackageManifestInfo(version, sourceCommit, targetRid, configuration, sdkVersion, runtimeVersions);
         }
         catch (JsonException exception)
         {
@@ -822,6 +855,8 @@ public static partial class PortablePackage
             throw new PackageException($"The package manifest has an invalid field: {exception.Message}");
         }
     }
+
+    internal static bool IsValidVersion(string value) => VersionRegex().IsMatch(value);
 
     private static string GetRequiredManifestString(JsonElement element, string propertyName)
     {
