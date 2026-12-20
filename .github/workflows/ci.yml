@@ -7,6 +7,7 @@ on:
       - freebuff/phase6-startup-idle-measurements
       - freebuff/phase6-scan-measurements
       - freebuff/phase6-scan-summary
+      - freebuff/phase6-sbom
   pull_request:
 
 permissions:
@@ -84,30 +85,55 @@ jobs:
             Write-Output "::error title=Test failure without results::A test step failed but no failed test was found in the TRX files. The test host may have crashed."
           }
 
-      - name: Publish self-contained win-x64 portable folder
-        run: dotnet publish src/LaptopCare.Desktop/LaptopCare.Desktop.csproj --configuration Release -r win-x64 --self-contained true -p:DebugType=None -p:DebugSymbols=false -o artifacts/portable
+      - name: Restore self-contained win-x64 dependencies
+        run: dotnet restore src/LaptopCare.Desktop/LaptopCare.Desktop.csproj --runtime win-x64 -p:SelfContained=true --force
 
-      - name: Create portable package with manifest and checksums
+      - name: Publish self-contained win-x64 portable folder
+        run: dotnet publish src/LaptopCare.Desktop/LaptopCare.Desktop.csproj --configuration Release -r win-x64 --self-contained true --no-restore -p:DebugType=None -p:DebugSymbols=false -o artifacts/portable
+
+      - name: Create portable package with manifest, SBOM and checksums
         shell: pwsh
         run: |
           $sdk = (& dotnet --version).Trim()
           $version = (& dotnet msbuild src/LaptopCare.Desktop/LaptopCare.Desktop.csproj -getProperty:Version).Trim()
           $nugetPackages = ((& dotnet nuget locals global-packages --list) -replace '^global-packages:\s*', '').Trim()
           $tool = "tools/LaptopCare.PackageTool/LaptopCare.PackageTool.csproj"
-          & dotnet run --project $tool --configuration Release --no-build -- package `
+          $output = & dotnet run --project $tool --configuration Release --no-build -- package `
             --publish-dir "artifacts/portable" `
             --repo-root "." `
             --output-dir "artifacts" `
             --stage-dir "artifacts/portable-package" `
             --nuget-packages "$nugetPackages" `
+            --assets-file "src/LaptopCare.Desktop/obj/project.assets.json" `
             --version "$version" `
             --commit "$env:GITHUB_SHA" `
             --rid "win-x64" `
             --configuration "Release" `
-            --sdk-version "$sdk"
-          if ($LASTEXITCODE -ne 0) { throw "Portable package creation failed." }
+            --sdk-version "$sdk" 2>&1 | Out-String
+          Write-Output $output
+          if ($LASTEXITCODE -ne 0) {
+            try {
+              $assets = Get-Content -Raw "src/LaptopCare.Desktop/obj/project.assets.json" | ConvertFrom-Json
+              $diag = @("SDK: $sdk")
+              foreach ($fw in $assets.project.frameworks.PSObject.Properties) {
+                $downloads = @($fw.Value.downloadDependencies | ForEach-Object { "$($_.name)=$($_.version)" }) -join ','
+                $diag += "Framework $($fw.Name) downloads: $downloads"
+              }
+              $libraries = @($assets.libraries.PSObject.Properties.Name | Where-Object { $_ -match 'Host|Runtime\.win-x64' }) -join ','
+              $diag += "Libraries: $libraries"
+              $dirs = @(Get-ChildItem -LiteralPath $nugetPackages -Directory | Where-Object { $_.Name -match 'netcore\.app\.host|netcore\.app\.runtime\.win|windowsdesktop\.app\.runtime' } | ForEach-Object { $_.Name + ':' + ((@(Get-ChildItem -LiteralPath $_.FullName -Directory) | ForEach-Object { $_.Name }) -join '|') })
+              $diag += "NuGet packages: $($dirs -join ';')"
+              $output += "`n" + ($diag -join "`n")
+            } catch {
+              $output += "`nDiagnostics failed: $($_.Exception.Message)"
+            }
+            $escaped = $output.Trim().Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            if ($escaped.Length -gt 32000) { $escaped = $escaped.Substring(0, 32000) }
+            Write-Output "::error title=Portable package creation failed::$escaped"
+            throw "Portable package creation failed."
+          }
 
-      - name: Verify portable package from fresh extraction
+      - name: Verify portable package and SBOM from fresh extraction
         shell: pwsh
         run: |
           $tool = "tools/LaptopCare.PackageTool/LaptopCare.PackageTool.csproj"

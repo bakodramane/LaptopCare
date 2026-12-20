@@ -44,8 +44,9 @@ Bundled runtime and security updates
 ------------------------------------
 This self-contained build includes the .NET 10 runtime and Windows Desktop
 runtime. Those runtime files do not update themselves. To receive .NET
-runtime security updates, use a package rebuilt with an updated runtime.
-LaptopCare has no auto-updater.
+runtime security updates, use a package rebuilt with an updated runtime,
+SBOM and checksums. LaptopCare has no auto-updater; the included SBOM
+describes only this build.
 
 Checksums
 ---------
@@ -56,8 +57,8 @@ Compare the result with the hash in LaptopCare-win-x64-portable.zip.sha256.
 LaptopCare-win-x64-setup.exe.sha256 is the equivalent separate checksum for
 the installer executable.
 
-SHA256SUMS.txt lists SHA-256 hashes for every payload file and for the packaged
-README, licence and notices. It excludes package-manifest.json and
+SHA256SUMS.txt lists SHA-256 hashes for every payload file, the packaged
+README, licence, notices and SBOM. It excludes package-manifest.json and
 SHA256SUMS.txt themselves so these metadata files do not depend on their own
 hashes. The ZIP sidecar hash covers the complete ZIP, including those metadata
 files.
@@ -81,7 +82,13 @@ Package contents
 - THIRD-PARTY-NOTICES.txt (supplied .NET runtime licence and notice texts)
 - PORTABLE-README.txt (this file)
 - package-manifest.json (version, source commit, RID, configuration and SDK)
-- SHA256SUMS.txt (payload checksums)
+- LaptopCare-win-x64.cdx.json (CycloneDX 1.6 JSON SBOM inventory)
+- SHA256SUMS.txt (payload, documentation, notice and SBOM checksums)
+
+The SBOM is an inventory derived from build and restored package metadata. It
+is not a vulnerability assessment, security certification, legal audit or
+proof of publisher identity. Individual native files inside the runtime
+packages are not separately listed or independently audited.
 
 An installed copy also contains the Inno Setup uninstaller files unins000.exe
 and unins000.dat. Those two files are permitted only by installed-payload

@@ -9,7 +9,8 @@ The CI Windows job and a local Windows or Linux checkout use the same commands u
 ```powershell
 dotnet restore
 dotnet build --configuration Release --no-restore
-dotnet publish src/LaptopCare.Desktop/LaptopCare.Desktop.csproj -c Release -r win-x64 --self-contained true -p:DebugType=None -p:DebugSymbols=false -o artifacts/portable
+dotnet restore src/LaptopCare.Desktop/LaptopCare.Desktop.csproj --runtime win-x64 -p:SelfContained=true --force
+dotnet publish src/LaptopCare.Desktop/LaptopCare.Desktop.csproj -c Release -r win-x64 --self-contained true --no-restore -p:DebugType=None -p:DebugSymbols=false -o artifacts/portable
 
 $sdk = (dotnet --version).Trim()
 $version = (dotnet msbuild src/LaptopCare.Desktop/LaptopCare.Desktop.csproj -getProperty:Version).Trim()
@@ -22,6 +23,7 @@ dotnet run --project tools/LaptopCare.PackageTool/LaptopCare.PackageTool.csproj 
   --output-dir "artifacts" `
   --stage-dir "artifacts/portable-package" `
   --nuget-packages "$nugetPackages" `
+  --assets-file "src/LaptopCare.Desktop/obj/project.assets.json" `
   --version "$version" `
   --commit "$commit" `
   --rid "win-x64" `
@@ -33,7 +35,7 @@ dotnet run --project tools/LaptopCare.PackageTool/LaptopCare.PackageTool.csproj 
   --checksum-file "artifacts/LaptopCare-win-x64-portable.zip.sha256"
 ```
 
-The `package` command builds `artifacts/portable-package`, writes the metadata files, verifies the staged directory, creates the ZIP and verifies the ZIP from a fresh temporary extraction. The CI workflow then runs `verify-zip` again as a separate step before uploading the portable artefact.
+The `package` command builds `artifacts/portable-package`, writes the metadata files including the CycloneDX 1.6 JSON SBOM, verifies the staged directory, creates the ZIP and verifies the ZIP from a fresh temporary extraction. The CI workflow then runs `verify-zip` again as a separate step before uploading the portable artefact. `--assets-file` supplies the RID-specific restored dependency metadata produced by `dotnet restore ... --runtime win-x64 -p:SelfContained=true --force`, which must run before publishing and packaging; a plain restore omits the runtime and host packs. See [SBOM.md](SBOM.md) for the SBOM scope, sources, components and limits.
 
 The per-user installer is built on Windows from the already verified `artifacts/portable-package` directory. It does not run `dotnet publish` again and does not add or rebuild application binaries:
 
@@ -90,7 +92,8 @@ Updating Inno Setup is a deliberate build-tool change. Update the URL, version, 
 | `startup-idle-results.json` | `artifacts/performance/` and CI artefact `laptopcare-performance-measurements` | Machine-readable startup and idle measurement result (individual samples, summary statistics, runner resources, methodology and informational target comparisons) |
 | `startup-idle-summary.txt` | `artifacts/performance/` and CI artefact `laptopcare-performance-measurements` | Concise human-readable summary of the startup and idle measurement result |
 | `package-manifest.json` | Inside the ZIP and the installation | Machine-readable build provenance |
-| `SHA256SUMS.txt` | Inside the ZIP and the installation | Per-file SHA-256 checksums of the package payload and packaged documentation/licence files |
+| `LaptopCare-win-x64.cdx.json` | Inside the ZIP and the installation | CycloneDX 1.6 JSON software bill of materials for the shipped payload |
+| `SHA256SUMS.txt` | Inside the ZIP and the installation | Per-file SHA-256 checksums of the package payload, SBOM and packaged documentation/licence files |
 
 The CI artefact retention is 14 days. These are development build artefacts, not a release.
 
@@ -104,6 +107,7 @@ The ZIP root and the installed application directory contain:
 - `THIRD-PARTY-NOTICES.txt`, containing the supplied licence and notice texts for the bundled .NET runtime.
 - `PORTABLE-README.txt`, a concise user-facing guide for extracting, running, installing, uninstalling and verifying the package, and for the unsigned build and bundled runtime updates.
 - `package-manifest.json`, the build provenance manifest.
+- `LaptopCare-win-x64.cdx.json`, the CycloneDX 1.6 JSON SBOM for the shipped payload.
 - `SHA256SUMS.txt`, the per-file SHA-256 list.
 
 The installed directory additionally contains the Inno Setup uninstaller files `unins000.exe` and `unins000.dat`. Those two exact names are accepted only by installed-payload verification and are not part of the portable ZIP or its allowlist.
@@ -114,7 +118,7 @@ The payload policy is a filename allowlist, applied identically during packaging
 - Root-level executable files: only `LaptopCare.exe` and `createdump.exe` (the runtime crash-dump helper) in the package; installed-payload verification also accepts only `unins000.exe`, and requires both `unins000.exe` and `unins000.dat`. Other executable names are rejected.
 - French resources: only the explicit `fr/*.resources.dll` names in `AllowedFrenchResourceFiles` in `tools/LaptopCare.PackageTool/PortablePackage.cs` (the bundled WPF resources and `fr/LaptopCare.Core.resources.dll`). Other `fr` resource names are rejected.
 - Root-level `.dll` files: allowed for the self-contained .NET runtime and LaptopCare application assemblies. This is an extension allowance, not a content scan or a check against `LaptopCare.deps.json`; a stray or renamed `.dll` in the publish output would be accepted if listed in `SHA256SUMS.txt`, and an unlisted `.dll` fails checksum coverage.
-- Named metadata files: `LICENSE.txt`, `THIRD-PARTY-NOTICES.txt`, `PORTABLE-README.txt`, `package-manifest.json` and `SHA256SUMS.txt`. Package verification skips the allowlist for these exact names because they are required package metadata; a publish-output file with one of those names is rejected because it is not an allowed published file.
+- Named metadata files: `LICENSE.txt`, `THIRD-PARTY-NOTICES.txt`, `PORTABLE-README.txt`, `package-manifest.json`, `LaptopCare-win-x64.cdx.json` and `SHA256SUMS.txt`. Package verification skips the allowlist for these exact names because they are required package metadata; a publish-output file with one of those names is rejected because it is not an allowed published file.
 
 Debug symbols are not published (`DebugType=None`, `DebugSymbols=false`). Hidden files or directories, nested directories other than the listed `fr` resources, debug symbols (`.pdb`), source and project files, solution files, test results (`.trx`), logs, caches, archives, NuGet packages, local `settings.json` and `activity.json` and other files outside the policy are rejected. Packaging fails if a publish file is not permitted, any required payload file or notice is missing, or checksum or metadata verification fails. This policy limits accidental packaging of unexpected publish files. It is not a secret scanner or a malware scanner and cannot prove that an allowed file contains no sensitive or unwanted content.
 
@@ -132,9 +136,9 @@ When an intentional application or runtime change adds or removes a published JS
 - **No automatic launch**: there is no `[Run]` entry. The installer never starts LaptopCare during interactive, unattended or CI installation; users start it from the Start-menu shortcut.
 - **Running application**: the app creates the named mutex `LaptopCare.AppMutex` in `App.xaml.cs` while it is open. `AppMutex=LaptopCare.AppMutex` in the installer makes both Setup and Uninstall stop and ask the user to close LaptopCare instead of replacing or deleting files in use. `CloseApplications=no` and `RestartApplications=no` prevent Restart Manager from closing or restarting the application automatically. In unattended mode the prompt is suppressed and the operation exits with a non-zero code without changing installed files.
 - **Uninstall ownership**: the uninstaller removes only installer-owned files in the installation directory, the Start-menu shortcut and the current-user uninstall entry. There is no `[UninstallDelete]` entry and no user-data deletion. LaptopCare settings and history stay under `%LOCALAPPDATA%\LaptopCare`; exported reports are saved where the user chose them. Both are outside the installation directory and are preserved by default. If a user manually places unrelated files inside the installation directory, LaptopCare does not claim to know their ownership; the uninstaller does not add wildcard deletion rules.
-- **Packaged explanations**: the staged payload includes `LICENSE.txt`, `THIRD-PARTY-NOTICES.txt`, `package-manifest.json`, `SHA256SUMS.txt` and `PORTABLE-README.txt`, which explain the unsigned development build, integrity-only checksums and bundled runtime responsibility.
+- **Packaged explanations**: the staged payload includes `LICENSE.txt`, `THIRD-PARTY-NOTICES.txt`, `package-manifest.json`, `LaptopCare-win-x64.cdx.json`, `SHA256SUMS.txt` and `PORTABLE-README.txt`, which explain the unsigned development build, integrity-only checksums, SBOM scope and bundled runtime responsibility.
 
-Installed-payload verification (`verify-installed`) applies the same package allowlist, required files, metadata, manifest and per-file checksum checks as the portable package, with the two exact Inno uninstaller files allowed and required. It rejects missing uninstaller files, tampered payload files and any other extra file.
+Installed-payload verification (`verify-installed`) applies the same package allowlist, required files, metadata, manifest, SBOM and per-file checksum checks as the portable package, with the two exact Inno uninstaller files allowed and required. It rejects missing uninstaller files, tampered payload files, tampered or missing SBOM content and any other extra file.
 
 ## Install, upgrade and uninstall commands
 
@@ -185,20 +189,25 @@ For a custom installation directory, run `unins000.exe` from that directory. Set
 | `signingStatus` | `unsigned` |
 | `buildKind` | `development-portable` |
 
-The installer embeds the same verified staged files, including this manifest, so the installed copy records the same source commit, version, runtime versions and unsigned status. `buildKind` remains `development-portable` because the manifest describes the staged portable payload; the installer is a per-user wrapper built from that payload. Verification checks the manifest schema and confirms the runtime versions match `LaptopCare.runtimeconfig.json`. Packaging writes no absolute workspace or publish paths to the manifest or packaged README.
+The installer embeds the same verified staged files, including this manifest and the SBOM, so the installed copy records the same source commit, version, runtime versions, unsigned status and SBOM as the portable payload. `buildKind` remains `development-portable` because the manifest describes the staged portable payload; the installer is a per-user wrapper built from that payload. Verification checks the manifest schema and confirms the runtime versions match `LaptopCare.runtimeconfig.json`. Packaging writes no absolute workspace or publish paths to the manifest, SBOM or packaged README.
+
+## Software bill of materials (SBOM)
+
+The package and installer contain `LaptopCare-win-x64.cdx.json`, a CycloneDX 1.6 JSON SBOM generated from `LaptopCare.deps.json`, `LaptopCare.runtimeconfig.json`, `project.assets.json`, restored NuGet `.nuspec`/`.nupkg.sha512` metadata and the staged payload. It lists the LaptopCare application and project libraries and the bundled `Microsoft.NETCore.App.Runtime.win-x64` and `Microsoft.WindowsDesktop.App.Runtime.win-x64` packages. Test libraries and build tools (including the SDK apphost template and Inno Setup) are excluded; apphost template provenance is documented in [SBOM.md](SBOM.md). The SBOM records the source commit, version, RID, configuration, SDK, dependency relationships, supported NuGet purls, hashes, licence/supplier information only from authoritative metadata and explicit unknown markers. It is an inventory only: it is not a vulnerability assessment, security certification, legal audit, code signing or proof of publisher identity. Full rules, metadata sources, gaps and runtime-update responsibility are in [SBOM.md](SBOM.md).
 
 ## Checksums and circular dependencies
 
-`SHA256SUMS.txt` lists lowercase SHA-256 hashes for every package file except `SHA256SUMS.txt` and `package-manifest.json`. Those two metadata files are excluded so the manifest and checksum list do not depend on their own hashes. The separate ZIP sidecar `LaptopCare-win-x64-portable.zip.sha256` covers the complete ZIP, including those metadata files. The separate installer sidecar `LaptopCare-win-x64-setup.exe.sha256` covers the complete installer executable.
+`SHA256SUMS.txt` lists lowercase SHA-256 hashes for every package file except `SHA256SUMS.txt` and `package-manifest.json`. Those two files are excluded so the manifest and checksum list do not depend on their own hashes. The SBOM is written after the manifest and before `SHA256SUMS.txt`, so it is listed in `SHA256SUMS.txt`; its `laptopcare:payloadDigest` covers every shipped file except the SBOM, `SHA256SUMS.txt`, `unins000.exe` and `unins000.dat`. This avoids a circular hash: the SBOM does not hash itself or the checksum list, and the checksum list covers the SBOM. The separate ZIP sidecar `LaptopCare-win-x64-portable.zip.sha256` covers the complete ZIP, including the manifest, SBOM and checksum list. The separate installer sidecar `LaptopCare-win-x64-setup.exe.sha256` covers the complete installer executable.
 
 Verification from a fresh extraction or installed directory checks:
 
 - the sidecar hash and file name for the ZIP or installer (`verify-zip`, `verify-installer`);
-- the presence of the required executable, runtime files, French resources, licence, notices, README, manifest and checksum file;
+- the presence of the required executable, runtime files, French resources, licence, notices, README, manifest, SBOM and checksum file;
 - that every package file matches the explicit allowlist (JSON, executable, French resource and root `.dll` rules) and no forbidden or unexpected file is present, except the two required Inno uninstaller files in installed-payload verification;
 - the manifest fields and runtime versions;
 - that the checksum list contains no duplicates, missing files or unlisted payload files;
-- that every listed payload file matches its SHA-256 hash.
+- that every listed payload file, including the SBOM, matches its SHA-256 hash;
+- the SBOM format, component set, identifiers, dependency relationships, hashes, source commit/version/RID and payload digest against the manifest, dependency metadata and actual files.
 
 The packaging tool uses the standard .NET SHA-256 implementation and ZIP extraction. On Windows, users can also verify the ZIP or installer with `Get-FileHash .\LaptopCare-win-x64-portable.zip -Algorithm SHA256` or `Get-FileHash .\LaptopCare-win-x64-setup.exe -Algorithm SHA256` and verify extracted files with the PowerShell loop or `sha256sum -c SHA256SUMS.txt` commands in `PORTABLE-README.txt`.
 
@@ -211,7 +220,7 @@ The LaptopCare application projects have no NuGet runtime dependencies; xUnit an
 - `Microsoft.NETCore.App.Runtime.win-x64`: `LICENSE.TXT` and `THIRD-PARTY-NOTICES.TXT`;
 - `Microsoft.WindowsDesktop.App.Runtime.win-x64`: `LICENSE`.
 
-Packaging fails if a supplied notice file is missing. The texts are copied verbatim with a short factual header that identifies the bundled runtime versions and states that the file is not a complete legal audit of every bundled binary. No licence or notice text is invented. Inno Setup is a build tool and is not included in the installer or installed directory. This increment does not produce a full legal audit of every transitive component or a complete SBOM; those remain distribution limitations.
+Packaging fails if a supplied notice file is missing. The texts are copied verbatim with a short factual header that identifies the bundled runtime versions and states that the file is not a complete legal audit of every bundled binary. No licence or notice text is invented. Inno Setup is a build tool and is not included in the installer or installed directory. The SBOM lists the distributed components above with metadata-derived licence expressions and hashes, but it does not enumerate or audit every native binary inside the runtime packages and is not a full legal audit; see [SBOM.md](SBOM.md).
 
 ## Signing status
 
@@ -219,11 +228,11 @@ The portable package and the installer are **unsigned development builds**. No c
 
 ## Runtime security updates
 
-This is a self-contained build: it bundles .NET and therefore does not use a machine-wide .NET installation that Windows Update or a service can patch separately. The bundled runtime files do not update themselves. To receive .NET runtime security updates, users must obtain a package rebuilt with an updated .NET runtime. LaptopCare has no auto-updater. This responsibility is stated in `PORTABLE-README.txt` and in the README.
+This is a self-contained build: it bundles .NET and therefore does not use a machine-wide .NET installation that Windows Update or a service can patch separately. The bundled runtime files do not update themselves. To receive .NET runtime security updates, users must obtain a package rebuilt with an updated .NET runtime, new SBOM and new checksums. LaptopCare has no auto-updater, and an installed SBOM describes only the payload it was built with. This responsibility is stated in `PORTABLE-README.txt` and in the README.
 
 ## Automated Windows CI checks
 
-The Windows CI job runs the portable publish, package and fresh-extraction `verify-zip`, then builds the installer from the verified `artifacts/portable-package` stage and checks the installer checksum. `packaging/test-installer.ps1` then runs in PowerShell 7 with isolated test locations and checks exit codes and resulting state:
+The Windows CI job runs the portable publish, package and fresh-extraction `verify-zip` (which verifies the SBOM and its checksum), then builds the installer from the verified `artifacts/portable-package` stage and checks the installer checksum. `packaging/test-installer.ps1` then runs in PowerShell 7 with isolated test locations and checks exit codes and resulting state; each `verify-installed` call verifies the installed SBOM as well:
 
 - records the runner account name, whether the current token has the Administrator role, whether the session is interactive, and the installer hash;
 - creates synthetic `%LOCALAPPDATA%\LaptopCare\settings.json`, `activity.json` and an exported report file, and requires that no real LaptopCare data directory existed before the test;
@@ -261,6 +270,10 @@ The harness measures startup time from process launch to the opt-in usable Home 
 Observed Windows CI run `50552522199` (run #135) on `a22daab08d4b26407b133296052e35f4ebf89eaa` passed both jobs and step 18: 3/3 samples on `Microsoft Windows 10.0.26100`, 4 logical processors, 17,174,360,064 bytes total memory, 11,761,872,896 bytes available at start, temporary standard account, startup median 659.754 ms (first 1,295.625 ms; repeats 629.027 and 659.754 ms), settled private memory median 36.68 MiB and average idle CPU 0%. Run #134 (`fcca2aa`) recorded first startup 1,620.849 ms and repeat median 569.150 ms on the same runner image. These observations do not satisfy the documented 8 GB/32 GB target configurations and do not replace clean-VM, interactive or manual checks.
 
 ## Local validation
+
+For the SBOM increment (Linux, .NET SDK 10.0.405; Windows CI run `50623577507` on code head `362560876a7cd4423af1841c08d103e5e53efd72` passed on both jobs): Release build passed with 0 warnings and 0 errors; portable tests passed **373 passed, 0 failed, 0 skipped**. RID-specific restore, publish, package, fresh-extraction `verify-zip`, installed-layout `verify-installed` and `verify-dir` passed with **263 payload files and 265 total files**, and the installer and installed-payload stages verified the same SBOM. Local ZIP SHA-256 `674e6d0823110b0e71891431fe4b6800615fc5075177be5add76221ddf4d93a1` (not a CI artefact). See [SBOM.md](SBOM.md) for details.
+
+The earlier installer-increment local record follows:
 
 On Linux with .NET SDK 10.0.405:
 
