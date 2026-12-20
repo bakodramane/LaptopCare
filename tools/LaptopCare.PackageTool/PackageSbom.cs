@@ -1079,7 +1079,9 @@ internal static partial class PackageSbom
     {
         if (!dependencies.TryGetValue(packageId, out var version))
         {
-            throw new PackageException($"project.assets.json does not list the restored package {packageId}.");
+            throw new PackageException(
+                $"project.assets.json does not list the restored package {packageId}. " +
+                "Run a RID-specific restore (for example dotnet restore ... --runtime win-x64) before packaging.");
         }
 
         return version;

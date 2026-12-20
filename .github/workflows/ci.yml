@@ -85,8 +85,11 @@ jobs:
             Write-Output "::error title=Test failure without results::A test step failed but no failed test was found in the TRX files. The test host may have crashed."
           }
 
+      - name: Restore self-contained win-x64 dependencies
+        run: dotnet restore src/LaptopCare.Desktop/LaptopCare.Desktop.csproj --runtime win-x64
+
       - name: Publish self-contained win-x64 portable folder
-        run: dotnet publish src/LaptopCare.Desktop/LaptopCare.Desktop.csproj --configuration Release -r win-x64 --self-contained true -p:DebugType=None -p:DebugSymbols=false -o artifacts/portable
+        run: dotnet publish src/LaptopCare.Desktop/LaptopCare.Desktop.csproj --configuration Release -r win-x64 --self-contained true --no-restore -p:DebugType=None -p:DebugSymbols=false -o artifacts/portable
 
       - name: Create portable package with manifest, SBOM and checksums
         shell: pwsh
