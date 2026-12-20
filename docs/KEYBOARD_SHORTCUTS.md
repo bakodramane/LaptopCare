@@ -15,7 +15,7 @@ The same help is shown in English and French in the **Keyboard shortcuts** card 
 
 ## Scope and safety rules
 
-- Shortcuts are registered as normal WPF `KeyBinding` entries on `MainWindow`. There are no global hooks, background hotkeys, low-level keyboard hooks, raw input handling or elevated input handling.
+- Shortcuts are registered as normal WPF `KeyBinding` entries on `MainWindow`. `Ctrl+Page Up` and `Ctrl+Page Down` are also handled in `MainWindow`'s `PreviewKeyDown` phase because a focused `ListBox` (including the navigation rail) handles Page keys for its own selection before the window bindings run. There are no global hooks, background hotkeys, low-level keyboard hooks, raw input handling or elevated input handling.
 - `Ctrl+Page Down` and `Ctrl+Page Up` only change `MainViewModel.SelectedPage`. They do not start work on the newly selected page.
 - `F6` moves keyboard focus only. It does not change the selected page, activate a button or alter data.
 - `Esc` calls the existing cancellation command through `PageViewModel.ActiveCancellationCommand`:
@@ -59,11 +59,12 @@ The same help is shown in English and French in the **Keyboard shortcuts** card 
 - `Esc` targets the active read-only operation on the currently selected page. If the user navigates away while a folder scan or other operation continues, `Esc` on the new page does not cancel the hidden operation; the user can return to that page and use its Cancel control.
 - `F6` focuses the first focusable control in the current page content, not a specific section. Users can continue with `Tab` or arrow keys.
 - Shortcut help is text in the Activity and settings page; there is no separate shortcut dialog or overlay.
-- Automated WPF tests verify registered bindings, command routing, disabled commands, text-focus preservation, active cancellation and language switching in the test host. They do not simulate physical French AZERTY hardware, high-contrast themes, display scaling or interactive screen-reader output; those remain manual checks.
+- Automated WPF tests verify registered bindings, command routing, disabled commands, text-focus preservation, active cancellation and language switching in the test host. Windows UI tests also inject real Windows keyboard input through `SendInput` into the real `MainWindow` with fake services and synthetic data: initial navigation focus, F6, `Ctrl+Page Down`/`Ctrl+Page Up` wrap from the navigation rail and from page content, focus restoration on page change, Tab order, Space activation, non-null system focus styles, Escape cancellation on each page and idle Escape. They do not simulate physical French AZERTY hardware, high-contrast themes, display scaling, interactive screen-reader output or native Save/confirmation dialogs; those remain manual checks.
 
 ## Validation
 
-- Release build on Linux: succeeded with 0 warnings and 0 errors.
-- Portable tests on Linux: 245 passed, 0 failed, 0 skipped.
-- Windows CI run `50481747510` on code head `8d73eb73563fe1bc4d182df39a5c0ba720b5e840`: **passed** on Linux and Windows, including the new WPF shortcut assertions in `SmokeTests`, portable tests, Windows adapter/fixture tests, self-contained publish and ZIP upload. Details are in `docs/STATUS.md`.
-- Manual checks 75–79 in [MANUAL_CHECKS.md](MANUAL_CHECKS.md) remain **blocked/unrun** because no interactive Windows desktop, VM or French AZERTY hardware was available.
+- Local environment: Linux workspace, .NET SDK 10.0.405. No interactive Windows desktop, VM, physical AZERTY keyboard, high-contrast theme or screen reader was available locally.
+- Local Release build: succeeded with 0 warnings and 0 errors.
+- Local portable tests: 373 passed, 0 failed, 0 skipped.
+- Windows CI run `50646844708` on code and test head `a6f971c5353fb451b6bab3a33703d2175dbd75a1`: **passed** on the Linux and Windows jobs. The Windows job (`156279268059`) passed the existing Windows adapter/fixture tests, `SmokeTests` and the new `KeyboardAccessibilityTests` (3 facts, using real `SendInput` key input with fake services and synthetic data), then completed the preserved portable package, SBOM, installer, temporary standard-account installer and performance measurement steps. The Linux job (`156279267773`) passed the Release build and portable tests. Details are in `docs/STATUS.md`.
+- Manual checks 75–79 in [MANUAL_CHECKS.md](MANUAL_CHECKS.md) remain **blocked/unrun** because no interactive Windows desktop, VM, physical French AZERTY keyboard, high-contrast theme or screen reader was available. Automated key injection in a fake-service WPF host is not a substitute for those manual checks; native Save/confirmation dialogs and focus restoration there were not automated.
