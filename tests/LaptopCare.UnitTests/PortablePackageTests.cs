@@ -103,7 +103,6 @@ public sealed class PortablePackageTests
                     "LaptopCare.Application",
                     "LaptopCare.Core",
                     "LaptopCare.Windows",
-                    "Microsoft.NETCore.App.Host.win-x64",
                     "Microsoft.NETCore.App.Runtime.win-x64",
                     "Microsoft.WindowsDesktop.App.Runtime.win-x64",
                 ],
@@ -133,22 +132,16 @@ public sealed class PortablePackageTests
             Assert.Equal("pkg:nuget/Microsoft.WindowsDesktop.App.Runtime.win-x64@10.0.16", desktop.GetProperty("purl").GetString());
             Assert.Equal("4", ReadSbomProperties(desktop)["laptopcare:dependencyAssetCount"]);
 
-            var host = components.Single(component => component.GetProperty("name").GetString() == "Microsoft.NETCore.App.Host.win-x64");
-            Assert.Equal("library", host.GetProperty("type").GetString());
-            Assert.Equal("pkg:nuget/Microsoft.NETCore.App.Host.win-x64@10.0.16", host.GetProperty("purl").GetString());
-            Assert.Equal("apphost-template", ReadSbomProperties(host)["laptopcare:role"]);
-
             var dependencies = root.GetProperty("dependencies").EnumerateArray()
                 .ToDictionary(entry => entry.GetProperty("ref").GetString()!, entry => entry.GetProperty("dependsOn").EnumerateArray().Select(item => item.GetString()!).ToHashSet());
             Assert.Equal(names.Append("LaptopCare").OrderBy(name => name, StringComparer.Ordinal), dependencies.Keys.OrderBy(name => name, StringComparer.Ordinal));
             Assert.Equal(
-                ["LaptopCare.Application", "LaptopCare.Core", "LaptopCare.Windows", "Microsoft.NETCore.App.Host.win-x64", "Microsoft.NETCore.App.Runtime.win-x64", "Microsoft.WindowsDesktop.App.Runtime.win-x64"],
+                ["LaptopCare.Application", "LaptopCare.Core", "LaptopCare.Windows", "Microsoft.NETCore.App.Runtime.win-x64", "Microsoft.WindowsDesktop.App.Runtime.win-x64"],
                 dependencies["LaptopCare"].OrderBy(name => name, StringComparer.Ordinal));
             Assert.Equal(["LaptopCare.Core"], dependencies["LaptopCare.Application"]);
             Assert.Empty(dependencies["LaptopCare.Core"]);
             Assert.Equal(["LaptopCare.Application"], dependencies["LaptopCare.Windows"]);
             Assert.Empty(dependencies["Microsoft.NETCore.App.Runtime.win-x64"]);
-            Assert.Empty(dependencies["Microsoft.NETCore.App.Host.win-x64"]);
         }
 
         using var archive = ZipFile.OpenRead(result.ZipPath);
@@ -174,6 +167,7 @@ public sealed class PortablePackageTests
             "Microsoft.NET.Test.Sdk",
             "Microsoft.AspNetCore.App.Runtime.win-x64",
             "Microsoft.WindowsDesktop.App.Ref",
+            "Microsoft.NETCore.App.Host.win-x64",
             "Inno",
             "LaptopCare.UnitTests",
             "LaptopCare.WindowsTests",

@@ -10,7 +10,6 @@ namespace LaptopCare.PackageTool;
 /// <summary>Writes and verifies the CycloneDX 1.6 JSON software bill of materials.</summary>
 internal static partial class PackageSbom
 {
-    private const string HostPackageBaseId = "Microsoft.NETCore.App.Host";
     private const string SupplierStatusProperty = "laptopcare:supplierStatus";
     private const string LicenseStatusProperty = "laptopcare:licenseStatus";
     private const string PayloadDigestScope =
@@ -63,8 +62,7 @@ internal static partial class PackageSbom
             var package = LoadRestoredPackage(
                 request.NuGetPackagesDirectory,
                 runtimePack.Name,
-                runtimePack.Version,
-                requireHostTemplate: false);
+                runtimePack.Version);
             var assetDigest = ComputeAssetSetDigest(root, runtimePack.AllAssets);
             packageComponents.Add(new SbomPackageComponent(
                 package,
@@ -73,20 +71,6 @@ internal static partial class PackageSbom
                 runtimePack.AllAssets.Count,
                 assetDigest));
         }
-
-        var hostPackageId = $"{HostPackageBaseId}.{request.TargetRid}";
-        var hostVersion = GetDownloadDependencyVersion(downloadDependencies, hostPackageId);
-        var hostPackage = LoadRestoredPackage(
-            request.NuGetPackagesDirectory,
-            hostPackageId,
-            hostVersion,
-            requireHostTemplate: true);
-        packageComponents.Add(new SbomPackageComponent(
-            hostPackage,
-            "library",
-            "apphost-template",
-            0,
-            null));
 
         var projectComponents = dependencies.Projects
             .Where(project => !string.Equals(project.Name, PortablePackage.ApplicationName, StringComparison.Ordinal))
@@ -181,7 +165,7 @@ internal static partial class PackageSbom
         writer.WriteEndArray();
 
         writer.WriteStartArray("dependencies");
-        WriteDependencyEntry(writer, PortablePackage.ApplicationName, GetRootDependencies(dependencies, hostPackageId));
+        WriteDependencyEntry(writer, PortablePackage.ApplicationName, GetRootDependencies(dependencies));
         foreach (var project in projectComponents)
         {
             WriteDependencyEntry(writer, project.Name, MapDependencies(dependencies, project.Dependencies));
@@ -192,7 +176,6 @@ internal static partial class PackageSbom
             WriteDependencyEntry(writer, runtimePack.Name, MapDependencies(dependencies, runtimePack.Dependencies));
         }
 
-        WriteDependencyEntry(writer, hostPackageId, []);
         writer.WriteEndArray();
 
         writer.WriteEndObject();
@@ -291,7 +274,6 @@ internal static partial class PackageSbom
             var managedAssemblySha256 = ComputeFileSha256(Path.Combine(root, rootRuntimeAsset.Replace('/', Path.DirectorySeparatorChar)));
             RequireProperty(rootProperties, "laptopcare:managedAssemblySha256", managedAssemblySha256, "SBOM metadata component");
 
-            var hostPackageId = $"{HostPackageBaseId}.{manifest.TargetRid}";
             var expectedProjects = dependencies.Projects
                 .Where(project => !string.Equals(project.Name, PortablePackage.ApplicationName, StringComparison.Ordinal))
                 .OrderBy(project => project.Name, StringComparer.Ordinal)
@@ -301,11 +283,10 @@ internal static partial class PackageSbom
                 rootElement,
                 expectedProjects,
                 expectedRuntimePacks,
-                hostPackageId,
                 root,
                 licenseExpression);
 
-            ValidateDependencies(rootElement, dependencies, expectedProjects, expectedRuntimePacks, hostPackageId);
+            ValidateDependencies(rootElement, dependencies, expectedProjects, expectedRuntimePacks);
         }
     }
 
@@ -313,7 +294,6 @@ internal static partial class PackageSbom
         JsonElement rootElement,
         IReadOnlyList<DependencyComponent> expectedProjects,
         IReadOnlyList<DependencyComponent> expectedRuntimePacks,
-        string hostPackageId,
         string root,
         string? licenseExpression)
     {
@@ -347,7 +327,6 @@ internal static partial class PackageSbom
 
         var expectedNames = expectedProjects.Select(item => item.Name)
             .Concat(expectedRuntimePacks.Select(item => item.Name))
-            .Append(hostPackageId)
             .OrderBy(name => name, StringComparer.Ordinal)
             .ToList();
         var actualNames = components.Keys.OrderBy(name => name, StringComparer.Ordinal).ToList();
@@ -397,15 +376,6 @@ internal static partial class PackageSbom
             ValidateSupplierAndLicense(component, $"SBOM component {runtimePack.Name}", null);
         }
 
-        var hostComponent = components[hostPackageId];
-        var hostVersion = GetRequiredString(hostComponent, "version", $"SBOM component {hostPackageId}");
-        if (!PortablePackage.IsValidVersion(hostVersion))
-        {
-            throw new PackageException($"SBOM component version is invalid for {hostPackageId}.");
-        }
-
-        ValidateRuntimePackageComponent(hostComponent, hostPackageId, hostVersion, "library", "apphost-template");
-        ValidateSupplierAndLicense(hostComponent, $"SBOM component {hostPackageId}", null);
     }
 
     private static void ValidateRuntimePackageComponent(
@@ -493,12 +463,11 @@ internal static partial class PackageSbom
         JsonElement rootElement,
         DependencyInfo dependencies,
         IReadOnlyList<DependencyComponent> expectedProjects,
-        IReadOnlyList<DependencyComponent> expectedRuntimePacks,
-        string hostPackageId)
+        IReadOnlyList<DependencyComponent> expectedRuntimePacks)
     {
         var expected = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal)
         {
-            [PortablePackage.ApplicationName] = GetRootDependencies(dependencies, hostPackageId)
+            [PortablePackage.ApplicationName] = GetRootDependencies(dependencies)
                 .ToHashSet(StringComparer.Ordinal)
         };
         foreach (var project in expectedProjects)
@@ -510,8 +479,6 @@ internal static partial class PackageSbom
         {
             expected[runtimePack.Name] = MapDependencies(dependencies, runtimePack.Dependencies).ToHashSet(StringComparer.Ordinal);
         }
-
-        expected[hostPackageId] = new HashSet<string>(StringComparer.Ordinal);
 
         var dependenciesElement = GetRequiredArray(rootElement, "dependencies", "SBOM");
         var actual = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
@@ -774,9 +741,8 @@ internal static partial class PackageSbom
         writer.WriteEndObject();
     }
 
-    private static IEnumerable<string> GetRootDependencies(DependencyInfo dependencies, string hostPackageId) =>
+    private static IEnumerable<string> GetRootDependencies(DependencyInfo dependencies) =>
         MapDependencies(dependencies, dependencies.Root.Dependencies)
-            .Append(hostPackageId)
             .Distinct(StringComparer.Ordinal);
 
     private static IEnumerable<string> MapDependencies(
@@ -1090,8 +1056,7 @@ internal static partial class PackageSbom
     private static SbomPackageMetadata LoadRestoredPackage(
         string nugetPackagesDirectory,
         string packageId,
-        string expectedVersion,
-        bool requireHostTemplate)
+        string expectedVersion)
     {
         if (!PackageIdRegex().IsMatch(packageId) || !PortablePackage.IsValidVersion(expectedVersion))
         {
@@ -1120,20 +1085,6 @@ internal static partial class PackageSbom
         }
 
         var packageDirectory = Path.GetDirectoryName(matches[0].NuspecPath)!;
-        if (requireHostTemplate)
-        {
-            var templatePath = Path.Combine(
-                packageDirectory,
-                "runtimes",
-                PortablePackage.ExpectedRid,
-                "native",
-                "apphost.exe");
-            if (!File.Exists(templatePath))
-            {
-                throw new PackageException($"Restored host package {packageId} does not contain the win-x64 apphost template.");
-            }
-        }
-
         var hashFiles = Directory.EnumerateFiles(packageDirectory, "*.nupkg.sha512", SearchOption.TopDirectoryOnly).ToList();
         if (hashFiles.Count != 1)
         {
