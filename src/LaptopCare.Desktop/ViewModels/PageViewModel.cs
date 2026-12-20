@@ -22,6 +22,8 @@ public abstract class PageViewModel : ObservableObject, IDisposable
 
     public string NavTitle => T.Get(NavTitleKey);
 
+    public override string ToString() => NavTitle;
+
     /// <summary>
     /// The existing cancel command for an active read-only operation on this page,
     /// or null when no operation can be cancelled. Shortcuts reuse this command.

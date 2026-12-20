@@ -42,6 +42,7 @@
     </Style>
 
     <Style x:Key="ActionButton" TargetType="Button">
+      <Setter Property="FocusVisualStyle" Value="{DynamicResource {x:Static SystemParameters.FocusVisualStyleKey}}" />
       <Setter Property="MinHeight" Value="32" />
       <Setter Property="MinWidth" Value="120" />
       <Setter Property="Padding" Value="12,4" />

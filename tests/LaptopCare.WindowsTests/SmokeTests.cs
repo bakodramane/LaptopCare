@@ -31,23 +31,7 @@ public sealed class SmokeTests
     [Fact]
     public void MainWindow_ConstructsWithFakeServices_ChecksResources_AndClosesCleanly()
     {
-        Exception? failure = null;
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                RunMainWindowSmoke();
-            }
-            catch (Exception ex)
-            {
-                failure = ex;
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-
-        Assert.True(thread.Join(TimeSpan.FromSeconds(90)), "The STA smoke test timed out.");
-        Assert.Null(failure);
+        WpfUiTestHost.Run(RunMainWindowSmoke, TimeSpan.FromSeconds(90));
     }
 
     private static void RunMainWindowSmoke()

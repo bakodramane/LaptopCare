@@ -8,6 +8,7 @@ on:
       - freebuff/phase6-scan-measurements
       - freebuff/phase6-scan-summary
       - freebuff/phase6-sbom
+      - freebuff/phase6-keyboard-accessibility
   pull_request:
 
 permissions:

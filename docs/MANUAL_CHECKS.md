@@ -6,12 +6,12 @@ These 93 checks need a Windows 11 x64 VM with an interactive desktop. **None of 
 
 | Area | Verified by automated CI | Not verified (manual) |
 |---|---|---|
-| Build and tests | Release build, portable tests, Windows adapter/fixture tests and WPF STA smoke tests on GitHub-hosted Linux and Windows runners | Real desktop rendering, keyboard, screen reader, high contrast and scaling |
+| Build and tests | Release build, portable tests, Windows adapter/fixture tests, WPF STA smoke tests and `KeyboardAccessibilityTests` using real `SendInput` key input with fake services and synthetic data on GitHub-hosted Linux and Windows runners | Real desktop rendering, physical keyboard/AZERTY, native dialogs, screen reader, high contrast and scaling |
 | Portable package | Publish, manifest, checksums, payload allowlist, fresh-extraction `verify-zip` on Windows | Clean-VM extraction, launch without .NET, SmartScreen and unsigned prompts (checks 80–83) |
 | Installer | Build from the verified payload, checksum, admin-runner test (`installer-validation.txt`), separate temporary standard-account stage (`installer-standard-account-validation.txt`) with token/privilege proof and startup/graceful-exit smoke launch | Clean-VM interactive install, upgrade prompt, running-app prompt, UAC/SmartScreen, organisation policy and full GUI (checks 84–88) |
 | Safety and read-only rules | Portable/Windows tests and static payload checks | Real tool launches, Explorer handoff, registry and browser behaviour in the sections below |
 
-Current CI evidence and limitations are in [STATUS.md](STATUS.md) and [PACKAGING.md](PACKAGING.md). The standard-account stage uses a generated local account on a disposable GitHub-hosted runner with an administrative caller. It is not a clean VM, a normal user logon desktop, a UAC or SmartScreen test, or a full GUI test.
+Current CI evidence and limitations are in [STATUS.md](STATUS.md) and [PACKAGING.md](PACKAGING.md). The standard-account stage uses a generated local account on a disposable GitHub-hosted runner with an administrative caller. It is not a clean VM, a normal user logon desktop, a UAC or SmartScreen test, or a full GUI test. The automated Windows keyboard/accessibility checks inject key messages into the real WPF window with isolated fake services and synthetic data; they do not complete manual checks 75–79 or any other item below, and all 93 checks remain unrun.
 
 ## VM setup
 

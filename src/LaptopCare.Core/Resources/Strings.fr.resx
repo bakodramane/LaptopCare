@@ -21,6 +21,7 @@
   <data name="Nav.AppsMemory" xml:space="preserve"><value>Applications et mémoire</value></data>
   <data name="Nav.Browsers" xml:space="preserve"><value>Navigateurs</value></data>
   <data name="Nav.ActivitySettings" xml:space="preserve"><value>Activité et paramètres</value></data>
+  <data name="Nav.NavigationList" xml:space="preserve"><value>Navigation</value></data>
   <data name="Common.Unknown" xml:space="preserve"><value>Inconnu</value></data>
   <data name="Common.Refresh" xml:space="preserve"><value>Analyse rapide</value></data>
   <data name="Common.Cancel" xml:space="preserve"><value>Annuler</value></data>
