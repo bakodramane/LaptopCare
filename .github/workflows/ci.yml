@@ -112,6 +112,21 @@ jobs:
             --sdk-version "$sdk" 2>&1 | Out-String
           Write-Output $output
           if ($LASTEXITCODE -ne 0) {
+            try {
+              $assets = Get-Content -Raw "src/LaptopCare.Desktop/obj/project.assets.json" | ConvertFrom-Json
+              $diag = @("SDK: $sdk")
+              foreach ($fw in $assets.project.frameworks.PSObject.Properties) {
+                $downloads = @($fw.Value.downloadDependencies | ForEach-Object { "$($_.name)=$($_.version)" }) -join ','
+                $diag += "Framework $($fw.Name) downloads: $downloads"
+              }
+              $libraries = @($assets.libraries.PSObject.Properties.Name | Where-Object { $_ -match 'Host|Runtime\.win-x64' }) -join ','
+              $diag += "Libraries: $libraries"
+              $dirs = @(Get-ChildItem -LiteralPath $nugetPackages -Directory | Where-Object { $_.Name -match 'netcore\.app\.host|netcore\.app\.runtime\.win|windowsdesktop\.app\.runtime' } | ForEach-Object { $_.Name + ':' + ((@(Get-ChildItem -LiteralPath $_.FullName -Directory) | ForEach-Object { $_.Name }) -join '|') })
+              $diag += "NuGet packages: $($dirs -join ';')"
+              $output += "`n" + ($diag -join "`n")
+            } catch {
+              $output += "`nDiagnostics failed: $($_.Exception.Message)"
+            }
             $escaped = $output.Trim().Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
             if ($escaped.Length -gt 32000) { $escaped = $escaped.Substring(0, 32000) }
             Write-Output "::error title=Portable package creation failed::$escaped"
