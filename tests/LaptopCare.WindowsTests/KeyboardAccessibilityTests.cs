@@ -763,6 +763,7 @@ public sealed class KeyboardAccessibilityTests
     private static class WindowsKeyboard
     {
         private const uint InputKeyboard = 1;
+        private const uint KeyEventExtended = 0x0001;
         private const uint KeyEventKeyUp = 0x0002;
         private const ushort VirtualKeyControl = 0xA2;
         private const ushort VirtualKeyShift = 0xA0;
@@ -824,8 +825,8 @@ public sealed class KeyboardAccessibilityTests
                     Keyboard = new KEYBDINPUT
                     {
                         VirtualKey = virtualKey,
-                        ScanCode = 0,
-                        Flags = keyUp ? KeyEventKeyUp : 0,
+                        ScanCode = (ushort)MapVirtualKey(virtualKey, 0),
+                        Flags = (keyUp ? KeyEventKeyUp : 0) | (IsExtendedKey(virtualKey) ? KeyEventExtended : 0),
                         Time = 0,
                         ExtraInfo = IntPtr.Zero,
                     },
@@ -851,6 +852,12 @@ public sealed class KeyboardAccessibilityTests
 
             Assert.Equal(pressed, Keyboard.Modifiers.HasFlag(modifier));
         }
+
+        private static bool IsExtendedKey(ushort virtualKey) =>
+            virtualKey is 0x21 or 0x22 or 0x23 or 0x24 or 0x25 or 0x26 or 0x27 or 0x28 or 0x2D or 0x2E;
+
+        [DllImport("user32.dll")]
+        private static extern uint MapVirtualKey(uint code, uint mapType);
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern uint SendInput(uint count, INPUT[] inputs, int size);
