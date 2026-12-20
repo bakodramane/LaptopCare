@@ -211,6 +211,23 @@
   <data name="Folder.TotalsExplanation" xml:space="preserve"><value>Totals count each unique file once by volume and file ID within this scan. Logical size is the file length. Allocated size is the space on disk and can be unknown. Filters do not change folder totals. These are file sizes, not guaranteed reclaimable space.</value></data>
   <data name="Folder.IdentityUnknownNoteFormat" xml:space="preserve"><value>File identity was not available for {0} file(s), so hard links may be counted for those files.</value></data>
   <data name="Folder.AgeNote" xml:space="preserve"><value>Last modification time is information only. It is not proof that a file is safe to remove. LaptopCare does not delete files.</value></data>
+  <data name="FolderUsage.Heading" xml:space="preserve"><value>Storage usage summary</value></data>
+  <data name="FolderUsage.Intro" xml:space="preserve"><value>Observed logical size of the files included in the current scan result. Logical size is file length, not allocated disk space, reclaimable space or duplicate savings.</value></data>
+  <data name="FolderUsage.GroupingRuleFormat" xml:space="preserve"><value>Folder groups show the {0} immediate child folders with the largest observed logical sizes. Smaller child folders are combined into Other folders. Files directly in the selected folder are shown separately. Groups are ordered by logical size, then by name.</value></data>
+  <data name="FolderUsage.DenominatorNote" xml:space="preserve"><value>Percentages use the logical bytes of all files included in the current scan result as the denominator. They are not a share of the drive capacity or an estimate of the whole selected folder.</value></data>
+  <data name="FolderUsage.CountingNote" xml:space="preserve"><value>Each included file is counted once. Files already skipped by the scan as duplicate identities are not counted again. Skipped or excluded items are not estimated.</value></data>
+  <data name="FolderUsage.SkippedNoteFormat" xml:space="preserve"><value>Items skipped or excluded by this scan: {0}. Their logical size is unknown and is not estimated in this summary.</value></data>
+  <data name="FolderUsage.PartialNote" xml:space="preserve"><value>This result is partial. Some items could not be read or changed during the scan. The summary shows only bytes observed in included files.</value></data>
+  <data name="FolderUsage.CancelledNote" xml:space="preserve"><value>The scan was cancelled. The summary shows only bytes observed in included files before cancellation. Unvisited items are not estimated.</value></data>
+  <data name="FolderUsage.EmptyNote" xml:space="preserve"><value>No files were included in this scan result, so there is no storage usage to show.</value></data>
+  <data name="FolderUsage.ZeroBytesNote" xml:space="preserve"><value>The included files have zero logical bytes, so percentages are shown as 0%.</value></data>
+  <data name="FolderUsage.InaccessibleNote" xml:space="preserve"><value>No storage usage summary is available because the selected folder could not be scanned.</value></data>
+  <data name="FolderUsage.TotalFormat" xml:space="preserve"><value>Observed logical size in included files: {0} ({1} file(s))</value></data>
+  <data name="FolderUsage.OtherFoldersFormat" xml:space="preserve"><value>Other folders ({0} folders)</value></data>
+  <data name="FolderUsage.RootFilesLabel" xml:space="preserve"><value>Files directly in this folder</value></data>
+  <data name="FolderUsage.PercentFormat" xml:space="preserve"><value>{0:0.0}%</value></data>
+  <data name="FolderUsage.ValueFormat" xml:space="preserve"><value>{0} — {1}</value></data>
+  <data name="FolderUsage.RowAccessibleFormat" xml:space="preserve"><value>{0}: observed logical size {1}, {2} of the logical bytes in the current scan result</value></data>
   <data name="Folder.SkippedHeading" xml:space="preserve"><value>Skipped items</value></data>
   <data name="Folder.SkippedNone" xml:space="preserve"><value>No items were skipped.</value></data>
   <data name="Folder.SkippedCountFormat" xml:space="preserve"><value>{0}: {1}</value></data>

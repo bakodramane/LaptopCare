@@ -234,6 +234,32 @@ public sealed class SmokeTests
         Assert.Equal("2.4 KiB", viewModel.Storage.TotalsLogicalText.Replace("Logical size: ", string.Empty));
         Assert.Equal(0, storageFileSystem.ContentOpenCount);
         Assert.Equal(0, hashProvider.CallCount);
+        var initialUsage = Assert.Single(viewModel.Storage.FolderUsageRows);
+        Assert.Equal(localization.Current.FolderUsageRootFilesLabel, initialUsage.Label);
+        Assert.Equal(2478, initialUsage.LogicalBytes);
+        Assert.Equal(1, initialUsage.FileCount);
+        Assert.Equal(100.0, initialUsage.SharePercent, 6);
+        Assert.Equal("2.4 KiB", initialUsage.SizeText);
+        Assert.Equal(localization.Current.FolderUsagePercent(100.0), initialUsage.PercentText);
+        Assert.Equal(
+            localization.Current.FolderUsageValue("2.4 KiB", localization.Current.FolderUsagePercent(100.0)),
+            initialUsage.ValueText);
+        Assert.Equal(
+            localization.Current.FolderUsageRowAccessible(initialUsage.Label, "2.4 KiB", initialUsage.PercentText),
+            initialUsage.AccessibleText);
+        Assert.Contains("Files directly in this folder", initialUsage.AccessibleText, StringComparison.Ordinal);
+        Assert.True(viewModel.Storage.HasFolderUsageSummary);
+        Assert.False(viewModel.Storage.ShowFolderUsageInaccessible);
+        Assert.False(viewModel.Storage.ShowFolderUsageOutcomeNote);
+        Assert.False(viewModel.Storage.ShowFolderUsageSkippedNote);
+        Assert.False(viewModel.Storage.ShowFolderUsageEmptyNote);
+        Assert.False(viewModel.Storage.ShowFolderUsageZeroBytesNote);
+        var initialUsageItems = FindVisualChildByName<ItemsControl>(window, "FolderUsageItems");
+        Assert.NotNull(initialUsageItems);
+        PumpDispatcher();
+        var initialUsageBar = Assert.Single(FindVisualChildren<ProgressBar>(initialUsageItems!));
+        Assert.Equal(initialUsage.AccessibleText, System.Windows.Automation.AutomationProperties.GetName(initialUsageBar));
+        Assert.InRange(initialUsageBar.Value, 99.9, 100.0);
 
         viewModel.Storage.FilterExtensions = ".jpg";
         Assert.Empty(viewModel.Storage.FileRows);
@@ -253,6 +279,38 @@ public sealed class SmokeTests
         Assert.Equal(localization.Current.FolderExplorerSuccess, viewModel.Storage.ExplorerStatusText);
         Assert.True(viewModel.Storage.HasScanExplorerStatus);
         Assert.False(viewModel.Storage.HasDuplicateExplorerStatus);
+
+        // A new scan result replaces the summary; the summary never starts a scan itself.
+        for (var index = 1; index <= 9; index++)
+        {
+            var child = WindowsPath.Combine(documentRoot, $"Child{index}");
+            storageFileSystem.AddFolder(child);
+            storageFileSystem.AddFile(
+                WindowsPath.Combine(child, $"item{index}.bin"),
+                index * 100L,
+                index * 100L,
+                identity: new FileIdentity(1, 0, (ulong)(10 + index)));
+        }
+        WaitWithDispatcher(viewModel.Storage.StartScanAsync(), "second folder scan");
+        Assert.Equal(12, viewModel.Storage.FileRows.Count);
+        Assert.Equal(10, viewModel.Storage.FolderUsageRows.Count);
+        Assert.Equal("Child9", viewModel.Storage.FolderUsageRows[0].Label);
+        Assert.Equal("Child2", viewModel.Storage.FolderUsageRows[7].Label);
+        Assert.Equal(localization.Current.FolderUsageOtherFoldersLabel(1), viewModel.Storage.FolderUsageRows[8].Label);
+        Assert.Equal(100, viewModel.Storage.FolderUsageRows[8].LogicalBytes);
+        Assert.Equal(localization.Current.FolderUsageRootFilesLabel, viewModel.Storage.FolderUsageRows[9].Label);
+        Assert.Equal(2478, viewModel.Storage.FolderUsageRows[9].LogicalBytes);
+        Assert.Equal(6978, viewModel.Storage.FolderUsageRows.Sum(row => row.LogicalBytes));
+        Assert.InRange(viewModel.Storage.FolderUsageRows.Sum(row => row.SharePercent), 99.99, 100.01);
+        Assert.Equal(localization.Current.FolderUsageGroupingRule(8), viewModel.Storage.FolderUsageGroupingRuleText);
+        Assert.False(viewModel.Storage.ShowFolderUsageEmptyNote);
+        var usageItems = FindVisualChildByName<ItemsControl>(window, "FolderUsageItems");
+        Assert.NotNull(usageItems);
+        PumpDispatcher();
+        var usageBars = FindVisualChildren<ProgressBar>(usageItems!);
+        Assert.Equal(10, usageBars.Count);
+        Assert.All(usageBars, bar => Assert.False(string.IsNullOrWhiteSpace(System.Windows.Automation.AutomationProperties.GetName(bar))));
+        Assert.Contains("current scan result", System.Windows.Automation.AutomationProperties.GetName(usageBars[8]), StringComparison.OrdinalIgnoreCase);
 
         // Duplicate discovery is explicit: nothing was hashed before this action.
         WaitWithDispatcher(viewModel.Storage.FindDuplicatesAsync(), "duplicate search");
@@ -733,7 +791,21 @@ public sealed class SmokeTests
         var grid = FindVisualChildByName<DataGrid>(window, "ResultsGrid");
         Assert.NotNull(grid);
         Assert.Equal(localization.Current.FolderColumnName, grid!.Columns[0].Header?.ToString());
-        Assert.Equal(3, viewModel.Storage.FileRows.Count);
+        Assert.Equal(12, viewModel.Storage.FileRows.Count);
+        Assert.Equal(localization.Current.FolderUsageRootFilesLabel, viewModel.Storage.FolderUsageRows[^1].Label);
+        Assert.Contains("Fichiers directement dans ce dossier", viewModel.Storage.FolderUsageRows[^1].Label, StringComparison.Ordinal);
+        Assert.Equal(localization.Current.FolderUsageOtherFoldersLabel(1), viewModel.Storage.FolderUsageRows[8].Label);
+        Assert.Contains("Autres dossiers", viewModel.Storage.FolderUsageRows[8].Label, StringComparison.Ordinal);
+        Assert.Equal(localization.Current.FolderUsageGroupingRule(8), viewModel.Storage.FolderUsageGroupingRuleText);
+        var frenchGroupingText = FindVisualChildByName<TextBlock>(window, "FolderUsageGroupingRuleText");
+        Assert.NotNull(frenchGroupingText);
+        Assert.Equal(localization.Current.FolderUsageGroupingRule(8), frenchGroupingText!.Text);
+        var frenchUsageItems = FindVisualChildByName<ItemsControl>(window, "FolderUsageItems");
+        Assert.NotNull(frenchUsageItems);
+        PumpDispatcher();
+        var frenchFirstUsageBar = FindVisualChildren<ProgressBar>(frenchUsageItems!).First();
+        Assert.Equal(viewModel.Storage.FolderUsageRows[0].AccessibleText, System.Windows.Automation.AutomationProperties.GetName(frenchFirstUsageBar));
+        Assert.Contains("taille logique observée", System.Windows.Automation.AutomationProperties.GetName(frenchFirstUsageBar), StringComparison.OrdinalIgnoreCase);
         var frenchExplorerGuidance = FindVisualChildByName<TextBlock>(window, "DuplicateExplorerGuidance");
         Assert.NotNull(frenchExplorerGuidance);
         Assert.Equal(localization.Current.FolderDuplicateExplorerGuidance, frenchExplorerGuidance!.Text);
@@ -951,6 +1023,11 @@ public sealed class SmokeTests
         Assert.False(viewModel.Storage.IsScanning);
         Assert.False(escapeBinding.Command.CanExecute(null));
         Assert.Equal(localization.Current.FolderOutcomeCancelled, viewModel.Storage.OutcomeText);
+        Assert.Empty(viewModel.Storage.FolderUsageRows);
+        Assert.True(viewModel.Storage.ShowFolderUsageEmptyNote);
+        Assert.True(viewModel.Storage.ShowFolderUsageCancelledNote);
+        Assert.True(viewModel.Storage.ShowFolderUsageOutcomeNote);
+        Assert.Equal(localization.Current.FolderUsageCancelledNote, viewModel.Storage.FolderUsageOutcomeNote);
         Assert.Empty(activityStore.Records);
         Assert.Empty(launcher.Calls);
 
@@ -993,6 +1070,40 @@ public sealed class SmokeTests
         Assert.Contains("Échap", shortcutsCancel.Text, StringComparison.Ordinal);
         Assert.Contains("ne ferme pas LaptopCare", shortcutsNote.Text, StringComparison.OrdinalIgnoreCase);
         localization.SetLanguagePreference("en-GB");
+        PumpDispatcher();
+
+        // An inaccessible scan result shows no invented usage or percentages.
+        viewModel.SelectedPage = viewModel.Storage;
+        PumpDispatcher();
+        var inaccessibleRoot = "C:\\Scope\\Missing";
+        var inaccessibleRootInspections = 0;
+        storageFileSystem.InspectRootHandler = (path, _) =>
+        {
+            if (WindowsPath.IsSamePath(path, inaccessibleRoot))
+            {
+                inaccessibleRootInspections++;
+                return inaccessibleRootInspections >= 3
+                    ? new StorageRootProbe(false, false, StorageLocationKind.Missing, false, false, false)
+                    : storageFileSystem.RootProbe;
+            }
+
+            return storageFileSystem.RootProbe;
+        };
+        folderPicker.NextFolder = inaccessibleRoot;
+        WaitWithDispatcher(viewModel.Storage.PickFolderAsync(), "inaccessible folder pick");
+        WaitWithDispatcher(viewModel.Storage.StartScanAsync(), "inaccessible folder scan");
+        Assert.True(viewModel.Storage.HasResult);
+        Assert.Equal(localization.Current.FolderOutcomeInaccessible, viewModel.Storage.OutcomeText);
+        Assert.Empty(viewModel.Storage.FolderUsageRows);
+        Assert.False(viewModel.Storage.HasFolderUsageSummary);
+        Assert.True(viewModel.Storage.ShowFolderUsageInaccessible);
+        var inaccessibleUsageText = FindVisualChildByName<TextBlock>(window, "FolderUsageInaccessibleText");
+        Assert.NotNull(inaccessibleUsageText);
+        Assert.True(inaccessibleUsageText!.IsVisible);
+        Assert.Equal(localization.Current.FolderUsageInaccessibleNote, inaccessibleUsageText.Text);
+        storageFileSystem.InspectRootHandler = null;
+        folderPicker.NextFolder = documentRoot;
+        WaitWithDispatcher(viewModel.Storage.PickFolderAsync(), "restore folder pick");
         PumpDispatcher();
 
         // A 1366x768 display at 200% scaling has a 683x384 DIP screen area

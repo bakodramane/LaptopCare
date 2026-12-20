@@ -41,6 +41,7 @@ public sealed class StorageViewModel : PageViewModel
     private StorageScanResult? _lastResult;
     private StorageFileFilter _activeFilter = StorageFileFilter.All;
     private IReadOnlyList<ScannedFile> _filteredFiles = [];
+    private FolderUsageSummary? _folderUsageSummary;
     private FileResultRow? _selectedFile;
     private string? _filterErrorKey;
     private bool _suppressFilterUpdates;
@@ -111,6 +112,8 @@ public sealed class StorageViewModel : PageViewModel
     public IReadOnlyList<ActionItemViewModel> Actions => _actions;
 
     public ObservableCollection<FileResultRow> FileRows { get; } = [];
+
+    public ObservableCollection<FolderUsageRow> FolderUsageRows { get; } = [];
 
     public ObservableCollection<string> SkippedSummaryRows { get; } = [];
 
@@ -353,6 +356,48 @@ public sealed class StorageViewModel : PageViewModel
             : string.Empty;
 
     public string TotalsExplanation => T.FolderTotalsExplanation;
+
+    public bool HasFolderUsageSummary => _folderUsageSummary is not null;
+
+    public bool ShowFolderUsageInaccessible => _lastResult is { Outcome: StorageScanOutcome.Inaccessible };
+
+    public string FolderUsageIntro => T.FolderUsageIntro;
+
+    public string FolderUsageGroupingRuleText =>
+        T.FolderUsageGroupingRule(FolderUsageSummary.DefaultMaximumFolderGroups);
+
+    public string FolderUsageDenominatorNote => T.FolderUsageDenominatorNote;
+
+    public string FolderUsageCountingNote => T.FolderUsageCountingNote;
+
+    public string FolderUsageTotalText =>
+        _folderUsageSummary is null ? string.Empty : T.FolderUsageTotal(_folderUsageSummary);
+
+    public bool ShowFolderUsagePartialNote =>
+        _folderUsageSummary is not null && _lastResult is { Outcome: StorageScanOutcome.Partial };
+
+    public bool ShowFolderUsageCancelledNote =>
+        _folderUsageSummary is not null && _lastResult is { Outcome: StorageScanOutcome.Cancelled };
+
+    public bool ShowFolderUsageOutcomeNote =>
+        ShowFolderUsagePartialNote || ShowFolderUsageCancelledNote;
+
+    public string FolderUsageOutcomeNote =>
+        ShowFolderUsagePartialNote ? T.FolderUsagePartialNote :
+        ShowFolderUsageCancelledNote ? T.FolderUsageCancelledNote : string.Empty;
+
+    public bool ShowFolderUsageSkippedNote =>
+        _folderUsageSummary is not null && _lastResult is { SkippedTotalCount: > 0 };
+
+    public string FolderUsageSkippedNote =>
+        _folderUsageSummary is not null && _lastResult is { SkippedTotalCount: > 0 } result
+            ? T.FolderUsageSkippedNote(result.SkippedTotalCount)
+            : string.Empty;
+
+    public bool ShowFolderUsageEmptyNote => _folderUsageSummary is { IncludedFileCount: 0 };
+
+    public bool ShowFolderUsageZeroBytesNote =>
+        _folderUsageSummary is { IncludedFileCount: > 0, RepresentedLogicalBytes: 0 };
 
     public string AgeNote => T.FolderAgeNote;
 
@@ -651,6 +696,7 @@ public sealed class StorageViewModel : PageViewModel
             _lastResult = result;
             _scanNoticeKey = null;
             ResetExplorerStatus();
+            RebuildFolderUsageRows();
             UpdateSkippedRows();
             ApplyFilters();
             OnPropertyChanged(string.Empty);
@@ -733,6 +779,7 @@ public sealed class StorageViewModel : PageViewModel
             _lastResult = result.Scan;
             _duplicateNoticeKey = null;
             ResetExplorerStatus();
+            RebuildFolderUsageRows();
             UpdateSkippedRows();
             UpdateDuplicateSkippedRows();
             ApplyFilters();
@@ -1019,6 +1066,7 @@ public sealed class StorageViewModel : PageViewModel
         ResetExplorerStatus();
         SkippedSummaryRows.Clear();
         SkippedItemRows.Clear();
+        RebuildFolderUsageRows();
         RebuildFileRows();
         OnPropertyChanged(string.Empty);
         RaiseCommandStates();
@@ -1234,6 +1282,67 @@ public sealed class StorageViewModel : PageViewModel
         OnPropertyChanged(nameof(SelectedFile));
         OnPropertyChanged(nameof(ShowSelectFileHint));
         ShowInExplorerCommand.RaiseCanExecuteChanged();
+    }
+
+    private void RebuildFolderUsageRows()
+    {
+        FolderUsageRows.Clear();
+        _folderUsageSummary = _lastResult is { Outcome: not StorageScanOutcome.Inaccessible } result
+            ? FolderUsageSummary.Create(result)
+            : null;
+        if (_folderUsageSummary is not { } summary)
+        {
+            return;
+        }
+
+        foreach (var group in summary.TopFolderGroups)
+        {
+            FolderUsageRows.Add(CreateFolderUsageRow(
+                group.Name,
+                group.LogicalBytes,
+                group.FileCount,
+                summary.RepresentedLogicalBytes));
+        }
+
+        if (summary.HasOtherFolders)
+        {
+            FolderUsageRows.Add(CreateFolderUsageRow(
+                T.FolderUsageOtherFoldersLabel(summary.OtherFoldersGroupCount),
+                summary.OtherFoldersLogicalBytes,
+                summary.OtherFoldersFileCount,
+                summary.RepresentedLogicalBytes));
+        }
+
+        if (summary.RootLevelFileCount > 0)
+        {
+            FolderUsageRows.Add(CreateFolderUsageRow(
+                T.FolderUsageRootFilesLabel,
+                summary.RootLevelLogicalBytes,
+                summary.RootLevelFileCount,
+                summary.RepresentedLogicalBytes));
+        }
+    }
+
+    private FolderUsageRow CreateFolderUsageRow(
+        string label,
+        long logicalBytes,
+        int fileCount,
+        long representedLogicalBytes)
+    {
+        var sharePercent = representedLogicalBytes > 0
+            ? logicalBytes * 100.0 / representedLogicalBytes
+            : 0.0;
+        var sizeText = T.FormatBytes(logicalBytes);
+        var percentText = T.FolderUsagePercent(sharePercent);
+        return new FolderUsageRow(
+            label,
+            logicalBytes,
+            fileCount,
+            sharePercent,
+            sizeText,
+            percentText,
+            T.FolderUsageValue(sizeText, percentText),
+            T.FolderUsageRowAccessible(label, sizeText, percentText));
     }
 
     private void UpdateSkippedRows()
@@ -1502,6 +1611,7 @@ public sealed class StorageViewModel : PageViewModel
 
     protected override void OnLanguageChanged()
     {
+        RebuildFolderUsageRows();
         UpdateSkippedRows();
         UpdateDuplicateSkippedRows();
         RebuildFileRows();

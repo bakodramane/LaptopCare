@@ -659,6 +659,108 @@ public sealed class LocalizationTests
         }
     }
 
+    [Fact]
+    public void FolderUsageSummaryText_IsLocalizedAndDefinesLogicalSizeAndDenominatorWithoutCleanupClaims()
+    {
+        var english = new StringsCatalog(English);
+        var french = new StringsCatalog(French);
+        var sampleSummary = new FolderUsageSummary(
+            1024,
+            1,
+            0,
+            0,
+            [new FolderUsageGroup("Docs", 1024, 1)],
+            0,
+            0,
+            0,
+            1,
+            FolderUsageSummary.DefaultMaximumFolderGroups);
+        var englishText = string.Join(
+            " ",
+            english.FolderUsageHeading,
+            english.FolderUsageIntro,
+            english.FolderUsageGroupingRule(8),
+            english.FolderUsageDenominatorNote,
+            english.FolderUsageCountingNote,
+            english.FolderUsageSkippedNote(2),
+            english.FolderUsagePartialNote,
+            english.FolderUsageCancelledNote,
+            english.FolderUsageEmptyNote,
+            english.FolderUsageZeroBytesNote,
+            english.FolderUsageInaccessibleNote,
+            english.FolderUsageTotal(sampleSummary),
+            english.FolderUsageOtherFoldersLabel(3),
+            english.FolderUsageRootFilesLabel,
+            english.FolderUsagePercent(12.5),
+            english.FolderUsageValue("1 KiB", "12.5%"),
+            english.FolderUsageRowAccessible("Docs", "1 KiB", "12.5%"));
+        var frenchText = string.Join(
+            " ",
+            french.FolderUsageHeading,
+            french.FolderUsageIntro,
+            french.FolderUsageGroupingRule(8),
+            french.FolderUsageDenominatorNote,
+            french.FolderUsageCountingNote,
+            french.FolderUsageSkippedNote(2),
+            french.FolderUsagePartialNote,
+            french.FolderUsageCancelledNote,
+            french.FolderUsageEmptyNote,
+            french.FolderUsageZeroBytesNote,
+            french.FolderUsageInaccessibleNote,
+            french.FolderUsageTotal(sampleSummary),
+            french.FolderUsageOtherFoldersLabel(3),
+            french.FolderUsageRootFilesLabel,
+            french.FolderUsagePercent(12.5),
+            french.FolderUsageValue("1 KiB", "12,5 %"),
+            french.FolderUsageRowAccessible("Docs", "1 KiB", "12,5 %"));
+
+        Assert.Contains("Observed logical size", english.FolderUsageIntro, StringComparison.Ordinal);
+        Assert.Contains("not allocated disk space, reclaimable space or duplicate savings", english.FolderUsageIntro, StringComparison.Ordinal);
+        Assert.Contains("8 immediate child folders", english.FolderUsageGroupingRule(8), StringComparison.Ordinal);
+        Assert.Contains("Other folders", english.FolderUsageGroupingRule(8), StringComparison.Ordinal);
+        Assert.Contains("Files directly in the selected folder", english.FolderUsageGroupingRule(8), StringComparison.Ordinal);
+        Assert.Contains("logical bytes of all files included in the current scan result", english.FolderUsageDenominatorNote, StringComparison.Ordinal);
+        Assert.Contains("not a share of the drive capacity", english.FolderUsageDenominatorNote, StringComparison.Ordinal);
+        Assert.Contains("duplicate identities", english.FolderUsageCountingNote, StringComparison.Ordinal);
+        Assert.Contains("not estimated", english.FolderUsageSkippedNote(2), StringComparison.Ordinal);
+        Assert.Contains("partial", english.FolderUsagePartialNote, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("cancelled", english.FolderUsageCancelledNote, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("No files were included", english.FolderUsageEmptyNote, StringComparison.Ordinal);
+        Assert.Contains("zero logical bytes", english.FolderUsageZeroBytesNote, StringComparison.Ordinal);
+        Assert.Contains("could not be scanned", english.FolderUsageInaccessibleNote, StringComparison.Ordinal);
+        Assert.Contains("Other folders (3 folders)", english.FolderUsageOtherFoldersLabel(3), StringComparison.Ordinal);
+        Assert.Contains("Files directly in this folder", english.FolderUsageRootFilesLabel, StringComparison.Ordinal);
+        Assert.Contains("12.5%", english.FolderUsagePercent(12.5), StringComparison.Ordinal);
+        Assert.Contains("current scan result", english.FolderUsageRowAccessible("Docs", "1 KiB", "12.5%"), StringComparison.OrdinalIgnoreCase);
+
+        Assert.Contains("Taille logique observée", french.FolderUsageIntro, StringComparison.Ordinal);
+        Assert.Contains("et non l’espace alloué sur disque, l’espace récupérable ou les économies liées aux doublons", french.FolderUsageIntro, StringComparison.Ordinal);
+        Assert.Contains("8 dossiers enfants directs", french.FolderUsageGroupingRule(8), StringComparison.Ordinal);
+        Assert.Contains("Autres dossiers", french.FolderUsageGroupingRule(8), StringComparison.Ordinal);
+        Assert.Contains("dénominateur", french.FolderUsageDenominatorNote, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("capacité du disque", french.FolderUsageDenominatorNote, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("identités en double", french.FolderUsageCountingNote, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("pas estimée", french.FolderUsageSkippedNote(2), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("partiel", french.FolderUsagePartialNote, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("annulée", french.FolderUsageCancelledNote, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Aucun fichier", french.FolderUsageEmptyNote, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("nulle", french.FolderUsageZeroBytesNote, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("n’a pas pu être analysé", french.FolderUsageInaccessibleNote, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Autres dossiers (3 dossiers)", french.FolderUsageOtherFoldersLabel(3), StringComparison.Ordinal);
+        Assert.Contains("Fichiers directement dans ce dossier", french.FolderUsageRootFilesLabel, StringComparison.Ordinal);
+        Assert.Contains("12,5 %", french.FolderUsagePercent(12.5), StringComparison.Ordinal);
+        Assert.Contains("résultat d’analyse actuel", french.FolderUsageRowAccessible("Docs", "1 KiB", "12,5 %"), StringComparison.OrdinalIgnoreCase);
+
+        foreach (var text in new[] { englishText, frenchText })
+        {
+            Assert.DoesNotContain("space freed", text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("recycled successfully", text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("verified cleanup", text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("guaranteed reclaimable", text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("powershell", text, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
     private static void AssertLocalized(string value, object context)
     {
         Assert.False(string.IsNullOrWhiteSpace(value), $"Missing text for {context}.");
