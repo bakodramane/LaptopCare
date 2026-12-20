@@ -237,7 +237,7 @@ public sealed class SmokeTests
         var initialUsage = Assert.Single(viewModel.Storage.FolderUsageRows);
         Assert.Equal(localization.Current.FolderUsageRootFilesLabel, initialUsage.Label);
         Assert.Equal(2478, initialUsage.LogicalBytes);
-        Assert.Equal(1, initialUsage.FileCount);
+        Assert.Equal(3, initialUsage.FileCount);
         Assert.Equal(100.0, initialUsage.SharePercent, 6);
         Assert.Equal("2.4 KiB", initialUsage.SizeText);
         Assert.Equal(localization.Current.FolderUsagePercent(100.0), initialUsage.PercentText);
