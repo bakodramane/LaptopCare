@@ -6,6 +6,7 @@ on:
       - main
       - freebuff/phase6-startup-idle-measurements
       - freebuff/phase6-scan-measurements
+      - freebuff/phase6-scan-summary
   pull_request:
 
 permissions:
