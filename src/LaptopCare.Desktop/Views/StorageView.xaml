@@ -17,11 +17,11 @@
                          FontWeight="SemiBold"
                          Margin="0,8,0,2" />
               <TextBlock Text="{Binding StepsText}" Style="{StaticResource BodyText}" />
-              <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+              <WrapPanel Margin="0,8,0,0">
                 <Button Content="{Binding ButtonText}"
                         Command="{Binding ExecuteCommand}"
                         Style="{StaticResource ActionButton}" />
-              </StackPanel>
+              </WrapPanel>
               <StackPanel Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}"
                           Margin="0,8,0,0">
                 <TextBlock Text="{Binding ResultMessage}" Style="{StaticResource BodyText}" FontWeight="SemiBold" />
@@ -41,11 +41,11 @@
         <TextBlock Text="{Binding T.FolderHeading}" Style="{StaticResource SectionHeading}" />
         <TextBlock Text="{Binding T.FolderIntro}" Style="{StaticResource BodyText}" Margin="0,0,0,8" />
 
-        <StackPanel Orientation="Horizontal">
+        <WrapPanel>
           <Button Content="{Binding T.FolderPickFolder}"
                   Command="{Binding PickFolderCommand}"
                   Style="{StaticResource ActionButton}" />
-        </StackPanel>
+        </WrapPanel>
 
         <StackPanel Visibility="{Binding HasSelectedFolder, Converter={StaticResource BoolToVisibility}}"
                     Margin="0,4,0,0">
@@ -70,7 +70,7 @@
 
         <TextBlock Text="{Binding ScopeStatusText}" Style="{StaticResource BodyText}" Margin="0,8,0,0" />
 
-        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+        <WrapPanel Margin="0,6,0,0">
           <Button Content="{Binding T.FolderStartScan}"
                   Command="{Binding StartScanCommand}"
                   Style="{StaticResource ActionButton}" />
@@ -78,7 +78,7 @@
                   Command="{Binding CancelScanCommand}"
                   Style="{StaticResource ActionButton}"
                   Visibility="{Binding IsScanning, Converter={StaticResource BoolToVisibility}}" />
-        </StackPanel>
+        </WrapPanel>
 
         <StackPanel Visibility="{Binding IsScanning, Converter={StaticResource BoolToVisibility}}"
                     Margin="0,6,0,0">
@@ -101,7 +101,7 @@
         <TextBlock Text="{Binding T.FolderDuplicateHeading}" Style="{StaticResource SectionHeading}" />
         <TextBlock Text="{Binding T.FolderDuplicateIntro}" Style="{StaticResource BodyText}" Margin="0,0,0,4" />
         <TextBlock Text="{Binding T.FolderDuplicateReadsNote}" Style="{StaticResource SmallText}" Margin="0,0,0,6" />
-        <StackPanel Orientation="Horizontal">
+        <WrapPanel>
           <Button Content="{Binding T.FolderFindDuplicates}"
                   Command="{Binding FindDuplicatesCommand}"
                   Style="{StaticResource ActionButton}" />
@@ -109,7 +109,7 @@
                   Command="{Binding CancelDuplicatesCommand}"
                   Style="{StaticResource ActionButton}"
                   Visibility="{Binding IsDiscoveringDuplicates, Converter={StaticResource BoolToVisibility}}" />
-        </StackPanel>
+        </WrapPanel>
         <TextBlock Text="{Binding DuplicateNoticeText}"
                    Style="{StaticResource ErrorText}"
                    Visibility="{Binding HasDuplicateNotice, Converter={StaticResource BoolToVisibility}}"
@@ -299,7 +299,7 @@
                          Text="{Binding T.FolderDuplicateRevalidationGuidance}"
                          Style="{StaticResource SmallText}"
                          Margin="0,0,0,6" />
-              <StackPanel Orientation="Horizontal">
+              <WrapPanel>
                 <Button x:Name="CheckProposalButton"
                         Content="{Binding T.FolderDuplicateRevalidationCheckButton}"
                         Command="{Binding CheckProposalCommand}"
@@ -309,7 +309,7 @@
                         Command="{Binding CancelRevalidationCommand}"
                         Style="{StaticResource ActionButton}"
                         Visibility="{Binding IsRevalidating, Converter={StaticResource BoolToVisibility}}" />
-              </StackPanel>
+              </WrapPanel>
               <StackPanel Visibility="{Binding IsRevalidating, Converter={StaticResource BoolToVisibility}}"
                           Margin="0,6,0,0">
                 <ProgressBar IsIndeterminate="True" Height="6" />
@@ -356,13 +356,13 @@
                      Text="{Binding T.FolderDuplicateExplorerGuidance}"
                      Style="{StaticResource SmallText}"
                      Margin="0,6,0,4" />
-          <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+          <WrapPanel Margin="0,6,0,0">
             <Button x:Name="ShowDuplicateInExplorerButton"
                     Content="{Binding T.FolderShowInExplorer}"
                     Command="{Binding ShowDuplicateInExplorerCommand}"
                     AutomationProperties.Name="{Binding T.FolderDuplicateExplorerButtonName}"
                     Style="{StaticResource ActionButton}" />
-          </StackPanel>
+          </WrapPanel>
           <TextBlock Text="{Binding T.FolderDuplicateSelectHint}"
                      Style="{StaticResource SmallText}"
                      Visibility="{Binding ShowDuplicateSelectHint, Converter={StaticResource BoolToVisibility}}" />
@@ -397,6 +397,8 @@
                     GridLinesVisibility="Horizontal"
                     MinHeight="120"
                     MaxHeight="300"
+                    ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                    ScrollViewer.VerticalScrollBarVisibility="Auto"
                     Margin="0,8,0,0"
                     AutomationProperties.Name="{Binding T.FolderDuplicateGroupsHeading}">
             <DataGrid.Columns>
@@ -466,8 +468,8 @@
         <TextBlock Text="{Binding T.FolderFiltersHeading}" Style="{StaticResource SectionHeading}" />
         <Grid x:Name="FolderFilterGrid">
           <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -544,20 +546,20 @@
                    Style="{StaticResource ErrorText}"
                    Visibility="{Binding HasFilterError, Converter={StaticResource BoolToVisibility}}" />
 
-        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+        <WrapPanel Margin="0,6,0,0">
           <Button Content="{Binding T.FolderFilterClear}"
                   Command="{Binding ClearFiltersCommand}"
                   Style="{StaticResource ActionButton}" />
-        </StackPanel>
+        </WrapPanel>
 
         <TextBlock Text="{Binding T.FolderResultsHeading}" Style="{StaticResource SectionHeading}" Margin="0,8,0,0" />
         <TextBlock Text="{Binding FilterSummaryText}" Style="{StaticResource BodyText}" />
 
-        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+        <WrapPanel Margin="0,6,0,0">
           <Button Content="{Binding T.FolderShowInExplorer}"
                   Command="{Binding ShowInExplorerCommand}"
                   Style="{StaticResource ActionButton}" />
-        </StackPanel>
+        </WrapPanel>
         <TextBlock Text="{Binding T.FolderSelectFileHint}"
                    Style="{StaticResource SmallText}"
                    Visibility="{Binding ShowSelectFileHint, Converter={StaticResource BoolToVisibility}}" />
@@ -587,6 +589,8 @@
                   GridLinesVisibility="Horizontal"
                   MinHeight="160"
                   MaxHeight="340"
+                  ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                  ScrollViewer.VerticalScrollBarVisibility="Auto"
                   Margin="0,8,0,0"
                   AutomationProperties.Name="{Binding T.FolderResultsHeading}">
           <DataGrid.Columns>

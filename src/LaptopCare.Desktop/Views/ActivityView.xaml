@@ -102,15 +102,21 @@
                    Text="{Binding HistoryCountText}"
                    Style="{StaticResource SmallText}"
                    Margin="0,8,0,0" />
-        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-          <Button Content="{Binding T.ActivityClearHistory}"
+        <Grid Margin="0,8,0,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <Button Grid.Column="0"
+                  Content="{Binding T.ActivityClearHistory}"
                   Command="{Binding ClearHistoryCommand}"
                   Style="{StaticResource ActionButton}" />
-          <TextBlock Text="{Binding StatusMessage}"
+          <TextBlock Grid.Column="1"
+                     Text="{Binding StatusMessage}"
                      Style="{StaticResource BodyText}"
                      VerticalAlignment="Center"
                      Margin="4,0,0,0" />
-        </StackPanel>
+        </Grid>
         <TextBlock Text="{Binding T.ActivityHistoryEmpty}"
                    Style="{StaticResource BodyText}"
                    Margin="0,8,0,0"

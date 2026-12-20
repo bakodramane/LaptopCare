@@ -16,7 +16,7 @@
         <TextBlock Text="{Binding T.SoftwareReadOnlyNote}" Style="{StaticResource SmallText}" Margin="0,2,0,2" />
         <TextBlock x:Name="SoftwareUninstallNoteText" Text="{Binding T.SoftwareUninstallNote}" Style="{StaticResource SmallText}" Margin="0,2,0,2" />
 
-        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+        <WrapPanel Margin="0,8,0,0">
           <Button Content="{Binding T.SoftwareLoadButton}"
                   Command="{Binding LoadSoftwareCommand}"
                   Style="{StaticResource ActionButton}" />
@@ -24,7 +24,7 @@
                   Command="{Binding CancelSoftwareCommand}"
                   Style="{StaticResource ActionButton}"
                   Visibility="{Binding IsLoadingSoftware, Converter={StaticResource BoolToVisibility}}" />
-        </StackPanel>
+        </WrapPanel>
 
         <StackPanel Visibility="{Binding IsLoadingSoftware, Converter={StaticResource BoolToVisibility}}"
                     Margin="0,6,0,0">
@@ -67,6 +67,8 @@
                     GridLinesVisibility="Horizontal"
                     MinHeight="140"
                     MaxHeight="320"
+                    ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                    ScrollViewer.VerticalScrollBarVisibility="Auto"
                     Margin="0,8,0,0"
                     AutomationProperties.Name="{Binding T.SoftwareResultsHeading}">
             <DataGrid.Columns>
@@ -132,15 +134,18 @@
     <Border Style="{StaticResource Card}">
       <StackPanel>
         <TextBlock Text="{Binding T.AppsMemoryMemoryTrendHeading}" Style="{StaticResource SectionHeading}" />
-        <Canvas Height="60"
-                Width="360"
-                HorizontalAlignment="Left"
-                Margin="0,4,0,4"
-                ClipToBounds="True">
-          <Polyline Points="{Binding TrendPoints}"
-                    Stroke="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"
-                    StrokeThickness="2" />
-        </Canvas>
+        <Viewbox HorizontalAlignment="Left"
+                 Stretch="Uniform"
+                 StretchDirection="DownOnly"
+                 Margin="0,4,0,4">
+          <Canvas Height="60"
+                  Width="360"
+                  ClipToBounds="True">
+            <Polyline Points="{Binding TrendPoints}"
+                      Stroke="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"
+                      StrokeThickness="2" />
+          </Canvas>
+        </Viewbox>
         <TextBlock Text="{Binding TrendLatestText}" Style="{StaticResource BodyText}" />
         <TextBlock Text="{Binding T.AppsMemoryTrendEmpty}">
           <TextBlock.Style>
