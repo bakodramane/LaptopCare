@@ -271,6 +271,10 @@ Observed Windows CI run `50552522199` (run #135) on `a22daab08d4b26407b133296052
 
 ## Local validation
 
+For the SBOM increment (Linux, .NET SDK 10.0.405; Windows CI run `50623577507` on code head `362560876a7cd4423af1841c08d103e5e53efd72` passed on both jobs): Release build passed with 0 warnings and 0 errors; portable tests passed **373 passed, 0 failed, 0 skipped**. RID-specific restore, publish, package, fresh-extraction `verify-zip`, installed-layout `verify-installed` and `verify-dir` passed with **263 payload files and 265 total files**, and the installer and installed-payload stages verified the same SBOM. Local ZIP SHA-256 `674e6d0823110b0e71891431fe4b6800615fc5075177be5add76221ddf4d93a1` (not a CI artefact). See [SBOM.md](SBOM.md) for details.
+
+The earlier installer-increment local record follows:
+
 On Linux with .NET SDK 10.0.405:
 
 - Release build passed with 0 warnings and 0 errors.
