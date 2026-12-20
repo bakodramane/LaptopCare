@@ -10,6 +10,7 @@ on:
       - freebuff/phase6-sbom
       - freebuff/phase6-keyboard-accessibility
       - freebuff/phase6-sbom-vuln-check
+      - freebuff/phase6-layout-contrast-checks
   pull_request:
 
 permissions:
