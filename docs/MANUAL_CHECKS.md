@@ -2,6 +2,74 @@
 
 These 93 checks need a Windows 11 x64 VM with an interactive desktop. **None of checks 1–93 has been run.** No manual check is passed. Automated CI is not a substitute for this runbook.
 
+## Windows 11 VM Test-Pass Worksheet (copy-paste ready)
+
+All 93 checks below remain **Unrun / Blocked**. Copy this block into a GitHub issue or PR and fill Pass/Fail/Blocked per check. Do not mark any check as passed until a tester performs it on a disposable Windows 11 x64 VM with a standard account.
+
+### Pass 1 (Release blockers — ~15 min): Installer & portable clean-VM checks
+
+- Checks 84–88 (installer) and 80–83 (portable). Verify artefact SHA-256 first:
+
+```powershell
+# From the folder containing the downloaded artefacts:
+(Get-FileHash .\LaptopCare-win-x64-portable.zip -Algorithm SHA256).Hash.ToLower()
+(Get-FileHash .\LaptopCare-win-x64-setup.exe -Algorithm SHA256).Hash.ToLower()
+# Or with certutil:
+certutil -hashfile .\LaptopCare-win-x64-portable.zip SHA256
+certutil -hashfile .\LaptopCare-win-x64-setup.exe SHA256
+```
+
+Compare the result with the sidecar files `LaptopCare-win-x64-portable.zip.sha256` and `LaptopCare-win-x64-setup.exe.sha256`. Then run checks 84–88 and 80–83 from the runbook below.
+
+Status lines:
+- 80 Portable clean extraction: Pass / Fail / Blocked
+- 81 Portable launch without .NET: Pass / Fail / Blocked
+- 82 Portable provenance: Pass / Fail / Blocked
+- 83 Portable tamper detection: Pass / Fail / Blocked
+- 84 Clean standard-account install: Pass / Fail / Blocked
+- 85 Upgrade and reinstallation: Pass / Fail / Blocked
+- 86 Running-app prompt: Pass / Fail / Blocked
+- 87 Uninstall ownership and data preservation: Pass / Fail / Blocked
+- 88 Non-ASCII path, provenance, unsigned build, SmartScreen: Pass / Fail / Blocked
+
+### Pass 2 (Keyboard, French, high contrast & summary — ~15 min)
+
+- Checks 75–79 and 89–93.
+
+Status lines:
+- 75 Keyboard shortcuts: Pass / Fail / Blocked
+- 76 French AZERTY: Pass / Fail / Blocked
+- 77 Focus order: Pass / Fail / Blocked
+- 78 High contrast: Pass / Fail / Blocked
+- 79 Narrow window: Pass / Fail / Blocked
+- 89 Folder usage summary keyboard access: Pass / Fail / Blocked
+- 90 Folder usage summary screen-reader text: Pass / Fail / Blocked
+- 91 Folder usage summary high contrast: Pass / Fail / Blocked
+- 92 Folder usage summary French layout: Pass / Fail / Blocked
+- 93 Folder usage summary 200% scaling and narrow window: Pass / Fail / Blocked
+
+### Pass 3 (Core workflows & recovery — remaining checks 1–74)
+
+Grouped by page/feature. Record Pass / Fail / Blocked for each.
+
+- Dashboard, settings and general UI: 1–15
+- Folder analysis, usage summary and duplicate discovery: 16–33, 89–93 (see Pass 2)
+- Installed software inventory and Installed apps handoff: 34–44
+- Duplicate review, plan, revalidation and Explorer handoff: 45–61
+- Browser cache guidance: 62–65
+- Activity, report and retention: 66–74
+
+Blank results template (paste into issue/PR):
+
+```
+Pass 1 (80–88): 
+Pass 2 (75–79, 89–93): 
+Pass 3 (1–74): 
+Notes/blockers: 
+```
+
+---
+
 ## What CI verifies and what it does not
 
 | Area | Verified by automated CI | Not verified (manual) |

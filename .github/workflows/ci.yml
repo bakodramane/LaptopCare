@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-      - freebuff/phase6-activity-recovery-audit
+      - freebuff/phase6-release-prep
   pull_request:
 
 permissions:

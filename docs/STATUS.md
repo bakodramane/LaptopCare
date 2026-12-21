@@ -1,9 +1,9 @@
 # Status
 
 **Last updated:** 2026-12-21
-**Branch:** `freebuff/phase6-activity-recovery-audit` (base `main` @ `92b39cd`, PR #33 merge)
-**Main CI:** `main` at `92b39cd` passed CI run `50758809011` (Linux job `156632799952`, 9 steps; Windows job `156632797985`, 27 steps).
-**Current increment:** Phase 6 activity and settings recovery audit. Portable unit tests now cover corrupt/truncated `activity.json` (invalid JSON, wrong root type, mixed valid/invalid/non-UTC entries, future timestamps, preservation on load), `settings.json` with unknown language, invalid/out-of-range `activityRetentionDays`, missing/extra properties, wrong `SchemaVersion`, truncated JSON and preservation on load, plus locked/unreadable-file handling through the existing `AtomicJson` exception guards. The isolated standard-account packaged smoke now also starts the real staged `LaptopCare.exe` with corrupt/truncated `activity.json` and `settings.json` containing unknown/invalid values, asserts a clean start, no crash and exit code 0, and preserves those files byte-for-byte. CI triggers now track `freebuff/phase6-activity-recovery-audit` instead of the merged `freebuff/phase6-packaged-recovery-smoke`. No deletion, recycling, leftover detection, cache cleanup, uninstall execution, telemetry, background service, auto-updater, runtime network call, signing, tag, release or merge was added. Manual checks 1–93 remain unrun; builds remain unsigned development artefacts. **Previous increment (merged through PR #33 at `92b39cd`):** Phase 6 packaged recovery, settings persistence and single-instance smoke checks against the real CI-built self-contained `LaptopCare.exe`, including the `App.xaml.cs` single-instance mutex fix.
+**Branch:** `freebuff/phase6-release-prep` (base `main` @ `61b4586`, PR #34 merge)
+**Main CI:** `main` at `61b4586` passed CI run `50764542437` (Linux job `156651895525`; Windows job `156651895181`).
+**Current increment:** Phase 6 release preparation. Added portable version-consistency tests across `Directory.Build.props`, `ProductInfo`, `packaging/installer.iss`, `packaging/PORTABLE-README.txt`, `tools/LaptopCare.PackageTool/PortablePackage.cs` and `.github/workflows/ci.yml`; verified AppId, session mutex name, product identity and unsigned-build labels against `docs/PACKAGING.md` and `docs/SIGNING_PLAN.md`. Added a Windows 11 VM test-pass worksheet grouping manual checks 1–93 into three passes in `docs/MANUAL_CHECKS.md`. CI push trigger now tracks `freebuff/phase6-release-prep`. No version bump, tag, signing, release or merge was added. Manual checks 1–93 remain unrun; builds remain unsigned development artefacts. **Previous increment (merged through PR #34 at `61b4586`):** Phase 6 activity and settings recovery audit.
 ## Completed
 
 ### Phase 0 — buildable repository
@@ -262,6 +262,16 @@
 - **Docs/README audit**: README, `packaging/PORTABLE-README.txt` and STATUS were checked for stale claims; README now mentions the SBOM audit tool, layout/contrast checks and single-instance behavior where maintainers look first.
 - **Limits preserved**: manual checks 1–93 remain unrun; builds remain unsigned development artefacts; no deletion, recycling, leftover detection, cache cleanup, uninstall execution, telemetry, background service, auto-updater or runtime network call was added.
 - **Validation observed**: local Linux Release build passed with 0 warnings and 0 errors; portable tests passed 417, failed 0, skipped 0. Windows/Linux CI run `50760246394` on commit `4e03469` passed: Linux job `156637600241` (9 steps) and Windows job `156637599705` (27 steps), including the extended packaged recovery smoke inside the temporary standard-account stage, Windows tests, package/SBOM audit, installer and performance stages.
+
+
+### Phase 6 — release preparation (this branch, 2026-12-21)
+
+- **Version-consistency tests added**: `tests/LaptopCare.UnitTests/VersionConsistencyTests.cs` checks that `Directory.Build.props`, `ProductInfo`, `packaging/installer.iss`, `tools/LaptopCare.PackageTool/PortablePackage.cs`, `.github/workflows/ci.yml` and `packaging/packaged-recovery-smoke.ps1` agree on application version `0.1.0`, product identity `LaptopCare`, AppId `{B7C4E2E0-3F5A-4B7E-9C1D-6A2F4D8E9B10}`, session mutex `LaptopCare.AppMutex` and unsigned-build labels (`unsigned`, `development-portable`, `unsigned development build`).
+- **No mismatch found**: all audited metadata already agrees; no production code or version bump was made.
+- **Test-pass worksheet**: `docs/MANUAL_CHECKS.md` now has a compact Windows 11 VM Test-Pass Worksheet grouping checks 1–93 into three passes, with exact SHA-256 verification commands for CI artefacts. All checks remain explicitly Unrun/Blocked.
+- **CI trigger cleanup**: `.github/workflows/ci.yml` now tracks `freebuff/phase6-release-prep` instead of `freebuff/phase6-activity-recovery-audit`, alongside `main` and `pull_request`.
+- **Docs/decisions**: STATUS and DECISIONS record PR #34 merged at `61b4586` and main CI run `50764542437`.
+- **Limits preserved**: manual checks 1–93 remain unrun; builds remain unsigned development artefacts; no deletion, recycling, leftover detection, cache cleanup, uninstall execution, telemetry, background service, auto-updater or runtime network call was added.
 
 
 ## Validation actually run (Linux, .NET SDK 10.0.405)
