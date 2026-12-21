@@ -208,6 +208,84 @@ public sealed class PersistenceTests : IDisposable
         Assert.Equal(AppSettings.Default, settings);
     }
 
+    [Fact]
+    public async Task SettingsStore_TruncatedAndUnknownFieldsLoadSafely()
+    {
+        var path = PathFor("settings.json");
+        var store = new JsonSettingsStore(path);
+
+        await File.WriteAllTextAsync(path, "{ \"schemaVersion\": 1, \"language\": \"klingon\", \"activityRetentionDays\": 999, \"unexpectedField\": true }");
+        var unknown = await store.LoadAsync(CancellationToken.None);
+        Assert.Equal(SupportedLanguage.Auto, unknown.Language);
+        Assert.Null(unknown.ActivityRetentionDays);
+
+        await File.WriteAllTextAsync(path, "{ \"schemaVersion\": 1 }");
+        var missing = await store.LoadAsync(CancellationToken.None);
+        Assert.Equal(SupportedLanguage.Auto, missing.Language);
+        Assert.Null(missing.ActivityRetentionDays);
+
+        await File.WriteAllTextAsync(path, "{ \"schemaVersion\": 1, \"language\": \"fr\", \"activityRetentionDays\": 30, \"another\": [1,2,3] }");
+        var extra = await store.LoadAsync(CancellationToken.None);
+        Assert.Equal(SupportedLanguage.French, extra.Language);
+        Assert.Equal(30, extra.ActivityRetentionDays);
+
+        await File.WriteAllTextAsync(path, "{ \"schemaVersion\": 1, \"language\":");
+        var truncated = await store.LoadAsync(CancellationToken.None);
+        Assert.Equal(AppSettings.Default, truncated);
+
+        var originalBytes = await File.ReadAllBytesAsync(path);
+        Assert.Equal(AppSettings.Default, await store.LoadAsync(CancellationToken.None));
+        var afterBytes = await File.ReadAllBytesAsync(path);
+        Assert.Equal(originalBytes, afterBytes);
+    }
+
+    [Fact]
+    public async Task ActivityStore_TruncatedAndWrongRootTypeReturnEmpty()
+    {
+        var path = PathFor("activity.json");
+        var store = new JsonActivityStore(path);
+
+        await File.WriteAllTextAsync(path, "{ \"schemaVersion\": 1, \"entries\": [");
+        Assert.Empty(await store.LoadAsync(CancellationToken.None));
+
+        await File.WriteAllTextAsync(path, "[]");
+        Assert.Empty(await store.LoadAsync(CancellationToken.None));
+
+        await File.WriteAllTextAsync(path, "\"not an object\"");
+        Assert.Empty(await store.LoadAsync(CancellationToken.None));
+
+        await File.WriteAllTextAsync(path, "null");
+        Assert.Empty(await store.LoadAsync(CancellationToken.None));
+
+        var originalBytes = await File.ReadAllBytesAsync(path);
+        Assert.Empty(await store.LoadAsync(CancellationToken.None));
+        var afterBytes = await File.ReadAllBytesAsync(path);
+        Assert.Equal(originalBytes, afterBytes);
+    }
+
+    [Fact]
+    public async Task ActivityStore_MixedValidInvalidNonUtcAndFutureEntriesFiltersSafely()
+    {
+        var path = PathFor("activity.json");
+        var now = new DateTimeOffset(2026, 2, 1, 12, 0, 0, TimeSpan.Zero);
+        await File.WriteAllTextAsync(path, """
+            {
+              "schemaVersion": 1,
+              "entries": [
+                { "id": "11111111-1111-1111-1111-111111111111", "timestampUtc": "2026-02-03T12:00:00+00:00", "action": "OpenTaskManager", "outcome": "OpenedTool", "errorCategory": "None" },
+                { "id": "00000000-0000-0000-0000-000000000000", "timestampUtc": "2026-02-01T10:00:00+00:00", "action": "OpenTaskManager", "outcome": "OpenedTool", "errorCategory": "None" },
+                { "id": "22222222-2222-2222-2222-222222222222", "timestampUtc": "2026-02-01T10:00:00+02:00", "action": "OpenTaskManager", "outcome": "OpenedTool", "errorCategory": "None" },
+                { "id": "33333333-3333-3333-3333-333333333333", "action": "OpenTaskManager", "outcome": "OpenedTool", "errorCategory": "None" },
+                { "id": "00000000-0000-0000-0000-000000000000", "timestampUtc": "2026-02-01T10:00:00+00:00", "action": "OpenTaskManager", "outcome": "OpenedTool", "errorCategory": "None" }
+              ]
+            }
+            """);
+        var store = new JsonActivityStore(path);
+        var loaded = await store.LoadAsync(CancellationToken.None);
+        Assert.Single(loaded);
+        Assert.Equal(new Guid("11111111-1111-1111-1111-111111111111"), loaded[0].Id);
+    }
+
     public void Dispose()
     {
         try

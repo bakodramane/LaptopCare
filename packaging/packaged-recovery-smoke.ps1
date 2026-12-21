@@ -265,6 +265,40 @@ try {
     }
     Add-ReportLine ''
 
+    # 4a. Corrupt/truncated activity.json recovery (process-level).
+    New-DataDirectory
+    $activityPath = Join-Path $DataDirectory 'activity.json'
+    $corruptActivityText = '{ "schemaVersion": 1, "entries": ['
+    $corruptActivityBytes = [System.Text.UTF8Encoding]::new($false).GetBytes($corruptActivityText)
+    [System.IO.File]::WriteAllBytes($activityPath, $corruptActivityBytes)
+    $process = Start-PackagedApp
+    Wait-AppReady -Process $process -Scenario 'Corrupt activity.json recovery'
+    Close-AppGracefully -Process $process -Scenario 'Corrupt activity.json recovery'
+    Assert-Check (Test-Path -LiteralPath $activityPath -PathType Leaf) 'Corrupt activity.json was deleted during launch or exit.'
+    $afterActivityBytes = [System.IO.File]::ReadAllBytes($activityPath)
+    Assert-Check ([System.Convert]::ToBase64String($afterActivityBytes) -ceq [System.Convert]::ToBase64String($corruptActivityBytes)) 'Corrupt activity.json changed during launch or exit.'
+    Assert-Check ((Get-DataFileNames) -eq 'activity.json') 'Corrupt activity.json recovery left unexpected files in the isolated app-data directory.'
+    Assert-Check (@(Get-AppProcessIds).Count -eq 0) 'Corrupt activity.json recovery left a stray LaptopCare process.'
+    Add-ReportLine 'Corrupt activity.json recovery: passed. The app started with an empty activity log, created its main window and session mutex and exited with code 0 without crashing. The malformed activity.json was preserved byte-for-byte; no rewrite or backup was expected or created.'
+    Add-ReportLine ''
+
+    # 4b. settings.json with unknown/invalid values recovery (process-level).
+    New-DataDirectory
+    $settingsPath = Join-Path $DataDirectory 'settings.json'
+    $invalidSettingsText = '{ "schemaVersion": 1, "language": "klingon", "activityRetentionDays": 999, "unexpectedField": true }'
+    $invalidSettingsBytes = [System.Text.UTF8Encoding]::new($false).GetBytes($invalidSettingsText)
+    [System.IO.File]::WriteAllBytes($settingsPath, $invalidSettingsBytes)
+    $process = Start-PackagedApp
+    Wait-AppReady -Process $process -Scenario 'Invalid settings.json values recovery'
+    Close-AppGracefully -Process $process -Scenario 'Invalid settings.json values recovery'
+    Assert-Check (Test-Path -LiteralPath $settingsPath -PathType Leaf) 'settings.json with unknown/invalid values was deleted during launch or exit.'
+    $afterInvalidSettingsBytes = [System.IO.File]::ReadAllBytes($settingsPath)
+    Assert-Check ([System.Convert]::ToBase64String($afterInvalidSettingsBytes) -ceq [System.Convert]::ToBase64String($invalidSettingsBytes)) 'settings.json with unknown/invalid values changed during launch or exit.'
+    Assert-Check ((Get-DataFileNames) -eq 'settings.json') 'Invalid settings values recovery left unexpected files in the isolated app-data directory.'
+    Assert-Check (@(Get-AppProcessIds).Count -eq 0) 'Invalid settings values recovery left a stray LaptopCare process.'
+    Add-ReportLine 'Invalid settings.json values recovery: passed. The app normalized unknown/invalid values to defaults, created its main window and session mutex and exited with code 0 without crashing. The original settings.json was preserved byte-for-byte; no rewrite or backup was expected or created.'
+    Add-ReportLine ''
+
     # 4. Single-instance session mutex behaviour.
     New-DataDirectory
     $settingsPath = Join-Path $DataDirectory 'settings.json'

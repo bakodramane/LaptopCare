@@ -321,3 +321,10 @@ These safeguards are **not implemented** by this read-only plan. A future writin
 ## Network and privacy
 
 - The LaptopCare application has no network access, telemetry, accounts, ads, background service or auto-start. The CI-only `LaptopCare.AuditTool` (not shipped and not called by the app) makes online NuGet and OSV.dev lookups during an audit; that is build/CI tooling only. All resources are local; the only clipboard use is a user-initiated copy of a fixed browser internal address. Folder analysis performs only local fixed-drive I/O; scanned paths stay out of ordinary activity logs.
+
+## Phase 6 activity and settings recovery audit
+
+- Audit confirmed that corrupt or truncated `activity.json` (invalid JSON, wrong root type, mixed valid/invalid/non-UTC entries, future timestamps) and `settings.json` with unknown language, invalid/out-of-range `activityRetentionDays`, missing/extra properties, wrong `SchemaVersion` or truncated JSON already fall back safely through `AtomicJson.ReadAsync` and the store load paths. No production defect was found and no production code change was required.
+- Recovery semantics are preserved: corrupt `settings.json` is backed up to `.corrupt` only on the next explicit save, and `activity.json` has no documented backup contract, so the packaged smoke asserts preservation rather than backup.
+- Locked or unreadable app-data files degrade safely because `AtomicJson.ReadAsync` catches IOException, UnauthorizedAccessException, JsonException and NotSupportedException and returns null, yielding defaults or an empty log without leaking raw exception text. Startup does not crash; exit performs no writes.
+- CI push triggers now track `freebuff/phase6-activity-recovery-audit` instead of the merged `freebuff/phase6-packaged-recovery-smoke`, alongside `main` and `pull_request`. `freebuff/**` was not used so abandoned scratch branches do not run CI.
