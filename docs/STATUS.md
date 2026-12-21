@@ -261,6 +261,7 @@
 - **CI trigger cleanup**: `.github/workflows/ci.yml` now tracks `freebuff/phase6-activity-recovery-audit` instead of the merged `freebuff/phase6-packaged-recovery-smoke`, alongside `main` and `pull_request`.
 - **Docs/README audit**: README, `packaging/PORTABLE-README.txt` and STATUS were checked for stale claims; README now mentions the SBOM audit tool, layout/contrast checks and single-instance behavior where maintainers look first.
 - **Limits preserved**: manual checks 1–93 remain unrun; builds remain unsigned development artefacts; no deletion, recycling, leftover detection, cache cleanup, uninstall execution, telemetry, background service, auto-updater or runtime network call was added.
+- **Validation observed**: local Linux Release build passed with 0 warnings and 0 errors; portable tests passed 417, failed 0, skipped 0. Windows/Linux CI run `50760246394` on commit `4e03469` passed: Linux job `156637600241` (9 steps) and Windows job `156637599705` (27 steps), including the extended packaged recovery smoke inside the temporary standard-account stage, Windows tests, package/SBOM audit, installer and performance stages.
 
 
 ## Validation actually run (Linux, .NET SDK 10.0.405)
