@@ -7,6 +7,8 @@ param(
     [Parameter(Mandatory = $true)][string]$TempRoot,
     [Parameter(Mandatory = $true)][string]$ExpectedAccountSid,
     [Parameter(Mandatory = $true)][string]$OutputPath,
+    [Parameter(Mandatory = $true)][string]$RecoverySmokeScript,
+    [Parameter(Mandatory = $true)][string]$RecoveryExecutable,
     [switch]$SmokeLaunch
 )
 
@@ -72,6 +74,32 @@ try {
     & $TestScript @parameters *> $OutputPath
     if (-not $?) {
         throw 'Installer test script reported failure.'
+    }
+
+    if (-not (Test-Path -LiteralPath $RecoverySmokeScript -PathType Leaf)) {
+        throw 'The packaged recovery smoke script was not found.'
+    }
+    if (-not (Test-Path -LiteralPath $RecoveryExecutable -PathType Leaf)) {
+        throw 'The packaged recovery smoke executable was not found.'
+    }
+    $recoveryDataDirectory = Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)) 'LaptopCare'
+    $recoveryReport = Join-Path (Split-Path -Parent $OutputPath) 'packaged-recovery-report.txt'
+    try {
+        & $RecoverySmokeScript `
+            -ExecutablePath $RecoveryExecutable `
+            -DataDirectory $recoveryDataDirectory `
+            -ReportPath $recoveryReport
+    }
+    catch {
+        Add-Content -LiteralPath $OutputPath -Value ("PACKAGED_RECOVERY_SMOKE_ERROR: " + $_.Exception.Message) -Encoding utf8
+        throw 'Packaged recovery smoke failed.'
+    }
+    finally {
+        if (Test-Path -LiteralPath $recoveryReport -PathType Leaf) {
+            foreach ($line in (Get-Content -LiteralPath $recoveryReport)) {
+                Add-Content -LiteralPath $OutputPath -Value $line -Encoding utf8
+            }
+        }
     }
     $exitCode = 0
 }

@@ -4,13 +4,7 @@ on:
   push:
     branches:
       - main
-      - freebuff/phase6-startup-idle-measurements
-      - freebuff/phase6-scan-measurements
-      - freebuff/phase6-scan-summary
-      - freebuff/phase6-sbom
-      - freebuff/phase6-keyboard-accessibility
-      - freebuff/phase6-sbom-vuln-check
-      - freebuff/phase6-layout-contrast-checks
+      - freebuff/phase6-packaged-recovery-smoke
   pull_request:
 
 permissions:
