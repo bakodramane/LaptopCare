@@ -4,7 +4,8 @@ on:
   push:
     branches:
       - main
-      - freebuff/phase6-release-prep
+  # Pull requests are validated by the pull_request trigger below, so per-branch
+  # push entries are no longer added here and do not accumulate.
   pull_request:
 
 permissions:
