@@ -120,12 +120,13 @@ public sealed class VersionConsistencyTests
     }
 
     [Fact]
-    public void CiWorkflow_UsesMsBuildVersionAndTracksReleasePrepBranch()
+    public void CiWorkflow_UsesMsBuildVersionAndTracksOnlyMain()
     {
         var ci = ReadRepoFile(".github/workflows/ci.yml");
 
         Assert.Contains("dotnet msbuild src/LaptopCare.Desktop/LaptopCare.Desktop.csproj -getProperty:Version", ci);
-        Assert.Contains("freebuff/phase6-release-prep", ci);
+        Assert.Contains("- main", ci);
+        Assert.DoesNotContain("freebuff/phase6-release-prep", ci);
         Assert.DoesNotContain("freebuff/phase6-activity-recovery-audit", ci);
     }
 
