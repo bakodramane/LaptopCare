@@ -15,13 +15,14 @@ public sealed class VersionConsistencyTests
     private static string RepoRoot => FindRepositoryRoot();
 
     private static string ReadRepoFile(string relativePath) =>
-        File.ReadAllText(Path.Combine(RepoRoot, relativePath.Replace('/', Path.DirectorySeparatorChar)));
+        File.ReadAllText(Path.Combine(RepoRoot, relativePath.Replace('/', Path.DirectorySeparatorChar)))
+            .Replace("\r\n", "\n");
 
     private static string ExtractFirst(string text, string pattern)
     {
         var match = Regex.Match(text, pattern, RegexOptions.Multiline);
         Assert.True(match.Success, $"Pattern not found: {pattern}");
-        return match.Groups[1].Value;
+        return match.Groups[1].Value.Trim();
     }
 
     [Fact]
