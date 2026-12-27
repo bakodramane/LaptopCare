@@ -67,7 +67,10 @@ public sealed class DashboardService
 
         try
         {
-            T? value = await provider(cancellationToken).ConfigureAwait(false);
+            // Both Windows providers can perform all their work before returning a Task.
+            // Keep the refresh gate until both workers have actually returned.
+            T? value = await Task.Run(() => provider(cancellationToken), cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
             return value is null
                 ? ProviderResult<T>.Unavailable(ProviderError.Unavailable())
                 : ProviderResult<T>.Available(value);

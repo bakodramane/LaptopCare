@@ -32,9 +32,9 @@ public sealed class HomeViewModel : PageViewModel
         _actionItems = ActionCatalog.All
             .Select(action => new ActionItemViewModel(action.Id, actions, localization, _ => onActionCompleted()))
             .ToList();
-        QuickScanCommand = new AsyncRelayCommand(ScanAsync, () => !IsScanning);
-        CancelCommand = new RelayCommand(Cancel, () => IsScanning);
-        RetryCommand = new AsyncRelayCommand(ScanAsync, () => !IsScanning && ShowRetry);
+        QuickScanCommand = new AsyncRelayCommand(ScanAsync, () => !IsDisposed && !IsScanning);
+        CancelCommand = new RelayCommand(Cancel, () => !IsDisposed && _scanCts is { IsCancellationRequested: false });
+        RetryCommand = new AsyncRelayCommand(ScanAsync, () => !IsDisposed && ShowRetry);
     }
 
     public override string NavTitleKey => "Nav.Home";
@@ -75,13 +75,11 @@ public sealed class HomeViewModel : PageViewModel
             ? T.HomeNeverRefreshed
             : T.Format("Home.LastRefreshFormat", _snapshot.RefreshedAtUtc.ToLocalTime().ToString("HH:mm:ss", T.Culture));
 
-    public string SummaryText => _snapshot is null
-        ? string.Empty
-        : _wasCancelled
-            ? T.HomeScanCancelled
-            : BuildSummary(_snapshot);
+    public string SummaryText => _wasCancelled
+        ? T.HomeScanCancelled
+        : _snapshot is null ? string.Empty : BuildSummary(_snapshot);
 
-    public bool ShowRetry => !IsScanning && _snapshot is not null && (_snapshot.HasIssues || _wasCancelled);
+    public bool ShowRetry => !IsScanning && (_wasCancelled || _snapshot?.HasIssues == true);
 
     public bool HasNoDrives => _snapshot is { Drives.IsAvailable: true } && Drives.Count == 0;
 
@@ -114,37 +112,56 @@ public sealed class HomeViewModel : PageViewModel
     public DiagnosticReportDashboard CaptureReportDashboard() =>
         DiagnosticReportSnapshotFactory.CaptureDashboard(_snapshot, _wasCancelled);
 
-    private void Cancel() => _scanCts?.Cancel();
+    private void Cancel()
+    {
+        _scanCts?.Cancel();
+        ScanStatusText = T.CommonCancelling;
+        CancelCommand.RaiseCanExecuteChanged();
+    }
 
     private async Task ScanAsync()
     {
-        if (IsScanning)
+        if (IsDisposed || IsScanning)
         {
             return;
         }
 
-        _scanCts?.Dispose();
         var cts = new CancellationTokenSource();
         _scanCts = cts;
-        _wasCancelled = false;
         ScanStatusText = T.HomeScanProgress;
         IsScanning = true;
 
         try
         {
             var snapshot = await _dashboard.QuickScanAsync(cts.Token);
-            _snapshot = snapshot;
-            _wasCancelled = snapshot.WasCancelled;
+            if (IsDisposed)
+            {
+                return;
+            }
+
+            // Cancellation can arrive after the workers finish but before this dispatcher turn.
+            _wasCancelled = cts.IsCancellationRequested || snapshot.WasCancelled;
+            if (!_wasCancelled)
+            {
+                _snapshot = snapshot;
+            }
+
             ApplySnapshot();
         }
         catch (RefreshInProgressException)
         {
-            ScanStatusText = T.HomeScanAlreadyRunning;
+            if (!IsDisposed)
+            {
+                ScanStatusText = T.HomeScanAlreadyRunning;
+            }
         }
         catch (OperationCanceledException)
         {
-            _wasCancelled = true;
-            ApplySnapshot();
+            if (!IsDisposed)
+            {
+                _wasCancelled = true;
+                ApplySnapshot();
+            }
         }
         finally
         {
@@ -154,9 +171,10 @@ public sealed class HomeViewModel : PageViewModel
             }
 
             cts.Dispose();
-            IsScanning = false;
-            OnPropertyChanged(nameof(ShowRetry));
-            RaiseCommandStates();
+            if (!IsDisposed)
+            {
+                IsScanning = false;
+            }
         }
     }
 
@@ -241,9 +259,9 @@ public sealed class HomeViewModel : PageViewModel
 
     protected override void OnLanguageChanged()
     {
-        if (!IsScanning)
+        if (IsScanning)
         {
-            ScanStatusText = _scanCts is not null ? T.HomeScanProgress : string.Empty;
+            ScanStatusText = _scanCts?.IsCancellationRequested == true ? T.CommonCancelling : T.HomeScanProgress;
         }
 
         ApplySnapshot();
@@ -258,7 +276,6 @@ public sealed class HomeViewModel : PageViewModel
         }
 
         _scanCts?.Cancel();
-        _scanCts?.Dispose();
         _scanCts = null;
         foreach (var item in _actionItems)
         {

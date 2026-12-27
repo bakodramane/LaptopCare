@@ -9,7 +9,7 @@ LaptopCare adds a small fixed set of keyboard shortcuts for page navigation, mov
 | `Ctrl+Page Down` | Next page | Moves to the next page in the left navigation rail and wraps from the last page to the first. |
 | `Ctrl+Page Up` | Previous page | Moves to the previous page in the left navigation rail and wraps from the first page to the last. |
 | `F6` | Move focus | Toggles keyboard focus between the navigation list and the first enabled focusable control in the current page content. |
-| `Esc` | Cancel active read-only operation | Cancels the operation that is currently running on the selected page: Quick Scan, folder scan, duplicate search, proposal check or installed-application listing. |
+| `Esc` | Cancel active read-only operation | Cancels the operation that is currently running on the selected page: Quick Scan, folder scan, duplicate search, proposal check, process refresh or installed-application listing. |
 
 The same help is shown in English and French in the **Keyboard shortcuts** card on **Activity and settings**.
 
@@ -21,9 +21,10 @@ The same help is shown in English and French in the **Keyboard shortcuts** card 
 - `Esc` calls the existing cancellation command through `PageViewModel.ActiveCancellationCommand`:
   - Home: `CancelCommand`.
   - Storage and cleanup: `CancelScanCommand`, `CancelDuplicatesCommand` or `CancelRevalidationCommand`, whichever read-only operation is active.
-  - Apps and memory: `CancelSoftwareCommand`.
+  - On Apps and memory, Esc invokes `CancelSoftwareCommand` while the installed-app listing is active and `CancelProcessesCommand` otherwise. If both are running, the dedicated Cancel buttons let you choose which one to stop.
   - Browsers and Activity and settings: no active read-only operation, so the command is unavailable.
 - The shortcut is unavailable when the underlying cancel command is unavailable, and it reuses the command's existing overlap guards and cancellation behaviour.
+- Quick Scan and process refresh show a pending message until the current Windows read returns. The same refresh cannot start again during that interval. Leaving Apps and memory cancels an active process refresh and discards late results, even if you immediately return.
 - Cancellation keeps the established results: Quick Scan keeps the last snapshot and marks the scan cancelled; a folder scan returns its cancelled/partial result; a cancelled duplicate search is incomplete; a cancelled proposal check reports `Cancelled` and restores editing; a cancelled application listing reports `Cancelled` and does not claim a complete inventory.
 - No shortcut starts a scan, changes retention, clears history, launches maintenance tools, opens Explorer, recycles files or performs cleanup.
 - No shortcut writes Activity history, changes settings, changes proposal selections or changes diagnostic report redaction.

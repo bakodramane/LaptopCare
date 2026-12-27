@@ -110,27 +110,72 @@ public sealed class DashboardServiceTests
     }
 
     [Fact]
-    public async Task QuickScan_CancellationDuringScanIsReportedAsCancelled()
+    public async Task QuickScan_IndependentMemoryCancellationPreservesDrives()
     {
         using var cts = new CancellationTokenSource();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var memory = new FakeMemoryInfoProvider
         {
-            Handler = async token =>
+            Handler = async _ =>
             {
-                await Task.Delay(Timeout.InfiniteTimeSpan, token).ConfigureAwait(true);
+                started.SetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, cts.Token);
                 return new MemoryMeasurement(1, 1);
             },
         };
         var drives = new FakeDriveInfoProvider();
         var service = new DashboardService(new FakeClock(), drives, memory);
 
-        var scanTask = service.QuickScanAsync(cts.Token);
+        var scanTask = service.QuickScanAsync(CancellationToken.None);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
         cts.Cancel();
         var snapshot = await scanTask;
 
         Assert.Equal(ProviderState.Available, snapshot.Drives.State);
         Assert.Equal(ProviderState.Cancelled, snapshot.Memory.State);
         Assert.True(snapshot.WasCancelled);
+    }
+
+    [Fact]
+    public async Task QuickScan_CallerCancellationReachesBothActiveProviders()
+    {
+        using var cts = new CancellationTokenSource();
+        var drivesStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var memoryStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var drives = new FakeDriveInfoProvider
+        {
+            Handler = async token =>
+            {
+                drivesStarted.SetResult();
+                await Task.Delay(TimeSpan.FromSeconds(10), token);
+                return [];
+            },
+        };
+        var memory = new FakeMemoryInfoProvider
+        {
+            Handler = async token =>
+            {
+                memoryStarted.SetResult();
+                await Task.Delay(TimeSpan.FromSeconds(10), token);
+                return new MemoryMeasurement(100, 50);
+            },
+        };
+
+        var service = new DashboardService(new FakeClock(), drives, memory);
+        var scan = service.QuickScanAsync(cts.Token);
+        try
+        {
+            await Task.WhenAll(drivesStarted.Task, memoryStarted.Task).WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        finally
+        {
+            cts.Cancel();
+        }
+
+        var snapshot = await scan.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(ProviderState.Cancelled, snapshot.Drives.State);
+        Assert.Equal(ProviderState.Cancelled, snapshot.Memory.State);
+        Assert.False(service.IsRefreshing);
     }
 
     [Fact]
@@ -148,10 +193,10 @@ public sealed class DashboardServiceTests
         Assert.True(service.IsRefreshing);
 
         await Assert.ThrowsAsync<RefreshInProgressException>(() => service.QuickScanAsync(CancellationToken.None));
-        Assert.Equal(1, drives.CallCount);
 
         released.SetResult(new MemoryMeasurement(100, 50));
         var snapshot = await first;
+        Assert.Equal(1, drives.CallCount);
 
         Assert.Equal(ProviderState.Available, snapshot.Memory.State);
         Assert.False(service.IsRefreshing);
@@ -159,6 +204,64 @@ public sealed class DashboardServiceTests
         // A later refresh is allowed again.
         var second = await service.QuickScanAsync(CancellationToken.None);
         Assert.Equal(ProviderState.Available, second.Drives.State);
+    }
+
+    [Fact]
+    public async Task QuickScan_StartsMemoryDuringBlockingDriveEnumeration()
+    {
+        using var memoryStarted = new ManualResetEventSlim();
+        var drives = new FakeDriveInfoProvider
+        {
+            Handler = _ => memoryStarted.Wait(TimeSpan.FromSeconds(5))
+                ? Task.FromResult<IReadOnlyList<DriveMeasurement>>([])
+                : throw new TimeoutException("Memory did not start while drive enumeration was blocked."),
+        };
+        var memory = new FakeMemoryInfoProvider
+        {
+            Handler = _ =>
+            {
+                memoryStarted.Set();
+                return Task.FromResult(new MemoryMeasurement(100, 50));
+            },
+        };
+
+        var snapshot = await new DashboardService(new FakeClock(), drives, memory).QuickScanAsync(CancellationToken.None);
+
+        Assert.Equal(ProviderState.Available, snapshot.Drives.State);
+        Assert.Equal(ProviderState.Available, snapshot.Memory.State);
+    }
+
+    [Fact]
+    public async Task QuickScan_DiscardsLateResultAndHoldsGateUntilCancelledReaderReturns()
+    {
+        using var cts = new CancellationTokenSource();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var memory = new FakeMemoryInfoProvider
+        {
+            Handler = async _ =>
+            {
+                started.TrySetResult();
+                await release.Task;
+                return new MemoryMeasurement(100, 50);
+            },
+        };
+        var service = new DashboardService(new FakeClock(), new FakeDriveInfoProvider(), memory);
+        var scan = service.QuickScanAsync(cts.Token);
+        try
+        {
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            cts.Cancel();
+            Assert.True(service.IsRefreshing);
+            await Assert.ThrowsAsync<RefreshInProgressException>(() => service.QuickScanAsync(CancellationToken.None));
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+
+        Assert.Equal(ProviderState.Cancelled, (await scan).Memory.State);
+        Assert.Equal(ProviderState.Available, (await service.QuickScanAsync(CancellationToken.None)).Memory.State);
     }
 
     [Fact]

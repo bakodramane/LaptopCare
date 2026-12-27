@@ -35,7 +35,8 @@ public sealed class AppsMemoryViewModel : PageViewModel
     private bool _isActive;
     private bool _isSampling;
     private bool _isLoadingProcesses;
-    private string _processesErrorMessage = string.Empty;
+    private CancellationTokenSource? _processCts;
+    private ErrorCategory? _processError;
     private long _softwareGeneration;
     private bool _isLoadingSoftware;
     private InstalledSoftwareInventoryResult? _softwareResult;
@@ -58,7 +59,9 @@ public sealed class AppsMemoryViewModel : PageViewModel
         _actions = ActionCatalog.ForCategory(MaintenanceCategory.AppsAndMemory)
             .Select(action => new ActionItemViewModel(action.Id, service, localization, _ => onActionCompleted()))
             .ToList();
-        RefreshProcessesCommand = new AsyncRelayCommand(RefreshProcessesAsync, () => !IsLoadingProcesses);
+        RefreshProcessesCommand = new AsyncRelayCommand(RefreshProcessesAsync, () => !IsDisposed && !IsLoadingProcesses);
+        CancelProcessesCommand = new RelayCommand(CancelProcesses,
+            () => !IsDisposed && _processCts is { IsCancellationRequested: false });
         LoadSoftwareCommand = new AsyncRelayCommand(LoadInstalledSoftwareAsync, () => !IsLoadingSoftware && !IsDisposed);
         CancelSoftwareCommand = new RelayCommand(CancelInstalledSoftware, () => IsLoadingSoftware);
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
@@ -79,11 +82,14 @@ public sealed class AppsMemoryViewModel : PageViewModel
 
     public AsyncRelayCommand RefreshProcessesCommand { get; }
 
+    public RelayCommand CancelProcessesCommand { get; }
+
     public AsyncRelayCommand LoadSoftwareCommand { get; }
 
     public RelayCommand CancelSoftwareCommand { get; }
 
-    public override ICommand? ActiveCancellationCommand => CancelSoftwareCommand;
+    public override ICommand? ActiveCancellationCommand =>
+        IsLoadingSoftware ? CancelSoftwareCommand : CancelProcessesCommand;
 
     public PointCollection TrendPoints
     {
@@ -107,22 +113,26 @@ public sealed class AppsMemoryViewModel : PageViewModel
             if (SetProperty(ref _isLoadingProcesses, value))
             {
                 RefreshProcessesCommand.RaiseCanExecuteChanged();
+                CancelProcessesCommand.RaiseCanExecuteChanged();
+                OnPropertyChanged(nameof(ProcessProgressText));
                 OnPropertyChanged(nameof(ShowProcessesEmpty));
             }
         }
     }
 
-    public string ProcessesErrorMessage
+    public string ProcessProgressText => _processCts?.IsCancellationRequested == true
+        ? T.CommonCancelling : T.AppsMemoryProcessesLoading;
+
+    public string ProcessesErrorMessage => _processError is { } category
+        ? T.Format("AppsMemory.ProcessesErrorFormat", T.ErrorText(category))
+        : string.Empty;
+
+    private void SetProcessError(ErrorCategory? category)
     {
-        get => _processesErrorMessage;
-        private set
-        {
-            if (SetProperty(ref _processesErrorMessage, value))
-            {
-                OnPropertyChanged(nameof(HasProcessesError));
-                OnPropertyChanged(nameof(ShowProcessesEmpty));
-            }
-        }
+        _processError = category;
+        OnPropertyChanged(nameof(ProcessesErrorMessage));
+        OnPropertyChanged(nameof(HasProcessesError));
+        OnPropertyChanged(nameof(ShowProcessesEmpty));
     }
 
     public bool HasProcessRows => ProcessRows.Count > 0;
@@ -198,6 +208,7 @@ public sealed class AppsMemoryViewModel : PageViewModel
     {
         _isActive = false;
         _timer.Stop();
+        CancelProcesses();
         _pageCts?.Cancel();
         _pageCts?.Dispose();
         _pageCts = null;
@@ -285,35 +296,56 @@ public sealed class AppsMemoryViewModel : PageViewModel
         OnPropertyChanged(nameof(HasTrendSamples));
     }
 
+    private void CancelProcesses()
+    {
+        if (_processCts is { IsCancellationRequested: false } cts)
+        {
+            cts.Cancel();
+            CancelProcessesCommand.RaiseCanExecuteChanged();
+            OnPropertyChanged(nameof(ProcessProgressText));
+        }
+    }
+
     private async Task RefreshProcessesAsync()
     {
-        if (IsLoadingProcesses)
+        if (IsDisposed || IsLoadingProcesses)
         {
             return;
         }
 
+        using var cts = new CancellationTokenSource();
+        _processCts = cts;
         IsLoadingProcesses = true;
-        ProcessesErrorMessage = string.Empty;
+        SetProcessError(null);
+        _lastProcesses = [];
+        RebuildProcessRows();
         try
         {
-            var items = await _processes.GetTopProcessesAsync(8, CancellationToken.None);
-            _lastProcesses = items;
-            RebuildProcessRows();
+            // The provider may enumerate synchronously. Keep the command busy until it exits.
+            var items = await Task.Run(() => _processes.GetTopProcessesAsync(8, cts.Token), cts.Token);
+            if (!cts.IsCancellationRequested && !IsDisposed)
+            {
+                _lastProcesses = items;
+                RebuildProcessRows();
+            }
         }
         catch (OperationCanceledException)
         {
         }
-        catch (ProviderException ex)
+        catch (Exception ex)
         {
-            ProcessesErrorMessage = T.Format("AppsMemory.ProcessesErrorFormat", T.ErrorText(ex.Category));
-        }
-        catch (Exception)
-        {
-            ProcessesErrorMessage = T.Format("AppsMemory.ProcessesErrorFormat", T.ErrorText(ErrorCategory.ProviderFailed));
+            if (!cts.IsCancellationRequested && !IsDisposed)
+            {
+                SetProcessError(ex is ProviderException error ? error.Category : ErrorCategory.ProviderFailed);
+            }
         }
         finally
         {
-            IsLoadingProcesses = false;
+            _processCts = null;
+            if (!IsDisposed)
+            {
+                IsLoadingProcesses = false;
+            }
         }
     }
 
@@ -483,10 +515,6 @@ public sealed class AppsMemoryViewModel : PageViewModel
         RebuildProcessRows();
         RebuildSoftwareRows();
         RaiseSoftwareErrorChanged();
-        if (!string.IsNullOrEmpty(ProcessesErrorMessage))
-        {
-            ProcessesErrorMessage = T.Format("AppsMemory.ProcessesErrorFormat", T.ErrorText(ErrorCategory.ProviderFailed));
-        }
 
         OnPropertyChanged(string.Empty);
     }
@@ -501,6 +529,7 @@ public sealed class AppsMemoryViewModel : PageViewModel
         _isActive = false;
         _timer.Stop();
         _timer.Tick -= OnTimerTick;
+        _processCts?.Cancel();
         _pageCts?.Cancel();
         _pageCts?.Dispose();
         _pageCts = null;

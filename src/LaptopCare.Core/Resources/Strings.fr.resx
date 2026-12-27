@@ -41,6 +41,7 @@
   <data name="Home.NoDrives" xml:space="preserve"><value>Aucun lecteur fixe trouvé.</value></data>
   <data name="Home.DriveUnavailable" xml:space="preserve"><value>Impossible de lire la capacité de ce lecteur.</value></data>
   <data name="Home.MemoryUnavailable" xml:space="preserve"><value>Impossible de lire la mémoire physique.</value></data>
+  <data name="Common.Cancelling" xml:space="preserve"><value>Annulation en cours… Attente de la fin de la lecture.</value></data>
   <data name="Home.ScanProgress" xml:space="preserve"><value>Vérification des lecteurs et de la mémoire…</value></data>
   <data name="Home.ScanCancelled" xml:space="preserve"><value>L’analyse rapide a été annulée. Les derniers résultats restent affichés.</value></data>
   <data name="Home.ScanAlreadyRunning" xml:space="preserve"><value>Une analyse rapide est déjà en cours.</value></data>
@@ -174,7 +175,7 @@
   <data name="Shortcuts.NextPage" xml:space="preserve"><value>Ctrl+Page vers le bas : page suivante</value></data>
   <data name="Shortcuts.PreviousPage" xml:space="preserve"><value>Ctrl+Page vers le haut : page précédente</value></data>
   <data name="Shortcuts.ToggleFocus" xml:space="preserve"><value>F6 : déplacer le focus entre la navigation et le contenu de la page</value></data>
-  <data name="Shortcuts.CancelOperation" xml:space="preserve"><value>Échap : annuler l’opération en lecture seule en cours (analyse rapide, analyse de dossier, recherche de doublons, vérification de proposition ou liste des applications)</value></data>
+  <data name="Shortcuts.CancelOperation" xml:space="preserve"><value>Échap : annuler l’opération en lecture seule en cours (analyse rapide, analyse de dossier, recherche de doublons, vérification de proposition, actualisation des processus ou liste des applications)</value></data>
   <data name="Shortcuts.Note" xml:space="preserve"><value>Ces raccourcis naviguent, déplacent le focus ou annulent seulement une opération déjà en cours. Ils ne démarrent aucune analyse, ne modifient aucun paramètre, n’effacent aucun historique et n’ouvrent aucun outil. Échap ne fait rien lorsqu’aucune opération n’est en cours et ne ferme pas LaptopCare. Tab, Maj+Tab, Ctrl+C, Ctrl+V et les autres touches d’édition standard conservent leur comportement habituel.</value></data>
   <data name="Outcome.OpenedSettings" xml:space="preserve"><value>Paramètres Windows ouverts</value></data>
   <data name="Outcome.OpenedTool" xml:space="preserve"><value>Outil Windows ouvert</value></data>

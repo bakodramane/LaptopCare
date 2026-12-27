@@ -41,6 +41,7 @@
   <data name="Home.NoDrives" xml:space="preserve"><value>No fixed drives were found.</value></data>
   <data name="Home.DriveUnavailable" xml:space="preserve"><value>Capacity could not be read for this drive.</value></data>
   <data name="Home.MemoryUnavailable" xml:space="preserve"><value>Physical memory could not be read.</value></data>
+  <data name="Common.Cancelling" xml:space="preserve"><value>Cancelling… Waiting for the current read to finish.</value></data>
   <data name="Home.ScanProgress" xml:space="preserve"><value>Checking drives and memory…</value></data>
   <data name="Home.ScanCancelled" xml:space="preserve"><value>Quick Scan was cancelled. The last results stay visible.</value></data>
   <data name="Home.ScanAlreadyRunning" xml:space="preserve"><value>A Quick Scan is already running.</value></data>
@@ -174,7 +175,7 @@
   <data name="Shortcuts.NextPage" xml:space="preserve"><value>Ctrl+Page Down: next page</value></data>
   <data name="Shortcuts.PreviousPage" xml:space="preserve"><value>Ctrl+Page Up: previous page</value></data>
   <data name="Shortcuts.ToggleFocus" xml:space="preserve"><value>F6: move focus between navigation and page content</value></data>
-  <data name="Shortcuts.CancelOperation" xml:space="preserve"><value>Esc: cancel the active read-only operation (Quick Scan, folder scan, duplicate search, proposal check or app listing)</value></data>
+  <data name="Shortcuts.CancelOperation" xml:space="preserve"><value>Esc: cancel the active read-only operation (Quick Scan, folder scan, duplicate search, proposal check, process refresh or app listing)</value></data>
   <data name="Shortcuts.Note" xml:space="preserve"><value>These shortcuts only navigate, move focus or cancel an operation that is already running. They never start a scan, change settings, clear history or open a tool. Esc does nothing when no operation is running and does not close LaptopCare. Tab, Shift+Tab, Ctrl+C, Ctrl+V and other standard editing keys keep their usual behaviour.</value></data>
   <data name="Outcome.OpenedSettings" xml:space="preserve"><value>Opened Windows Settings</value></data>
   <data name="Outcome.OpenedTool" xml:space="preserve"><value>Opened a Windows tool</value></data>

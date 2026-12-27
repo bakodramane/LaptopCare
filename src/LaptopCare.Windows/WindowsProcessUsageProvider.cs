@@ -22,14 +22,11 @@ public sealed class WindowsProcessUsageProvider : IProcessUsageProvider
         {
             var results = new List<ProcessUsage>();
             var processes = Process.GetProcesses();
-            foreach (var process in processes)
+            try
             {
-                using (process)
+                foreach (var process in processes)
                 {
-                    if (cancellationToken.IsCancellationRequested)
-                    {
-                        cancellationToken.ThrowIfCancellationRequested();
-                    }
+                    cancellationToken.ThrowIfCancellationRequested();
 
                     try
                     {
@@ -44,7 +41,16 @@ public sealed class WindowsProcessUsageProvider : IProcessUsageProvider
                     }
                 }
             }
+            finally
+            {
+                // Enumeration returns the entire array, including processes we never reached.
+                foreach (var process in processes)
+                {
+                    process.Dispose();
+                }
+            }
 
+            cancellationToken.ThrowIfCancellationRequested();
             var top = results
                 .OrderByDescending(item => item.WorkingSetBytes ?? 0)
                 .ThenBy(item => item.ProcessName, StringComparer.OrdinalIgnoreCase)

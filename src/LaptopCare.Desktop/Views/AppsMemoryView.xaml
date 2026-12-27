@@ -166,11 +166,16 @@
       <StackPanel>
         <TextBlock Text="{Binding T.AppsMemoryTopProcessesHeading}" Style="{StaticResource SectionHeading}" />
         <TextBlock Text="{Binding T.AppsMemoryTopProcessesNote}" Style="{StaticResource SmallText}" Margin="0,0,0,8" />
-        <Button Content="{Binding T.AppsMemoryTopProcessesButton}"
-                Command="{Binding RefreshProcessesCommand}"
-                Style="{StaticResource ActionButton}"
-                HorizontalAlignment="Left" />
-        <TextBlock Text="{Binding T.AppsMemoryProcessesLoading}"
+        <WrapPanel>
+          <Button Content="{Binding T.AppsMemoryTopProcessesButton}"
+                  Command="{Binding RefreshProcessesCommand}"
+                  Style="{StaticResource ActionButton}" />
+          <Button Content="{Binding T.CommonCancel}"
+                  Command="{Binding CancelProcessesCommand}"
+                  Style="{StaticResource ActionButton}"
+                  Visibility="{Binding IsLoadingProcesses, Converter={StaticResource BoolToVisibility}}" />
+        </WrapPanel>
+        <TextBlock Text="{Binding ProcessProgressText}"
                    Style="{StaticResource BodyText}"
                    Margin="0,6,0,0"
                    Visibility="{Binding IsLoadingProcesses, Converter={StaticResource BoolToVisibility}}" />
