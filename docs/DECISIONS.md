@@ -19,6 +19,12 @@
 - Fixed drives only (`DriveType.Fixed`); removable and network drives are not listed. A drive whose capacity cannot be read stays listed with unknown capacity.
 - Process working sets are shown individually, never summed. The UI states they are not additive and skips unreadable processes.
 
+### Dashboard responsiveness
+
+Quick Scan schedules one worker per provider behind the existing single-refresh guard. This allows physical memory measurement to start while drive metadata is slow. The process refresh command schedules one worker for the whole list and disposes every process object, including unvisited entries after cancellation. No read spawns a worker per drive or process.
+
+Cancellation is cooperative. A Windows call already in progress may take time to return. The dispatcher remains available to show the pending state and process input. The view models own their cancellation sources until completion, ignore late results and only publish measurements on the UI thread. Cancelling Quick Scan preserves the last completed snapshot and its timestamp. Starting a process refresh clears the old rows. Leaving Apps and memory cancels that refresh. See [keyboard behaviour](KEYBOARD_SHORTCUTS.md).
+
 ## Launch safety
 
 - The only action identifiers are `MaintenanceActionId`; the only destinations are `LaunchTarget`. `ActionCatalog` is the single fixed mapping, and `LaunchPolicy` rejects undefined enum values and targets not in the catalog before any process call.

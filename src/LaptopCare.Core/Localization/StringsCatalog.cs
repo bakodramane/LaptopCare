@@ -59,6 +59,7 @@ public sealed class StringsCatalog
     public string HomeNoDrives => Get("Home.NoDrives");
     public string HomeDriveUnavailable => Get("Home.DriveUnavailable");
     public string HomeMemoryUnavailable => Get("Home.MemoryUnavailable");
+    public string CommonCancelling => Get("Common.Cancelling");
     public string HomeScanProgress => Get("Home.ScanProgress");
     public string HomeScanCancelled => Get("Home.ScanCancelled");
     public string HomeScanAlreadyRunning => Get("Home.ScanAlreadyRunning");

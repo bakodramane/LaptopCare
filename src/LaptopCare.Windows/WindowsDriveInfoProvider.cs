@@ -24,7 +24,7 @@ public sealed class WindowsDriveInfoProvider : IDriveInfoProvider
                     continue;
                 }
 
-                drives.Add(ReadDrive(drive));
+                drives.Add(ReadDrive(drive, cancellationToken));
             }
 
             return Task.FromResult<IReadOnlyList<DriveMeasurement>>(drives);
@@ -39,7 +39,7 @@ public sealed class WindowsDriveInfoProvider : IDriveInfoProvider
         }
     }
 
-    private static DriveMeasurement ReadDrive(DriveInfo drive)
+    private static DriveMeasurement ReadDrive(DriveInfo drive, CancellationToken cancellationToken)
     {
         var name = drive.Name;
         string? label = null;
@@ -49,10 +49,12 @@ public sealed class WindowsDriveInfoProvider : IDriveInfoProvider
 
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (drive.IsReady)
             {
                 try
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     label = drive.VolumeLabel;
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -61,6 +63,7 @@ public sealed class WindowsDriveInfoProvider : IDriveInfoProvider
 
                 try
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     fileSystem = drive.DriveFormat;
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -69,7 +72,9 @@ public sealed class WindowsDriveInfoProvider : IDriveInfoProvider
 
                 try
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     var size = drive.TotalSize;
+                    cancellationToken.ThrowIfCancellationRequested();
                     var available = drive.AvailableFreeSpace;
                     if (size > 0 && available >= 0)
                     {

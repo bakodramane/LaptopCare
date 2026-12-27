@@ -1,5 +1,13 @@
 # Status
 
+## Milestone B · Responsive Quick Scan and process refresh
+
+Branch `codex/responsive-dashboard` started at `44160ec70d8162b8f7dd9df07ae1f8ac346b96a3` after PR #41. Quick Scan providers and process enumeration now run off the UI thread. Cancellation remains pending until outstanding calls return. A cancelled Quick Scan keeps the previous snapshot. Process refresh drops late results after cancellation, navigation or disposal. See [dashboard decisions](DECISIONS.md#dashboard-responsiveness) and [keyboard shortcuts](KEYBOARD_SHORTCUTS.md).
+
+On Linux with SDK 10.0.405, the baseline passed 442 portable tests. Two new dashboard tests failed before the fix. Memory collection waited for a blocked drive reader and a late memory result was accepted after cancellation. After the fix, the DashboardServiceTests filter passed all 11 cases. The Release build and `bash tools/check-improvement.sh all` passed with 445 portable tests, zero skips and no build warnings or errors.
+
+Six cases in `DashboardResponsivenessTests` compiled and passed a supplementary Linux simulation using the actual view models with a single-threaded queue and stand-ins for WPF types. Native WPF execution, Windows provider behaviour and packaged startup still need Windows CI. Repeat manual checks 3, 11 and 76 on Windows 11, including slow reads, cancellation and close. No native timing claims are made.
+
 ## Milestone A · Protect settings and activity
 
 Task branch `codex/protect-persistence` started at `62fed513d4c8243c6d5bd18984308f4b6a1945fb`. Routine updates now preserve unsupported or unreadable files. Explicit Clear and malformed-file recovery follow the [retention policy](ACTIVITY_RETENTION.md#opening-files-from-another-version).
