@@ -44,6 +44,8 @@ public sealed class StorageViewModel : PageViewModel
     private FolderUsageSummary? _folderUsageSummary;
     private FileResultRow? _selectedFile;
     private string? _filterErrorKey;
+    private bool _invalidMinimum;
+    private bool _invalidMaximum;
     private bool _suppressFilterUpdates;
     private string _filterMinMiB = string.Empty;
     private string _filterMaxMiB = string.Empty;
@@ -476,8 +478,17 @@ public sealed class StorageViewModel : PageViewModel
 
     public string FilterErrorText => _filterErrorKey is null ? string.Empty : T.Get(_filterErrorKey);
 
-    public string FilterSummaryText =>
-        _lastResult is null ? string.Empty : T.FolderResultsSummary(_filteredFiles.Count, _lastResult.Files.Count);
+    public string MinSizeFilterError => _invalidMinimum ? FilterErrorText : string.Empty;
+
+    public string MaxSizeFilterError => _invalidMaximum ? FilterErrorText : string.Empty;
+
+    public string ExtensionFilterError => _filterErrorKey == "Folder.FilterInvalidExtension" ? FilterErrorText : string.Empty;
+
+    public string DateFilterError => _filterErrorKey == "Folder.FilterInvalidDate" ? FilterErrorText : string.Empty;
+
+    public string FilterSummaryText => _lastResult is null ? string.Empty :
+        HasFilterError ? T.Format("Folder.FilterInvalidSummaryFormat", _lastResult.Files.Count) :
+        T.FolderResultsSummary(_filteredFiles.Count, _lastResult.Files.Count);
 
     public bool ShowNoResults => ShowResultDetails && _filteredFiles.Count == 0;
 
@@ -1262,6 +1273,10 @@ public sealed class StorageViewModel : PageViewModel
         RebuildFileRows();
         OnPropertyChanged(nameof(FilterErrorText));
         OnPropertyChanged(nameof(HasFilterError));
+        OnPropertyChanged(nameof(MinSizeFilterError));
+        OnPropertyChanged(nameof(MaxSizeFilterError));
+        OnPropertyChanged(nameof(ExtensionFilterError));
+        OnPropertyChanged(nameof(DateFilterError));
         OnPropertyChanged(nameof(FilterSummaryText));
         OnPropertyChanged(nameof(ShowNoResults));
         OnPropertyChanged(nameof(ShowSelectFileHint));
@@ -1389,8 +1404,9 @@ public sealed class StorageViewModel : PageViewModel
         filter = StorageFileFilter.All;
         errorKey = null;
 
-        if (!TryParseOptionalMiB(FilterMinMiB, out var minimum) ||
-            !TryParseOptionalMiB(FilterMaxMiB, out var maximum))
+        _invalidMinimum = !TryParseOptionalMiB(FilterMinMiB, out var minimum);
+        _invalidMaximum = !TryParseOptionalMiB(FilterMaxMiB, out var maximum);
+        if (_invalidMinimum || _invalidMaximum)
         {
             errorKey = "Folder.FilterInvalidSize";
             return false;
@@ -1398,6 +1414,8 @@ public sealed class StorageViewModel : PageViewModel
 
         if (minimum is not null && maximum is not null && minimum > maximum)
         {
+            _invalidMinimum = true;
+            _invalidMaximum = true;
             errorKey = "Folder.FilterInvalidRange";
             return false;
         }
@@ -1430,24 +1448,11 @@ public sealed class StorageViewModel : PageViewModel
             }
         }
 
-        DateTimeOffset? modifiedFrom = null;
-        DateTimeOffset? modifiedBefore = null;
-        if (FilterModifiedFrom is { } fromDate &&
-            FilterModifiedTo is { } toDate &&
-            fromDate.Date > toDate.Date)
+        if (!StorageDateRange.TryGetUtcBounds(FilterModifiedFrom, FilterModifiedTo, TimeZoneInfo.Local,
+                out var modifiedFrom, out var modifiedBefore))
         {
             errorKey = "Folder.FilterInvalidDate";
             return false;
-        }
-
-        if (FilterModifiedFrom is { } from)
-        {
-            modifiedFrom = LocalDayStart(from);
-        }
-
-        if (FilterModifiedTo is { } to)
-        {
-            modifiedBefore = LocalDayStart(to.AddDays(1));
         }
 
         filter = new StorageFileFilter(minimum, maximum, extensions, modifiedFrom, modifiedBefore);
@@ -1476,20 +1481,14 @@ public sealed class StorageViewModel : PageViewModel
         }
 
         var byteValue = value * 1024d * 1024d;
-        if (byteValue > long.MaxValue)
+        // The first out-of-range double is exactly 2^63 (long.MaxValue rounds up to it).
+        if (byteValue >= (double)long.MaxValue)
         {
             return false;
         }
 
         bytes = (long)Math.Round(byteValue);
         return true;
-    }
-
-    private static DateTimeOffset LocalDayStart(DateTime date)
-    {
-        var unspecified = DateTime.SpecifyKind(date.Date, DateTimeKind.Unspecified);
-        var utc = TimeZoneInfo.ConvertTimeToUtc(unspecified, TimeZoneInfo.Local);
-        return new DateTimeOffset(utc, TimeSpan.Zero);
     }
 
     private void OnScanProgress(long generation, StorageScanProgress progress)

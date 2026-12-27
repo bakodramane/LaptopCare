@@ -242,11 +242,12 @@
   <data name="Folder.FilterModifiedFrom" xml:space="preserve"><value>Modifié à partir du</value></data>
   <data name="Folder.FilterModifiedTo" xml:space="preserve"><value>Modifié jusqu’au (inclus)</value></data>
   <data name="Folder.FilterClear" xml:space="preserve"><value>Effacer les filtres</value></data>
-  <data name="Folder.FilterInvalidSize" xml:space="preserve"><value>Les limites de taille doivent être des nombres positifs ou nuls en Mio.</value></data>
+  <data name="Folder.FilterInvalidSize" xml:space="preserve"><value>Saisissez une taille en Mio positive ou nulle dans la plage de tailles prise en charge.</value></data>
   <data name="Folder.FilterInvalidRange" xml:space="preserve"><value>La taille minimale ne peut pas être supérieure à la taille maximale.</value></data>
   <data name="Folder.FilterInvalidExtension" xml:space="preserve"><value>Les extensions doivent être de courts noms comme .jpg ou zip, séparés par des virgules ou des espaces.</value></data>
   <data name="Folder.FilterInvalidDate" xml:space="preserve"><value>La plage de dates de modification n’est pas valide : la date de début ne doit pas être après la date de fin.</value></data>
   <data name="Folder.ResultsHeading" xml:space="preserve"><value>Résultats des fichiers</value></data>
+  <data name="Folder.FilterInvalidSummaryFormat" xml:space="preserve"><value>Filtre non valide. Tous les fichiers de cette analyse sont affichés ({0}).</value></data>
   <data name="Folder.ResultsSummaryFormat" xml:space="preserve"><value>{0} fichier(s) inclus sur {1} correspondent aux filtres.</value></data>
   <data name="Folder.NoResults" xml:space="preserve"><value>Aucun fichier ne correspond aux filtres actuels.</value></data>
   <data name="Folder.ColumnName" xml:space="preserve"><value>Nom</value></data>

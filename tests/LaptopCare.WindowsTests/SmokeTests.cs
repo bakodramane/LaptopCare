@@ -1,6 +1,7 @@
 using System.IO;
 using System.Threading;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -251,7 +252,18 @@ public sealed class SmokeTests
         viewModel.Storage.FilterExtensions = "bad*.txt";
         Assert.True(viewModel.Storage.HasFilterError);
         Assert.Equal(3, viewModel.Storage.FileRows.Count);
+        PumpDispatcher();
+        var extensionInput = Assert.Single(FindVisualChildren<TextBox>(window),
+            input => AutomationProperties.GetName(input) == localization.Current.FolderFilterExtensions);
+        Assert.Equal(viewModel.Storage.FilterErrorText, AutomationProperties.GetHelpText(extensionInput));
+        var resultSummary = FindVisualChildByName<TextBlock>(window, "FilterResultSummary");
+        Assert.NotNull(resultSummary);
+        Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(resultSummary));
+        Assert.Contains("Invalid filter", resultSummary.Text);
         viewModel.Storage.ClearFiltersCommand.Execute(null);
+        PumpDispatcher();
+        Assert.Equal(string.Empty, AutomationProperties.GetHelpText(extensionInput));
+        Assert.Equal(localization.Current.FolderResultsSummary(3, 3), resultSummary.Text);
         Assert.Empty(viewModel.Storage.FilterExtensions);
         Assert.False(viewModel.Storage.HasFilterError);
         Assert.Equal(3, viewModel.Storage.FileRows.Count);
@@ -339,6 +351,15 @@ public sealed class SmokeTests
         Assert.False(reportRow.IsProposedCandidate);
         Assert.Contains("Proposed recycling candidates: 1 in 1 group(s)", viewModel.Storage.DuplicatePlanSummaryText);
         Assert.Contains("not guaranteed recoverable", viewModel.Storage.DuplicatePlanSummaryText, StringComparison.OrdinalIgnoreCase);
+        var proposalBeforeFilter = viewModel.Storage.DuplicatePlanSummaryText;
+        var contentReadsBeforeFilter = storageFileSystem.ContentOpenCount;
+        viewModel.Storage.FilterExtensions = ".jpg";
+        Assert.Empty(viewModel.Storage.FileRows);
+        Assert.True(copyRow.IsProposedCandidate);
+        Assert.Equal(proposalBeforeFilter, viewModel.Storage.DuplicatePlanSummaryText);
+        viewModel.Storage.ClearFiltersCommand.Execute(null);
+        Assert.True(copyRow.IsProposedCandidate);
+        Assert.Equal(contentReadsBeforeFilter, storageFileSystem.ContentOpenCount);
         reportRow.IsProposedCandidate = true;
         Assert.False(reportRow.IsProposedCandidate);
         Assert.True(viewModel.Storage.HasProposalNotice);
