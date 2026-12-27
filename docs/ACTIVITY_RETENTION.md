@@ -38,6 +38,16 @@ The default preserves the previous behaviour exactly. Older settings files witho
 - **History append fails:** the existing maintenance action outcome and launch result are unchanged, as before. The action reports that history was not saved; the original history file is preserved by the atomic write. No paths, application names, browser details, report content or raw exceptions are added.
 - **Clear history:** clears `activity.json`, displayed entries and the displayed count as before.
 
+## Opening files from another version
+
+Startup uses default settings or an empty activity view when it cannot read the stored data. An ordinary settings save, history append or retention change checks the file again under the store's gate. An unsupported schema or a failed read blocks that update and preserves the original bytes. This includes a retention change that would otherwise appear to have pruned an empty history. The settings-first ordering and failure messages above apply.
+
+The store checks the top-level `schemaVersion` before decoding the current model. A different version can therefore change the type of `language` or `entries`. Files larger than 4 MiB, nested beyond 64 levels or containing an undecodable top-level key also require a compatible reader. These limits bound work on unexpected data. The usual 200 structured records fit well within them.
+
+A missing file can be created on first use. Saving over malformed settings first copies the original to `settings.json.corrupt`. A failed backup leaves the original in place. Appending to malformed history recovers with a fresh log and creates no history backup.
+
+An explicit store Clear can replace even unsupported history with an empty current log. If replacement fails, Clear reports failure. The Activity page enables Clear only when it displays entries, so a fresh empty fallback view does not offer it. Each store serialises operations on its own instance. Another process or store instance can still change a file between the read and atomic replacement.
+
 ## Privacy and persistence
 
 - Activity records stay structured and redacted: ID, UTC timestamp, fixed action ID, outcome and error category only. Retention adds no fields to `activity.json`.

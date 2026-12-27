@@ -3,51 +3,115 @@ using System.Text.Json.Serialization;
 
 namespace LaptopCare.Application.Persistence;
 
+internal enum JsonFileState { Missing, Current, Corrupt, Unsupported, Unreadable }
+
+internal readonly record struct JsonFileRead<T>(JsonFileState State, T? Value = null) where T : class
+{
+    public void EnsureWritable()
+    {
+        if (State is JsonFileState.Unsupported or JsonFileState.Unreadable)
+        {
+            throw new IOException("Cannot safely update the existing file.");
+        }
+    }
+}
+
 internal static class AtomicJson
 {
-    public static JsonSerializerOptions Options { get; } = new()
+    // A normal 200-entry activity file is well below this limit.
+    private const int MaxFileBytes = 4 * 1024 * 1024;
+    private const int MaxJsonDepth = 64;
+
+    private static JsonSerializerOptions Options { get; } = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true,
         WriteIndented = true,
+        MaxDepth = MaxJsonDepth,
         Converters = { new JsonStringEnumConverter() },
     };
 
-    public static async Task<T?> ReadAsync<T>(string filePath, CancellationToken cancellationToken)
-        where T : class
+    public static async Task<JsonFileRead<T>> ReadAsync<T>(
+        string filePath, int currentVersion, CancellationToken cancellationToken) where T : class
     {
-        if (!File.Exists(filePath))
-        {
-            return null;
-        }
-
         try
         {
             await using var stream = new FileStream(
-                filePath,
-                FileMode.Open,
-                FileAccess.Read,
-                FileShare.Read,
-                bufferSize: 4096,
-                useAsync: true);
-            return await JsonSerializer.DeserializeAsync<T>(stream, Options, cancellationToken).ConfigureAwait(false);
+                filePath, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 4096, useAsync: true);
+            long length = stream.Length;
+            if (length > MaxFileBytes)
+            {
+                return new(JsonFileState.Unreadable);
+            }
+
+            var bytes = new byte[(int)length];
+            await stream.ReadExactlyAsync(bytes, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            return ReadSnapshot<T>(bytes, currentVersion);
+        }
+        catch (FileNotFoundException)
+        {
+            return new(JsonFileState.Missing);
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return new(JsonFileState.Missing);
         }
         catch (JsonException)
         {
-            return null;
+            return new(JsonFileState.Corrupt);
         }
-        catch (NotSupportedException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            return null;
+            return new(JsonFileState.Unreadable);
         }
-        catch (IOException)
+    }
+
+    private static JsonFileRead<T> ReadSnapshot<T>(ReadOnlySpan<byte> json, int currentVersion) where T : class
+    {
+        // Stream deserialisation accepts a UTF-8 BOM. Span-based readers expect it removed.
+        if (json.StartsWith("\uFEFF"u8))
         {
-            return null;
+            json = json[3..];
         }
-        catch (UnauthorizedAccessException)
+
+        // Inspect only top-level version properties. Keep depth exhaustion distinct from malformed JSON.
+        var reader = new Utf8JsonReader(json, new JsonReaderOptions { MaxDepth = MaxJsonDepth + 1 });
+        while (reader.Read())
         {
-            return null;
+            if (reader.CurrentDepth == MaxJsonDepth && reader.TokenType is JsonTokenType.StartArray or JsonTokenType.StartObject)
+            {
+                return new(JsonFileState.Unreadable);
+            }
+
+            if (reader.CurrentDepth != 1 || reader.TokenType != JsonTokenType.PropertyName)
+            {
+                continue;
+            }
+
+            try
+            {
+                if (!string.Equals(reader.GetString(), "schemaVersion", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+            }
+            catch (InvalidOperationException)
+            {
+                // Invalid UTF-8 or an unpaired escaped surrogate prevents decoding this key.
+                return new(JsonFileState.Unreadable);
+            }
+
+            reader.Read();
+            if (reader.TokenType != JsonTokenType.Number ||
+                !reader.TryGetInt32(out int version) || version != currentVersion)
+            {
+                return new(JsonFileState.Unsupported);
+            }
         }
+
+        var value = JsonSerializer.Deserialize<T>(json, Options);
+        return value is null ? new(JsonFileState.Corrupt) : new(JsonFileState.Current, value);
     }
 
     /// <summary>
@@ -74,9 +138,15 @@ internal static class AtomicJson
                 useAsync: true))
             {
                 await JsonSerializer.SerializeAsync(stream, value, Options, cancellationToken).ConfigureAwait(false);
+                if (stream.Length > MaxFileBytes)
+                {
+                    throw new IOException("The file exceeds the supported size.");
+                }
+
                 await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             File.Move(temporaryPath, filePath, overwrite: true);
         }
         finally

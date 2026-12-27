@@ -48,7 +48,7 @@ public sealed class JsonActivityStore : IActivityStore
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var entries = await ReadAllEntriesAsync(cancellationToken).ConfigureAwait(false);
+            var entries = await ReadAllEntriesAsync(cancellationToken, forUpdate: false).ConfigureAwait(false);
             return ActivityRetentionPolicy.Apply(entries, _clock.UtcNow, _retentionDays, _maxEntries);
         }
         finally
@@ -63,7 +63,7 @@ public sealed class JsonActivityStore : IActivityStore
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var entries = await ReadAllEntriesAsync(cancellationToken).ConfigureAwait(false);
+            var entries = await ReadAllEntriesAsync(cancellationToken, forUpdate: true).ConfigureAwait(false);
             var updated = entries.ToList();
             updated.Add(record);
             var retained = ActivityRetentionPolicy.Apply(
@@ -88,7 +88,7 @@ public sealed class JsonActivityStore : IActivityStore
         {
             var normalized = ActivityRetentionPolicy.NormalizeAgeDays(retentionDays);
             _retentionDays = normalized;
-            var entries = await ReadAllEntriesAsync(cancellationToken).ConfigureAwait(false);
+            var entries = await ReadAllEntriesAsync(cancellationToken, forUpdate: true).ConfigureAwait(false);
             var retained = ActivityRetentionPolicy.Apply(entries, _clock.UtcNow, normalized, _maxEntries);
             if (!SameSequence(entries, retained))
             {
@@ -116,15 +116,21 @@ public sealed class JsonActivityStore : IActivityStore
         }
     }
 
-    private async Task<IReadOnlyList<ActivityRecord>> ReadAllEntriesAsync(CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<ActivityRecord>> ReadAllEntriesAsync(CancellationToken cancellationToken, bool forUpdate)
     {
-        var file = await AtomicJson.ReadAsync<ActivityLogFile>(_filePath, cancellationToken).ConfigureAwait(false);
-        if (file is null || file.SchemaVersion != CurrentSchemaVersion || file.Entries is null)
+        var read = await AtomicJson.ReadAsync<ActivityLogFile>(_filePath, CurrentSchemaVersion, cancellationToken)
+            .ConfigureAwait(false);
+        if (forUpdate)
+        {
+            read.EnsureWritable();
+        }
+
+        if (read.Value?.Entries is null)
         {
             return [];
         }
 
-        return file.Entries
+        return read.Value.Entries
             .Where(ActivityRetentionPolicy.IsWellFormed)
             .ToArray();
     }
