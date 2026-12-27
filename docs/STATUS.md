@@ -1,5 +1,13 @@
 # Status
 
+## Milestone C · Storage filters
+
+Branch `codex/storage-filter-dates` started at `80a7e80a850f5541d6ddffb2c2fcccf7a73b0958` after PR #42. Date filters use inclusive local days with an open upper bound for 31 December 9999. Out-of-range sizes are rejected. The English and French result summaries explain when all scanned files are shown because a filter is invalid. The relevant controls expose the validation reason through UI Automation.
+
+On Linux with SDK 10.0.405, the baseline passed 445 portable tests. A temporary .NET harness compiled the actual storage view model with the test fixtures. Three cases failed against the original source, covering the maximum end date and a size of 2^63 bytes in both languages. All five final view-model cases passed in that harness.
+
+The Release build completed with zero warnings and errors. The `StorageDateRangeTests` and `StoragePolicyTests` filter passed 38 cases. `bash tools/check-improvement.sh all` passed all 450 portable tests with zero skips. The WPF smoke tests compiled. Windows CI and [manual checks 22–24](MANUAL_CHECKS.md) remain pending for native date entry, selection, duplicate proposal preservation and Narrator feedback.
+
 ## Milestone B · Responsive Quick Scan and process refresh
 
 Branch `codex/responsive-dashboard` started at `44160ec70d8162b8f7dd9df07ae1f8ac346b96a3` after PR #41. Quick Scan providers and process enumeration now run off the UI thread. Cancellation remains pending until outstanding calls return. A cancelled Quick Scan keeps the previous snapshot. Process refresh drops late results after cancellation, navigation or disposal. See [dashboard decisions](DECISIONS.md#dashboard-responsiveness) and [keyboard shortcuts](KEYBOARD_SHORTCUTS.md).

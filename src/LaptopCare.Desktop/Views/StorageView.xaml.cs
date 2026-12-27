@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using LaptopCare.Desktop.ViewModels;
 
@@ -28,6 +29,15 @@ public partial class StorageView : UserControl
         }
 
         UpdateColumnHeaders();
+    }
+
+    private void OnFilterSummaryUpdated(object sender, System.Windows.Data.DataTransferEventArgs e)
+    {
+        if (sender is TextBlock { IsVisible: true } summary &&
+            AutomationPeer.ListenerExists(AutomationEvents.LiveRegionChanged))
+        {
+            UIElementAutomationPeer.CreatePeerForElement(summary)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        }
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)

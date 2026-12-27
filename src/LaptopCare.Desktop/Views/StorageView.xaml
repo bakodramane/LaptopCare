@@ -490,6 +490,7 @@
                    HorizontalAlignment="Left"
                    MinHeight="30"
                    Margin="0,0,0,6"
+                   AutomationProperties.HelpText="{Binding MinSizeFilterError}"
                    AutomationProperties.Name="{Binding T.FolderFilterMinMiB}" />
 
           <TextBlock Grid.Row="1" Grid.Column="0"
@@ -503,6 +504,7 @@
                    HorizontalAlignment="Left"
                    MinHeight="30"
                    Margin="0,0,0,6"
+                   AutomationProperties.HelpText="{Binding MaxSizeFilterError}"
                    AutomationProperties.Name="{Binding T.FolderFilterMaxMiB}" />
 
           <TextBlock Grid.Row="2" Grid.Column="0"
@@ -516,6 +518,7 @@
                    HorizontalAlignment="Left"
                    MinHeight="30"
                    Margin="0,0,0,6"
+                   AutomationProperties.HelpText="{Binding ExtensionFilterError}"
                    AutomationProperties.Name="{Binding T.FolderFilterExtensions}" />
 
           <TextBlock Grid.Row="3" Grid.Column="0"
@@ -528,6 +531,7 @@
                       Width="150"
                       HorizontalAlignment="Left"
                       Margin="0,0,0,6"
+                      AutomationProperties.HelpText="{Binding DateFilterError}"
                       AutomationProperties.Name="{Binding T.FolderFilterModifiedFrom}" />
 
           <TextBlock Grid.Row="4" Grid.Column="0"
@@ -539,6 +543,7 @@
                       SelectedDate="{Binding FilterModifiedTo, Mode=TwoWay}"
                       Width="150"
                       HorizontalAlignment="Left"
+                      AutomationProperties.HelpText="{Binding DateFilterError}"
                       AutomationProperties.Name="{Binding T.FolderFilterModifiedTo}" />
         </Grid>
 
@@ -553,7 +558,11 @@
         </WrapPanel>
 
         <TextBlock Text="{Binding T.FolderResultsHeading}" Style="{StaticResource SectionHeading}" Margin="0,8,0,0" />
-        <TextBlock Text="{Binding FilterSummaryText}" Style="{StaticResource BodyText}" />
+        <TextBlock x:Name="FilterResultSummary"
+                   Text="{Binding FilterSummaryText, NotifyOnTargetUpdated=True}"
+                   TargetUpdated="OnFilterSummaryUpdated"
+                   AutomationProperties.LiveSetting="Polite"
+                   Style="{StaticResource BodyText}" />
 
         <WrapPanel Margin="0,6,0,0">
           <Button Content="{Binding T.FolderShowInExplorer}"

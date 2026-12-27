@@ -242,11 +242,12 @@
   <data name="Folder.FilterModifiedFrom" xml:space="preserve"><value>Modified from</value></data>
   <data name="Folder.FilterModifiedTo" xml:space="preserve"><value>Modified to (inclusive)</value></data>
   <data name="Folder.FilterClear" xml:space="preserve"><value>Clear filters</value></data>
-  <data name="Folder.FilterInvalidSize" xml:space="preserve"><value>Size limits must be non-negative numbers in MiB.</value></data>
+  <data name="Folder.FilterInvalidSize" xml:space="preserve"><value>Enter a non-negative size in MiB that fits within the supported file size range.</value></data>
   <data name="Folder.FilterInvalidRange" xml:space="preserve"><value>Minimum size cannot be larger than maximum size.</value></data>
   <data name="Folder.FilterInvalidExtension" xml:space="preserve"><value>Extensions must be short names such as .jpg or zip, separated by commas or spaces.</value></data>
   <data name="Folder.FilterInvalidDate" xml:space="preserve"><value>The modification date range is invalid: the start date must not be after the end date.</value></data>
   <data name="Folder.ResultsHeading" xml:space="preserve"><value>File results</value></data>
+  <data name="Folder.FilterInvalidSummaryFormat" xml:space="preserve"><value>Invalid filter. Showing all files in this scan ({0}).</value></data>
   <data name="Folder.ResultsSummaryFormat" xml:space="preserve"><value>{0} of {1} included file(s) match the filters.</value></data>
   <data name="Folder.NoResults" xml:space="preserve"><value>No files match the current filters.</value></data>
   <data name="Folder.ColumnName" xml:space="preserve"><value>Name</value></data>

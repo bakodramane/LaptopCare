@@ -27,6 +27,7 @@ namespace LaptopCare.WindowsTests;
 /// fake services and synthetic data only. They do not render on an interactive
 /// desktop, enable a real high-contrast theme, change DPI or use a screen reader.
 /// </summary>
+[Collection(nameof(WpfUiTestHost))]
 public sealed class LayoutContrastTests
 {
     private static readonly (double Width, double Height, string Name)[] WindowSizes =
