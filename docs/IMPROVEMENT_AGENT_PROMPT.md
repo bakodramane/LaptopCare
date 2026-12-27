@@ -1,5 +1,7 @@
 # LaptopCare implementation agent prompt
 
+For a supervised session, give the worker the [GPT‑6.2 work order](GPT62_WORK_ORDER.md). The orchestrator follows the [independent review checklist](ORCHESTRATOR_REVIEW.md).
+
 Use the following instructions for one implementation session. Start with milestone A unless the maintainer names a different milestone from the [review and plan](APP_REVIEW_AND_IMPROVEMENT_PLAN.md). For a later milestone, substitute its scope, evidence and acceptance tests for the persistence-specific sections below. Retain the operating rules, validation and handover requirements.
 
 ## Your assignment
