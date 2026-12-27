@@ -8,6 +8,7 @@ using Xunit;
 
 namespace LaptopCare.WindowsTests;
 
+[Collection(nameof(WpfUiTestHost))]
 public sealed class DashboardResponsivenessTests
 {
     [Fact]
@@ -162,6 +163,7 @@ public sealed class DashboardResponsivenessTests
                     }
                 }
 
+                Assert.False(gate.TimedOut, "The blocking read timed out before cancellation was checked.");
                 Assert.True(gate.Token.IsCancellationRequested);
                 Assert.False(apps.RefreshProcessesCommand.CanExecute(null));
                 if (action != "dispose")
@@ -216,6 +218,8 @@ public sealed class DashboardResponsivenessTests
 
         public bool Started => _started.IsSet;
 
+        public volatile bool TimedOut;
+
         public void Block(CancellationToken token)
         {
             Token = token;
@@ -223,6 +227,7 @@ public sealed class DashboardResponsivenessTests
             // Simulate an OS call that cannot observe cancellation until it returns.
             if (!_release.Wait(TimeSpan.FromSeconds(12)))
             {
+                TimedOut = true;
                 throw new TimeoutException("The dispatcher could not release the reader.");
             }
         }

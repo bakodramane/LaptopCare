@@ -32,6 +32,7 @@ namespace LaptopCare.WindowsTests;
 /// messages through the window message queue. No user file, app, registry key or
 /// external process is touched.
 /// </summary>
+[Collection(nameof(WpfUiTestHost))]
 public sealed class KeyboardAccessibilityTests
 {
     [Fact]

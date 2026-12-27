@@ -27,6 +27,7 @@ namespace LaptopCare.WindowsTests;
 /// Windows-only smoke tests. They construct WPF views with fake services and never
 /// open Settings, tools or folders on the test machine.
 /// </summary>
+[Collection(nameof(WpfUiTestHost))]
 public sealed class SmokeTests
 {
     [Fact]

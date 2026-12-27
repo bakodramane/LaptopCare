@@ -9,6 +9,8 @@ namespace LaptopCare.WindowsTests;
 /// <summary>
 /// Runs WPF UI checks on one persistent STA dispatcher thread. WPF allows only one
 /// Application per process, so all smoke tests share this host and its resources.
+/// Put every caller in [Collection(nameof(WpfUiTestHost))]. A nested DispatcherFrame
+/// can otherwise run another class's test while the first is waiting for input.
 /// </summary>
 internal static class WpfUiTestHost
 {
