@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
 using LaptopCare.Desktop.ViewModels;
 
 namespace LaptopCare.Desktop.Views;
@@ -8,6 +10,9 @@ namespace LaptopCare.Desktop.Views;
 public partial class StorageView : UserControl
 {
     private StorageViewModel? _viewModel;
+
+    // Sorted result columns, primary first.
+    private readonly List<DataGridColumn> _sortColumns = [];
 
     public StorageView()
     {
@@ -38,6 +43,42 @@ public partial class StorageView : UserControl
         {
             UIElementAutomationPeer.CreatePeerForElement(summary)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
         }
+    }
+
+    // Same column behaviour as DataGrid's default sort, but with a typed comparer: the
+    // default reads values by reflection, which is too slow for large results.
+    private void OnResultsSorting(object sender, DataGridSortingEventArgs e)
+    {
+        if (CollectionViewSource.GetDefaultView(ResultsGrid.ItemsSource) is not ListCollectionView view)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        var column = e.Column;
+        var direction = column.SortDirection == ListSortDirection.Ascending
+            ? ListSortDirection.Descending
+            : ListSortDirection.Ascending;
+        _sortColumns.RemoveAll(sorted => sorted.SortDirection is null);
+        if ((Keyboard.Modifiers & ModifierKeys.Shift) == 0)
+        {
+            foreach (var sorted in _sortColumns.Where(sorted => sorted != column))
+            {
+                sorted.SortDirection = null;
+            }
+
+            _sortColumns.Clear();
+        }
+
+        if (!_sortColumns.Contains(column))
+        {
+            _sortColumns.Add(column);
+        }
+
+        view.CustomSort = new FileResultRowComparer(
+            view.Culture,
+            _sortColumns.Select(sorted => (sorted.SortMemberPath, sorted == column ? direction : sorted.SortDirection!.Value)));
+        column.SortDirection = direction;
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)

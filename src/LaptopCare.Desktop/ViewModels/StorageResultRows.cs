@@ -1,21 +1,63 @@
+using System.Globalization;
 using LaptopCare.Core.Localization;
 using LaptopCare.Core.Storage;
 
 namespace LaptopCare.Desktop.ViewModels;
 
+/// <summary>
+/// One scanned file. Display text is formatted on first read, so only rows that the grid
+/// realises pay for it.
+/// </summary>
 public sealed class FileResultRow
 {
-    public FileResultRow(ScannedFile file, StringsCatalog catalog)
+    private readonly StringsCatalog _catalog;
+    private string? _logicalSizeText;
+    private string? _allocatedSizeText;
+    private string? _modifiedText;
+    private string? _extensionKey;
+    private CompareInfo? _sortKeyCulture;
+    private SortKey? _nameSortKey;
+    private SortKey? _folderSortKey;
+    private SortKey? _extensionSortKey;
+
+    public FileResultRow(ScannedFile file, StringsCatalog catalog, int scanIndex = 0)
     {
         File = file;
-        LogicalSizeText = catalog.FormatBytes(file.LogicalBytes);
-        AllocatedSizeText = catalog.FormatBytes(file.AllocatedBytes);
-        ModifiedText = file.LastModifiedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", catalog.Culture);
-        ExtensionKey = file.Extension.ToLowerInvariant();
-        ExtensionText = file.Extension.Length == 0 ? "—" : file.Extension;
+        _catalog = catalog;
+        ScanIndex = scanIndex;
+    }
+
+    /// <summary>The same file with text from another catalogue; sort keys do not depend on it.</summary>
+    internal FileResultRow WithCatalog(StringsCatalog catalog) => new(File, catalog, ScanIndex)
+    {
+        _sortKeyCulture = _sortKeyCulture,
+        _nameSortKey = _nameSortKey,
+        _folderSortKey = _folderSortKey,
+        _extensionSortKey = _extensionSortKey,
+    };
+
+    // Comparing strings by culture on every comparison is too slow for large results.
+    internal SortKey NameSortKey(CompareInfo culture) => CachedKey(ref _nameSortKey, culture, Name);
+
+    internal SortKey FolderSortKey(CompareInfo culture) => CachedKey(ref _folderSortKey, culture, RelativeFolder);
+
+    internal SortKey ExtensionSortKey(CompareInfo culture) => CachedKey(ref _extensionSortKey, culture, ExtensionKey);
+
+    private SortKey CachedKey(ref SortKey? key, CompareInfo culture, string value)
+    {
+        if (!ReferenceEquals(_sortKeyCulture, culture))
+        {
+            _nameSortKey = _folderSortKey = _extensionSortKey = null;
+            _sortKeyCulture = culture;
+        }
+
+        return key ??= culture.GetSortKey(value);
     }
 
     public ScannedFile File { get; }
+
+    /// <summary>Position in the scan result; the last tie-break when sorting.</summary>
+    public int ScanIndex { get; }
 
     public string FullPath => File.FullPath;
 
@@ -23,21 +65,22 @@ public sealed class FileResultRow
 
     public string RelativeFolder => File.RelativePath;
 
-    public string ExtensionKey { get; }
+    public string ExtensionKey => _extensionKey ??= File.Extension.ToLowerInvariant();
 
-    public string ExtensionText { get; }
+    public string ExtensionText => File.Extension.Length == 0 ? "—" : File.Extension;
 
     public long LogicalBytes => File.LogicalBytes;
 
-    public string LogicalSizeText { get; }
+    public string LogicalSizeText => _logicalSizeText ??= _catalog.FormatBytes(File.LogicalBytes);
 
     public long AllocatedSortValue => File.AllocatedBytes ?? -1;
 
-    public string AllocatedSizeText { get; }
+    public string AllocatedSizeText => _allocatedSizeText ??= _catalog.FormatBytes(File.AllocatedBytes);
 
     public DateTimeOffset ModifiedSortValue => File.LastModifiedUtc;
 
-    public string ModifiedText { get; }
+    public string ModifiedText => _modifiedText ??=
+        File.LastModifiedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", _catalog.Culture);
 }
 
 /// <summary>

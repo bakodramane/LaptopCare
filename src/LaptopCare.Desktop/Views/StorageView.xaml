@@ -584,6 +584,7 @@
 
         <DataGrid x:Name="ResultsGrid"
                   ItemsSource="{Binding FileRows}"
+                  Sorting="OnResultsSorting"
                   SelectedItem="{Binding SelectedFile, Mode=TwoWay}"
                   AutoGenerateColumns="False"
                   IsReadOnly="True"
