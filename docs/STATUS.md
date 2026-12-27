@@ -1,5 +1,13 @@
 # Status
 
+## Milestone A · Protect settings and activity
+
+Task branch `codex/protect-persistence` started at `62fed513d4c8243c6d5bd18984308f4b6a1945fb`. Routine updates now preserve unsupported or unreadable files. Explicit Clear and malformed-file recovery follow the [retention policy](ACTIVITY_RETENTION.md#opening-files-from-another-version).
+
+The Linux portable baseline passed all 425 tests with .NET SDK 10.0.405. The pre-fix focused run had 25 passes, 11 failures and zero skips. After the fix, `bash tools/check-improvement.sh persistence` passed all 40 focused tests and `bash tools/check-improvement.sh all` passed all 442 portable tests, with zero failures or skips. The Release build had zero warnings and errors. Native Windows tests, packaged recovery and interactive Windows 11 acceptance remain pending for this change.
+
+## Historical Phase 6 handover
+
 **Last updated:** 2026-12-21
 **Branch:** `freebuff/phase6-handover-record` (base `main` @ `8611747`, PR #36 merge)
 **Main CI:** `main` at `8611747` passed CI run `50787856178` (Linux job `156730348042`; Windows job `156730347480`).

@@ -26,7 +26,8 @@ public sealed class JsonSettingsStore : ISettingsStore
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var stored = await AtomicJson.ReadAsync<AppSettings>(_filePath, cancellationToken).ConfigureAwait(false);
+            var read = await ReadAsync(cancellationToken).ConfigureAwait(false);
+            var stored = read.Value;
             if (stored is null || stored.SchemaVersion != AppSettings.CurrentSchemaVersion)
             {
                 return AppSettings.Default;
@@ -46,11 +47,11 @@ public sealed class JsonSettingsStore : ISettingsStore
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            // Preserve an unreadable existing file for inspection before replacing it.
-            if (File.Exists(_filePath) &&
-                await AtomicJson.ReadAsync<AppSettings>(_filePath, cancellationToken).ConfigureAwait(false) is null)
+            var read = await ReadAsync(cancellationToken).ConfigureAwait(false);
+            read.EnsureWritable();
+            if (read.State == JsonFileState.Corrupt)
             {
-                TryBackupCorruptFile();
+                File.Copy(_filePath, _filePath + ".corrupt", overwrite: true);
             }
 
             await AtomicJson.WriteAsync(_filePath, settings.Normalized(), cancellationToken).ConfigureAwait(false);
@@ -61,17 +62,6 @@ public sealed class JsonSettingsStore : ISettingsStore
         }
     }
 
-    private void TryBackupCorruptFile()
-    {
-        try
-        {
-            File.Copy(_filePath, _filePath + ".corrupt", overwrite: true);
-        }
-        catch (IOException)
-        {
-        }
-        catch (UnauthorizedAccessException)
-        {
-        }
-    }
+    private Task<JsonFileRead<AppSettings>> ReadAsync(CancellationToken cancellationToken) =>
+        AtomicJson.ReadAsync<AppSettings>(_filePath, AppSettings.CurrentSchemaVersion, cancellationToken);
 }

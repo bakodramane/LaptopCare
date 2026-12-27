@@ -286,6 +286,227 @@ public sealed class PersistenceTests : IDisposable
         Assert.Equal(new Guid("11111111-1111-1111-1111-111111111111"), loaded[0].Id);
     }
 
+    private const string FutureSettings = """{"schemaVersion":2,"language":"fr","future":true}""";
+    private const string FutureHistory = """{"schemaVersion":2,"entries":[],"future":true}""";
+    private const string FutureHistoryWithRecord = """
+        {"schemaVersion":2,"entries":[
+          {"id":"11111111-1111-1111-1111-111111111111","timestampUtc":"2026-01-02T03:04:05+00:00",
+           "action":"OpenTaskManager","outcome":"OpenedTool","errorCategory":"None"}
+        ],"future":true}
+        """;
+
+    [Theory]
+    [InlineData(FutureSettings)]
+    [InlineData("""{"schemaVersion":4294967296,"future":true}""")]
+    [InlineData("""{"language":{"code":"fr"},"SCHEMAVERSION":2,"future":true}""")]
+    public async Task SettingsStore_RefusesToReplaceUnsupportedSettings(string json)
+    {
+        var path = PathFor("settings.json");
+        await File.WriteAllTextAsync(path, json);
+        var original = await File.ReadAllBytesAsync(path);
+        var store = new JsonSettingsStore(path);
+        Assert.Equal(AppSettings.Default, await store.LoadAsync(CancellationToken.None));
+
+        var failure = await Record.ExceptionAsync(() => store.SaveAsync(AppSettings.Default, CancellationToken.None));
+
+        Assert.Equal(original, await File.ReadAllBytesAsync(path));
+        Assert.IsAssignableFrom<IOException>(failure);
+        Assert.Equal([path], Directory.GetFiles(_directory));
+    }
+
+    public static TheoryData<byte[]> UndecodableNames => new()
+    {
+        new byte[] { (byte)'{', (byte)'"', 0xff, (byte)'"', (byte)':', (byte)'1', (byte)'}' },
+        """{"\uD800":1}"""u8.ToArray(),
+        """{"schemaVersion":2,"\uD800":1}"""u8.ToArray(),
+    };
+
+    [Theory]
+    [MemberData(nameof(UndecodableNames))]
+    public async Task SettingsStore_PreservesFileWithUndecodablePropertyName(byte[] original)
+    {
+        var path = PathFor("settings.json");
+        await File.WriteAllBytesAsync(path, original);
+        var store = new JsonSettingsStore(path);
+
+        Assert.Equal(AppSettings.Default, await store.LoadAsync(CancellationToken.None));
+        await Assert.ThrowsAnyAsync<IOException>(() => store.SaveAsync(AppSettings.Default, CancellationToken.None));
+        Assert.Equal(original, await File.ReadAllBytesAsync(path));
+        Assert.Equal([path], Directory.GetFiles(_directory));
+    }
+
+    [Fact]
+    public async Task SettingsStore_ReadsCurrentJsonWithUtf8Bom()
+    {
+        var path = PathFor("settings.json");
+        await File.WriteAllTextAsync(path, """{"schemaVersion":1,"language":"fr"}""", System.Text.Encoding.UTF8);
+        var store = new JsonSettingsStore(path);
+
+        Assert.Equal("fr", (await store.LoadAsync(CancellationToken.None)).Language);
+        await store.SaveAsync(AppSettings.Default, CancellationToken.None);
+        Assert.Equal([path], Directory.GetFiles(_directory));
+    }
+
+    [Fact]
+    public async Task SettingsStore_PreservesCorruptOriginalWhenBackupFails()
+    {
+        var path = PathFor("settings.json");
+        await File.WriteAllTextAsync(path, "{");
+        var original = await File.ReadAllBytesAsync(path);
+        Directory.CreateDirectory(path + ".corrupt");
+        var store = new JsonSettingsStore(path);
+
+        var failure = await Record.ExceptionAsync(() => store.SaveAsync(AppSettings.Default, CancellationToken.None));
+
+        Assert.Equal(original, await File.ReadAllBytesAsync(path));
+        Assert.True(failure is IOException or UnauthorizedAccessException);
+        Assert.Empty(Directory.GetFiles(_directory, "*.tmp"));
+    }
+
+    [Fact]
+    public async Task SettingsStore_RefusesToReplaceFileBeyondReaderLimits()
+    {
+        var path = PathFor("settings.json");
+        var store = new JsonSettingsStore(path);
+        var deepValue = new string('[', 66) + "0" + new string(']', 66);
+        var oversizedValue = '"' + new string('x', 4 * 1024 * 1024) + '"';
+        foreach (var (value, version) in new[] { (deepValue, 2), (oversizedValue, 1) })
+        {
+            await File.WriteAllTextAsync(path, $$"""{"future":{{value}},"schemaVersion":{{version}}}""");
+            var original = await File.ReadAllBytesAsync(path);
+            Assert.Equal(AppSettings.Default, await store.LoadAsync(CancellationToken.None));
+
+            var failure = await Record.ExceptionAsync(() => store.SaveAsync(AppSettings.Default, CancellationToken.None));
+
+            Assert.Equal(original, await File.ReadAllBytesAsync(path));
+            Assert.IsAssignableFrom<IOException>(failure);
+            Assert.Equal([path], Directory.GetFiles(_directory));
+        }
+    }
+
+    [Theory]
+    [InlineData(FutureHistory)]
+    [InlineData(FutureHistoryWithRecord)]
+    [InlineData("""{"entries":{"records":[]},"SchemaVersion":2,"future":true}""")]
+    public async Task ActivityStore_RefusesAppendToUnsupportedHistory(string json)
+    {
+        var path = PathFor("activity.json");
+        await File.WriteAllTextAsync(path, json);
+        var original = await File.ReadAllBytesAsync(path);
+        var store = new JsonActivityStore(path);
+        Assert.Empty(await store.LoadAsync(CancellationToken.None));
+
+        var failure = await Record.ExceptionAsync(() =>
+            store.AppendAsync(CreateRecord(1, MaintenanceActionId.OpenTaskManager), CancellationToken.None));
+
+        Assert.Equal(original, await File.ReadAllBytesAsync(path));
+        Assert.IsAssignableFrom<IOException>(failure);
+        Assert.Equal([path], Directory.GetFiles(_directory));
+    }
+
+    [Fact]
+    public async Task ActivityStore_UnsupportedHistoryRejectsRetentionButAllowsExplicitClear()
+    {
+        var path = PathFor("activity.json");
+        await File.WriteAllTextAsync(path, FutureHistoryWithRecord);
+        var original = await File.ReadAllBytesAsync(path);
+        var store = new JsonActivityStore(path);
+
+        var failure = await Record.ExceptionAsync(() => store.ApplyRetentionAsync(7, CancellationToken.None));
+        Assert.Equal(original, await File.ReadAllBytesAsync(path));
+        Assert.IsAssignableFrom<IOException>(failure);
+
+        await store.ClearAsync(CancellationToken.None);
+        Assert.Empty(await store.LoadAsync(CancellationToken.None));
+        Assert.DoesNotContain("future", await File.ReadAllTextAsync(path));
+        Assert.Equal([path], Directory.GetFiles(_directory));
+    }
+
+    [Fact]
+    public async Task UnsupportedHistory_ReportsUnsavedAfterSingleSuccessfulHandoff()
+    {
+        var path = PathFor("activity.json");
+        await File.WriteAllTextAsync(path, FutureHistoryWithRecord);
+        var original = await File.ReadAllBytesAsync(path);
+        var launcher = new FakePlatformLauncher();
+        var service = new MaintenanceActionService(launcher, new JsonActivityStore(path), new FakeClock());
+
+        var result = await service.InvokeAsync(MaintenanceActionId.OpenTaskManager);
+
+        Assert.Equal([LaunchTarget.TaskManager], launcher.Calls);
+        Assert.Equal(LaunchStatus.Opened, result.Launch.Status);
+        Assert.Equal(ActivityOutcome.OpenedTool, result.Outcome);
+        Assert.False(result.HistorySaved);
+        Assert.Equal(original, await File.ReadAllBytesAsync(path));
+    }
+
+    [Fact]
+    public async Task Stores_RejectRoutineWritesWhileFilesCannotBeReadAndAllowRetry()
+    {
+        var settingsPath = PathFor("settings.json");
+        var historyPath = PathFor("activity.json");
+        var settings = new JsonSettingsStore(settingsPath);
+        var history = new JsonActivityStore(historyPath);
+        await settings.SaveAsync(new AppSettings(1, "fr"), CancellationToken.None);
+        await history.AppendAsync(CreateRecord(0), CancellationToken.None);
+        var originalSettings = await File.ReadAllBytesAsync(settingsPath);
+        var originalHistory = await File.ReadAllBytesAsync(historyPath);
+
+        using (File.Open(settingsPath, FileMode.Open, FileAccess.Read, FileShare.None))
+        using (File.Open(historyPath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.Equal(AppSettings.Default, await settings.LoadAsync(CancellationToken.None));
+            Assert.Empty(await history.LoadAsync(CancellationToken.None));
+            await Assert.ThrowsAnyAsync<IOException>(() => settings.SaveAsync(AppSettings.Default, CancellationToken.None));
+            await Assert.ThrowsAnyAsync<IOException>(() => history.AppendAsync(CreateRecord(1), CancellationToken.None));
+            await Assert.ThrowsAnyAsync<IOException>(() => history.ApplyRetentionAsync(7, CancellationToken.None));
+        }
+
+        Assert.Equal(originalSettings, await File.ReadAllBytesAsync(settingsPath));
+        Assert.Equal(originalHistory, await File.ReadAllBytesAsync(historyPath));
+        await settings.SaveAsync(AppSettings.Default, CancellationToken.None);
+        await history.ClearAsync(CancellationToken.None);
+        Assert.Equal(2, Directory.GetFiles(_directory).Length);
+    }
+
+    [Fact]
+    public async Task ActivityStore_FailedClearCleansUpAndReleasesGate()
+    {
+        var path = PathFor("activity.json");
+        Directory.CreateDirectory(path);
+        var store = new JsonActivityStore(path);
+
+        var failure = await Record.ExceptionAsync(() => store.ClearAsync(CancellationToken.None));
+
+        Assert.True(failure is IOException or UnauthorizedAccessException);
+        Assert.Empty(Directory.GetFiles(_directory));
+        Directory.Delete(path);
+        await store.ClearAsync(CancellationToken.None);
+        Assert.Equal([path], Directory.GetFiles(_directory));
+    }
+
+    [Fact]
+    public async Task ActivityStore_CancelledOperationsPreserveHistoryAndConcurrentAppendsSucceed()
+    {
+        var path = PathFor("activity.json");
+        var store = new JsonActivityStore(path);
+        var first = CreateRecord(0);
+        await store.AppendAsync(first, CancellationToken.None);
+        var original = await File.ReadAllBytesAsync(path);
+        var cancelled = new CancellationToken(canceled: true);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.AppendAsync(CreateRecord(1), cancelled));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.ApplyRetentionAsync(7, cancelled));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.ClearAsync(cancelled));
+        Assert.Equal(original, await File.ReadAllBytesAsync(path));
+
+        var records = Enumerable.Range(1, 8).Select(index => CreateRecord(index)).ToList();
+        await Task.WhenAll(records.Select(record => store.AppendAsync(record, CancellationToken.None)));
+
+        var loaded = await store.LoadAsync(CancellationToken.None);
+        Assert.Equal(records.Prepend(first).OrderBy(record => record.Id), loaded.OrderBy(record => record.Id));
+        Assert.Equal([path], Directory.GetFiles(_directory));
+    }
+
     public void Dispose()
     {
         try
