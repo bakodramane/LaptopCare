@@ -1,5 +1,21 @@
 # Status
 
+## Milestone E · Understandable outcomes
+
+Branch `claude/serene-dirac-b32bp7` restarted at `0028eecb8d56c9f51b4d0cb2374cce0ad7279bc6` after PR #45. A launch that could not be added to Activity history now keeps its own result and shows a separate warning. A failure that no handler reported shows one generic notice on its page. A failed Clear history says so and keeps the entries. Short outcome messages are polite live regions. The browser copy result appears on the card that was used, with keyboard steps for copying the address by hand. See [design decisions](DECISIONS.md#outcome-messages).
+
+The process error category was already retained in Milestone B, so this milestone adds only its regression test. The storage page keeps its layout: the plan makes a current-step display conditional on observed hesitation, and no users were observed. The review found existing guidance on cache versus cookies, inventory versus uninstall and failed Settings launches, and left it unchanged.
+
+On Linux with SDK 10.0.405, the baseline passed 450 portable tests. The final `bash tools/check-improvement.sh all` run passed all 453 with zero skips. The Release build had zero warnings and errors. With the recording warning, fallback notice and clear-failure message disabled, 9 of the 12 WPF tests written at that point failed.
+
+The WPF test project also ran under Wine as a supplementary check. Two final runs had 94 and 93 passes out of 104. Every failure was among the known Wine failures for junctions, Unicode paths and keyboard input.
+
+Still pending:
+
+- Windows CI, including the full native test project.
+- [Manual checks 94–97](MANUAL_CHECKS.md#outcome-messages-checks-9497), including Narrator, high contrast and scaling.
+- Watching people use the storage and browser pages. Record any confusion before redesigning them.
+
 ## Milestone D · Storage results performance
 
 Branch `claude/serene-dirac-b32bp7` started at `dc460cf46d302d6f448bc54cc93a79bb1c6938bc` after PR #44. Each filter edit used to rebuild every matching row and notify the grid once per row. Rows are now built once per result and language, reused between edits and published in one update. Display text is formatted only for rows that are shown, and sorting uses cached keys. Text filters apply after a 150 ms typing pause, or at once when focus leaves the box. See [design decisions](DECISIONS.md#storage-results-responsiveness) and [measurements](PERFORMANCE.md#storage-results-ui-measurements-milestone-d).
@@ -8,9 +24,10 @@ On Linux with SDK 10.0.405, the baseline and final `bash tools/check-improvement
 
 The WPF test project also ran under Wine as a supplementary check. The baseline had 63 passes and 11 failures. The final code had 82 passes and 10 failures, all of them among the 11 baseline failures. They cover junctions, Unicode paths and keyboard input that Wine does not deliver reliably, so they verify nothing here. In Wine measurements at 50,000 rows, p95 input delay fell from 4.4 s to 13 ms unsorted and from 25 s to 10 ms sorted during fast typing. At 200 ms between edits the unsorted p95 was 103 ms, just above the 100 ms target.
 
+PR #45 merged at `0028eecb8d56c9f51b4d0cb2374cce0ad7279bc6`. Its Windows CI job passed all 92 native tests.
+
 Still pending:
 
-- Windows CI, including the full native test project.
 - Native Windows timings using the [recorded procedure](PERFORMANCE.md#native-windows-procedure-pending).
 - [Manual checks 22–24](MANUAL_CHECKS.md) for sorting, filters, selection, keyboard use and Narrator. Confirm that Narrator announces the result count after a typing pause.
 - Displaying duplicate results still took about 1.6 s at 50,000 rows with 1,000 groups.
