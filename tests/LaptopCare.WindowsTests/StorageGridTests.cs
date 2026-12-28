@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -9,8 +10,11 @@ using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using LaptopCare.Application.Services;
+using LaptopCare.Desktop;
 using LaptopCare.Desktop.ViewModels;
 using LaptopCare.Desktop.Views;
+using LaptopCare.UnitTests.Fakes;
 using Xunit;
 
 namespace LaptopCare.WindowsTests;
@@ -35,7 +39,7 @@ public sealed class StorageGridTests
         Assert.True(box.Focus());
 
         box.Text = "bin";
-        Pump();
+        WaitUntil(() => storage.FilterExtensions == "bin");
         Assert.True(box.IsKeyboardFocused);
         Assert.Same(selected, storage.SelectedFile);
         Assert.Same(selected, grid.SelectedItem);
@@ -43,13 +47,13 @@ public sealed class StorageGridTests
         Assert.InRange(Descendants<DataGridRow>(grid).Count(), 1, 99);
 
         box.Text = "txt";
-        Pump();
+        WaitUntil(() => storage.FilterExtensions == "txt");
         Assert.True(box.IsKeyboardFocused);
         Assert.Null(storage.SelectedFile);
         Assert.Null(grid.SelectedItem);
         Assert.False(storage.ShowInExplorerCommand.CanExecute(null));
         box.Text = "";
-        Pump();
+        WaitUntil(() => storage.FilterExtensions == "");
         Assert.Null(storage.SelectedFile);
     });
 
@@ -98,6 +102,223 @@ public sealed class StorageGridTests
         Click(grid, "Name");
         AssertSorted(storage, grid, ("Name", ListSortDirection.Ascending));
     });
+
+    [Fact]
+    public void TypingBurst_PublishesFarFewerTimesThanEdits_AndEndsWithTheLastText() => WithView(600, (fixture, view, _) =>
+    {
+        var storage = fixture.Storage;
+        var box = (TextBox)view.FindName("FilterExtensionsBox");
+        var expected = storage.FileRows.Where(row => row.ExtensionKey == ".txt").Select(row => row.FullPath).ToArray();
+        Assert.NotEmpty(expected);
+        var resets = CountChanges(storage);
+        string[] typed = ["l", "lo", "log", "log,", "log,t", "log,tx", "log,txt", "log,tx", "log,t", "log,", "log", "lo", "l", "", "t", "tx", "txt"];
+        Assert.True(box.Focus());
+        foreach (var text in typed)
+        {
+            box.Text = text;
+            Pump();
+        }
+
+        WaitUntil(() => storage.FilterExtensions == "txt");
+        Settle();
+        Assert.InRange(resets(), 1, typed.Length / 3);
+        Assert.Equal(expected, storage.FileRows.Select(row => row.FullPath));
+    });
+
+    [Fact]
+    public void PendingText_IsDeliveredWhenFocusLeaves_AndBeforeShowingInExplorer() => WithView(60, (fixture, view, grid) =>
+    {
+        var storage = fixture.Storage;
+        var box = (TextBox)view.FindName("FilterExtensionsBox");
+        Assert.True(box.Focus());
+        box.Text = "bin";
+        Assert.Equal("", storage.FilterExtensions);
+        Assert.True(((TextBox)view.FindName("FilterMinBox")).Focus());
+        Assert.Equal("bin", storage.FilterExtensions);
+        Assert.All(storage.FileRows, row => Assert.Equal(".bin", row.ExtensionKey));
+
+        grid.SelectedItem = storage.FileRows[0];
+        Assert.True(box.Focus());
+        box.Text = "txt";
+        Wait(storage.ShowInExplorerAsync());
+        Assert.Equal("txt", storage.FilterExtensions);
+        Assert.Empty(fixture.Presenter.Calls);
+    });
+
+    [Fact]
+    public void ClearFilters_DiscardsPendingText_WhenItsValueWasAlreadyEmpty() => WithView(60, (fixture, view, _) =>
+    {
+        var storage = fixture.Storage;
+        var box = (TextBox)view.FindName("FilterExtensionsBox");
+        var resets = CountChanges(storage);
+        Assert.True(box.Focus());
+        box.Text = "bin";
+        storage.ClearFiltersCommand.Execute(null);
+        Assert.Equal("", box.Text);
+        Settle();
+        Assert.True(box.IsKeyboardFocused);
+        Assert.Equal("", box.Text);
+        Assert.Equal("", storage.FilterExtensions);
+        Assert.Equal(60, storage.FileRows.Count);
+        Assert.Equal(1, resets());
+    });
+
+    [Fact]
+    public void PendingText_SurvivesLanguageSwitchRescanAndNewFolder() => WithView(60, (fixture, view, _) =>
+    {
+        var storage = fixture.Storage;
+        var box = (TextBox)view.FindName("FilterExtensionsBox");
+        Assert.True(box.Focus());
+
+        void AssertApplied(string text)
+        {
+            Assert.Equal(text, box.Text);
+            Assert.Equal(text, storage.FilterExtensions);
+            Assert.All(storage.FileRows, row => Assert.Equal("." + text, row.ExtensionKey));
+        }
+
+        box.Text = "bin";
+        fixture.Localization.SetLanguagePreference("fr");
+        AssertApplied("bin");
+        Assert.NotEmpty(storage.FileRows);
+
+        box.Text = "txt";
+        Wait(storage.StartScanAsync());
+        AssertApplied("txt");
+        Assert.NotEmpty(storage.FileRows);
+
+        box.Text = "log";
+        fixture.Picker.NextFolder = StorageRowsFixture.OtherRoot;
+        Wait(storage.PickFolderAsync());
+        AssertApplied("log");
+        Assert.Empty(storage.FileRows);
+        Wait(storage.StartScanAsync());
+        AssertApplied("log");
+        Assert.Empty(storage.FileRows);
+    });
+
+    [Fact]
+    public void PendingText_PublishesNothingAfterDisposal() => WithView(60, (fixture, view, _) =>
+    {
+        var storage = fixture.Storage;
+        var box = (TextBox)view.FindName("FilterExtensionsBox");
+        var resets = CountChanges(storage);
+        Assert.True(box.Focus());
+        box.Text = "bin";
+        storage.Dispose();
+        WaitUntil(() => storage.FilterExtensions == "bin");
+        Settle();
+        Assert.Equal(0, resets());
+        Assert.Equal(60, storage.FileRows.Count);
+    });
+
+    [Fact]
+    public void NavigatingAwayAndBack_LeavesResultsUnsortedWithoutArrows_AndFilterTextConsistent() =>
+        WpfUiTestHost.Run(
+            () =>
+            {
+                using var fixture = new StorageRowsFixture(60);
+                var clock = new FakeClock();
+                var activity = new InMemoryActivityStore();
+                var memory = new FakeMemoryInfoProvider();
+                var scan = new StorageAnalysisService(fixture.Files, clock);
+                using var main = new MainViewModel(
+                    fixture.Localization,
+                    new InMemorySettingsStore(),
+                    activity,
+                    new DashboardService(clock, new FakeDriveInfoProvider(), memory),
+                    new MaintenanceActionService(new FakePlatformLauncher(), activity, clock),
+                    memory,
+                    new FakeProcessUsageProvider(),
+                    new InstalledSoftwareService(new FakeInstalledSoftwareReader(), clock),
+                    new FolderScopeService(fixture.Files),
+                    scan,
+                    new DuplicateDiscoveryService(fixture.Files, scan, fixture.Files, new FakeFileHashProvider(), clock),
+                    new DuplicateProposalRevalidationService(fixture.Files, scan, fixture.Files, clock),
+                    fixture.Picker,
+                    fixture.Presenter,
+                    new FakeClipboard(),
+                    new FakeDiagnosticReportSaveBoundary(),
+                    clock);
+                var window = new MainWindow { DataContext = main };
+                try
+                {
+                    window.Show();
+                    var storage = main.Storage;
+                    main.SelectedPage = storage;
+                    Pump();
+                    Wait(storage.PickFolderAsync());
+                    Wait(storage.StartScanAsync());
+                    DataGrid Grid() => Descendants<DataGrid>(window).Single(item => item.Name == "ResultsGrid");
+                    string[] Shown() => Grid().Items.Cast<FileResultRow>().Select(row => row.FullPath).ToArray();
+                    void LeaveAndReturn()
+                    {
+                        var before = Grid();
+                        main.SelectedPage = main.Home;
+                        Pump();
+                        main.SelectedPage = storage;
+                        Pump();
+                        Assert.NotSame(before, Grid());
+                    }
+
+                    var scanOrder = Shown();
+                    Grid().BringIntoView();
+                    Pump();
+                    Click(Grid(), "Name");
+                    Click(Grid(), "Name");
+                    Assert.NotEqual(scanOrder, Shown());
+                    LeaveAndReturn();
+                    Assert.Equal(scanOrder, Shown());
+                    Assert.All(Grid().Columns, column => Assert.Null(column.SortDirection));
+                    Grid().BringIntoView();
+                    Pump();
+                    Click(Grid(), "LogicalBytes", shift: true);
+                    AssertSorted(storage, Grid(), ("LogicalBytes", ListSortDirection.Ascending));
+
+                    // Text still delayed when the page changes is either applied or discarded, never half.
+                    var box = Descendants<TextBox>(window).Single(item => item.Name == "FilterExtensionsBox");
+                    Assert.True(box.Focus());
+                    box.Text = "bin";
+                    LeaveAndReturn();
+                    Settle();
+                    box = Descendants<TextBox>(window).Single(item => item.Name == "FilterExtensionsBox");
+                    Assert.Equal("bin", box.Text);
+                    Assert.Equal("bin", storage.FilterExtensions);
+                    Assert.All(storage.FileRows, row => Assert.Equal(".bin", row.ExtensionKey));
+                }
+                finally
+                {
+                    window.Close();
+                }
+            },
+            TimeSpan.FromSeconds(90));
+
+    private static Func<int> CountChanges(StorageViewModel storage)
+    {
+        var changes = 0;
+        ((INotifyCollectionChanged)storage.FileRows).CollectionChanged += (_, _) => changes++;
+        return () => changes;
+    }
+
+    private static void WaitUntil(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(20);
+        while (!condition())
+        {
+            Assert.True(DateTime.UtcNow < deadline, "The delayed filter text was not delivered.");
+            Thread.Sleep(5);
+            Pump();
+        }
+
+        Pump();
+    }
+
+    // Outlasts any delayed binding update, so that an unwanted late one would be seen.
+    private static void Settle()
+    {
+        var until = DateTime.UtcNow.AddMilliseconds(600);
+        WaitUntil(() => DateTime.UtcNow >= until);
+    }
 
     private static void AssertSorted(StorageViewModel storage, DataGrid grid, params (string Member, ListSortDirection Direction)[] sort)
     {

@@ -24,16 +24,47 @@ public partial class StorageView : UserControl
     {
         if (_viewModel is not null)
         {
+            // Leaving the page: the boxes are still bound here, so keep what was typed.
+            OnPendingInputRequested(this, EventArgs.Empty);
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+            _viewModel.PendingInputRequested -= OnPendingInputRequested;
         }
 
         _viewModel = DataContext as StorageViewModel;
         if (_viewModel is not null)
         {
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+            _viewModel.PendingInputRequested += OnPendingInputRequested;
+
+            // The collection view outlives this control. DataGrid drops the default sort when a
+            // new grid attaches, so drop the custom one too: it would have no header arrow.
+            if (CollectionViewSource.GetDefaultView(_viewModel.FileRows) is ListCollectionView { CustomSort: not null } view)
+            {
+                view.CustomSort = null;
+            }
         }
 
         UpdateColumnHeaders();
+    }
+
+    // The filter boxes delay their updates so that a burst of typing filters once. WPF does
+    // not deliver a delayed value when focus leaves, so do that here and on request.
+    private void OnFilterLostFocus(object sender, System.Windows.Input.KeyboardFocusChangedEventArgs e) =>
+        Deliver((TextBox)sender);
+
+    private void OnPendingInputRequested(object? sender, EventArgs e)
+    {
+        Deliver(FilterMinBox);
+        Deliver(FilterMaxBox);
+        Deliver(FilterExtensionsBox);
+    }
+
+    private static void Deliver(TextBox box)
+    {
+        if (box.GetBindingExpression(TextBox.TextProperty) is { IsDirty: true } binding)
+        {
+            binding.UpdateSource();
+        }
     }
 
     private void OnFilterSummaryUpdated(object sender, System.Windows.Data.DataTransferEventArgs e)

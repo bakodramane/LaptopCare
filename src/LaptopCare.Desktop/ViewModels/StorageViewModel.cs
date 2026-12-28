@@ -154,6 +154,12 @@ public sealed class StorageViewModel : PageViewModel
 
     public RelayCommand ClearFiltersCommand { get; }
 
+    /// <summary>
+    /// Raised before every binding is refreshed or the selected result is used, so a view can
+    /// deliver text it is still delaying. A refresh would otherwise overwrite that text.
+    /// </summary>
+    public event EventHandler? PendingInputRequested;
+
     public override ICommand? ActiveCancellationCommand =>
         IsScanning ? CancelScanCommand :
         IsDiscoveringDuplicates ? CancelDuplicatesCommand :
@@ -711,7 +717,7 @@ public sealed class StorageViewModel : PageViewModel
             RebuildFolderUsageRows();
             UpdateSkippedRows();
             ApplyFilters();
-            OnPropertyChanged(string.Empty);
+            RefreshAll();
             RaiseCommandStates();
         }
         catch (StorageScanInProgressException)
@@ -796,7 +802,7 @@ public sealed class StorageViewModel : PageViewModel
             UpdateDuplicateSkippedRows();
             ApplyFilters();
             RebuildDuplicateRows();
-            OnPropertyChanged(string.Empty);
+            RefreshAll();
             RaiseCommandStates();
         }
         catch (Exception ex) when (ex is DuplicateDiscoveryInProgressException or StorageScanInProgressException)
@@ -918,6 +924,8 @@ public sealed class StorageViewModel : PageViewModel
 
     public async Task ShowInExplorerAsync()
     {
+        // An access key runs this without moving focus; the pending filter may hide the selection.
+        PendingInputRequested?.Invoke(this, EventArgs.Empty);
         if (IsDisposed || SelectedFile is not { } selected)
         {
             return;
@@ -1080,7 +1088,7 @@ public sealed class StorageViewModel : PageViewModel
         SkippedItemRows.Clear();
         RebuildFolderUsageRows();
         PublishFileRows();
-        OnPropertyChanged(string.Empty);
+        RefreshAll();
         RaiseCommandStates();
     }
 
@@ -1258,6 +1266,11 @@ public sealed class StorageViewModel : PageViewModel
 
     private void ApplyFilters()
     {
+        if (IsDisposed)
+        {
+            return;
+        }
+
         _filterErrorKey = null;
         var filter = StorageFileFilter.All;
         if (TryBuildFilter(out var built, out var errorKey))
@@ -1400,7 +1413,17 @@ public sealed class StorageViewModel : PageViewModel
             _suppressFilterUpdates = false;
         }
 
+        // Raised even for values that were already empty, to replace text a view is still delaying.
+        OnPropertyChanged(nameof(FilterMinMiB));
+        OnPropertyChanged(nameof(FilterMaxMiB));
+        OnPropertyChanged(nameof(FilterExtensions));
         ApplyFilters();
+    }
+
+    private void RefreshAll()
+    {
+        PendingInputRequested?.Invoke(this, EventArgs.Empty);
+        OnPropertyChanged(string.Empty);
     }
 
     private bool TryBuildFilter(out StorageFileFilter filter, out string? errorKey)
@@ -1634,7 +1657,7 @@ public sealed class StorageViewModel : PageViewModel
         OnPropertyChanged(nameof(ExplorerStatusText));
         OnPropertyChanged(nameof(ExplorerFailureGuidanceText));
         OnPropertyChanged(nameof(DuplicateExplorerTargetText));
-        OnPropertyChanged(string.Empty);
+        RefreshAll();
     }
 
     public override void Dispose()
