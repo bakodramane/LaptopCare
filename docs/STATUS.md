@@ -8,7 +8,7 @@
 |---|---|
 | Release candidate | None chosen yet. Use a passing `main` run that has a `laptopcare-candidate-record` artefact. The first is the run after Milestone F merges. |
 | Commit, checksums and test environment | Taken from that run's candidate record. They are not copied here, because they change with every merge. |
-| Last full Windows pass | [Run 52274046094](https://github.com/bakodramane/LaptopCare/actions/runs/52274046094) for PR #46: 453 portable and 104 native tests, packaging, installer, standard-account recovery, audit and measurements. It built the temporary merge commit `0ead010`, so its files are not a release candidate. |
+| Last full Windows pass | [Run 52274141647](https://github.com/bakodramane/LaptopCare/actions/runs/52274141647) on `main` at `b2a938dfa415a11076622fc9b1de5b1755643444`: 453 portable and 104 native tests, packaging, installer, standard-account recovery, audit and measurements. ZIP SHA-256 `0147339a26e98a39c643327e4a0f9cfe16731c78c450a1a2337fb658b2396979`. Installer SHA-256 `95e7850a59745e91fe5a943f847e9dc8fb8a031312609c11f231e8a64d00b916`. It predates the candidate record. |
 | Manual checks | 0 of 97 run |
 | Signing | Unsigned. No provider or publisher name chosen. |
 
