@@ -297,3 +297,51 @@ jobs:
             artifacts/performance/folder-scan-summary.txt
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Create candidate record
+        shell: pwsh
+        run: |
+          try {
+            $version = (& dotnet msbuild src/LaptopCare.Desktop/LaptopCare.Desktop.csproj -getProperty:Version).Trim()
+            $record = "artifacts/candidate/LaptopCare-candidate-record.md"
+            $os = "$([System.Runtime.InteropServices.RuntimeInformation]::OSDescription) ($env:ImageOS $env:ImageVersion)"
+            $output = & dotnet run --project tools/LaptopCare.PackageTool/LaptopCare.PackageTool.csproj --configuration Release --no-build -- candidate-record `
+              --zip "artifacts/LaptopCare-win-x64-portable.zip" `
+              --zip-checksum "artifacts/LaptopCare-win-x64-portable.zip.sha256" `
+              --installer "artifacts/LaptopCare-win-x64-setup.exe" `
+              --installer-checksum "artifacts/LaptopCare-win-x64-setup.exe.sha256" `
+              --manifest "artifacts/portable-package/package-manifest.json" `
+              --audit-summary "artifacts/security/sbom-audit-summary.txt" `
+              --installer-report "artifacts/installer-validation.txt" `
+              --standard-account-report "artifacts/installer-standard-account-validation.txt" `
+              --startup-report "artifacts/performance/startup-idle-results.json" `
+              --scan-report "artifacts/performance/folder-scan-results.json" `
+              --portable-trx "artifacts/test-results/portable.trx" `
+              --windows-trx "artifacts/test-results/windows.trx" `
+              --manual-checks "docs/MANUAL_CHECKS.md" `
+              --commit "$env:GITHUB_SHA" `
+              --version "$version" `
+              --run-url "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID" `
+              --run-number "$env:GITHUB_RUN_NUMBER" `
+              --run-attempt "$env:GITHUB_RUN_ATTEMPT" `
+              --event "$env:GITHUB_EVENT_NAME" `
+              --ref "$env:GITHUB_REF" `
+              --runner-os "$os" `
+              --output $record 2>&1 | Out-String
+            Write-Output $output
+            if ($LASTEXITCODE -ne 0) { throw $output.Trim() }
+            $markdown = Get-Content -Raw -Encoding utf8 -LiteralPath $record
+            Write-Output $markdown
+            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $markdown -Encoding utf8
+          } catch {
+            Write-Output "::error title=Candidate record failed::$($_.Exception.Message)"
+            throw
+          }
+
+      - name: Upload candidate record
+        uses: actions/upload-artifact@v4
+        with:
+          name: laptopcare-candidate-record
+          path: artifacts/candidate/LaptopCare-candidate-record.md
+          if-no-files-found: error
+          retention-days: 14

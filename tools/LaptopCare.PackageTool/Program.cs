@@ -74,6 +74,35 @@ try
             Console.WriteLine($"Installed payload verification: passed ({result.PayloadFileCount} package files, {result.TotalFileCount} total; SBOM verified)");
             return 0;
         }
+        case "candidate-record":
+        {
+            var request = new CandidateRecordRequest(
+                Required(options, "zip"),
+                Required(options, "zip-checksum"),
+                Required(options, "installer"),
+                Required(options, "installer-checksum"),
+                Required(options, "manifest"),
+                Required(options, "audit-summary"),
+                Required(options, "installer-report"),
+                Required(options, "standard-account-report"),
+                Required(options, "startup-report"),
+                Required(options, "scan-report"),
+                Required(options, "portable-trx"),
+                Required(options, "windows-trx"),
+                Required(options, "manual-checks"),
+                Required(options, "commit"),
+                Required(options, "version"),
+                Required(options, "run-url"),
+                Required(options, "run-number"),
+                Required(options, "run-attempt"),
+                Required(options, "event"),
+                Required(options, "ref"),
+                Required(options, "runner-os"),
+                Required(options, "output"));
+            CandidateRecord.Write(request);
+            Console.WriteLine($"Candidate record written: {request.OutputPath}");
+            return 0;
+        }
         default:
             Console.Error.WriteLine($"error: unknown command '{command}'");
             PrintUsage();
@@ -125,4 +154,5 @@ static void PrintUsage()
     Console.Error.WriteLine("  LaptopCare.PackageTool installer-checksum --installer <installer.exe> --output-dir <dir>");
     Console.Error.WriteLine("  LaptopCare.PackageTool verify-installer --installer <installer.exe> --checksum-file <installer.exe.sha256>");
     Console.Error.WriteLine("  LaptopCare.PackageTool verify-installed --install-dir <dir>");
+    Console.Error.WriteLine("  LaptopCare.PackageTool candidate-record --zip <file> --zip-checksum <file> --installer <file> --installer-checksum <file> --manifest <file> --audit-summary <file> --installer-report <file> --standard-account-report <file> --startup-report <file> --scan-report <file> --portable-trx <file> --windows-trx <file> --manual-checks <file> --commit <value> --version <value> --run-url <value> --run-number <value> --run-attempt <value> --event <value> --ref <value> --runner-os <value> --output <file>");
 }
