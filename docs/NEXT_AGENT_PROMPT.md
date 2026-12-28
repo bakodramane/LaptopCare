@@ -1,5 +1,7 @@
 # LaptopCare continuation prompt — Milestone D
 
+> **Completed.** Milestone D merged in PR #45. This assignment is kept as history. Start from the [current handover](STATUS.md#current-handover).
+
 You are taking over implementation of [bakodramane/LaptopCare](https://github.com/bakodramane/LaptopCare). Work directly in the repository. **Make large storage results responsive while preserving exact filtering, selection safety and accessibility.** Deliver one measured, tested milestone and stop for review. The maintainer has limited credits. Work solo, keep updates brief, reuse valid outputs and avoid unrelated audits, extra agents or paid services.
 
 ## Where to start
