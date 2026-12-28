@@ -1,6 +1,6 @@
 # LaptopCare review and improvement plan
 
-Reviewed revision `1566640d82159090c12f22615f4f0f4796891945` on main, version 0.1.0, unsigned development build. This is a source review with Linux validation. The [implementation prompt](IMPROVEMENT_AGENT_PROMPT.md) starts with the first fix.
+Reviewed revision `1566640d82159090c12f22615f4f0f4796891945` on main, version 0.1.0, unsigned development build. This is a source review with Linux validation.
 
 ## Recommendation
 
