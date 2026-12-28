@@ -356,6 +356,47 @@ public sealed class DuplicateRevalidationTests
         Assert.Null(session.Current);
     }
 
+    [Theory]
+    [InlineData(DuplicateDiscoveryOutcome.Complete)]
+    [InlineData(DuplicateDiscoveryOutcome.Partial)]
+    [InlineData(DuplicateDiscoveryOutcome.Cancelled)]
+    public async Task Proposals_AreNeverPreselected_AndAPassedCheckChangesNothing(DuplicateDiscoveryOutcome outcome)
+    {
+        var fake = CreateFake();
+        var a = AddFile(fake, "a.bin", [1, 2, 3], 1);
+        var b = AddFile(fake, "b.bin", [1, 2, 3], 2);
+        var plan = CreatePlan(CreateResult((1, [a, b]), outcome));
+
+        Assert.Equal(0, plan.SelectedCount);
+        Assert.False(plan.IsProposed(1, a));
+        Assert.False(plan.IsProposed(1, b));
+        if (outcome != DuplicateDiscoveryOutcome.Complete)
+        {
+            Assert.Equal(DuplicatePlanChangeOutcome.Unavailable, plan.SetProposed(1, a, true));
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => CreateService(fake).RevalidateAsync(plan, CancellationToken.None));
+            Assert.Equal(0, plan.SelectedCount);
+            Assert.Equal(0, fake.ContentOpenCount);
+            return;
+        }
+
+        Assert.Equal(DuplicatePlanChangeOutcome.Selected, plan.SetProposed(1, a, true));
+        var version = plan.SelectionVersion;
+        var metadata = fake.Metadata.ToArray();
+        var contents = fake.Contents.ToDictionary(pair => pair.Key, pair => pair.Value.ToArray());
+
+        var check = await CreateService(fake).RevalidateAsync(plan, CancellationToken.None);
+
+        // The file system contracts are read-only; the files and the proposal stay as they were.
+        Assert.Equal(DuplicateRevalidationOutcome.Passed, check.Outcome);
+        Assert.Equal(version, plan.SelectionVersion);
+        Assert.Equal(1, plan.SelectedCount);
+        Assert.True(plan.IsProposed(1, a));
+        Assert.False(plan.IsProposed(1, b));
+        Assert.Equal(metadata, fake.Metadata.ToArray());
+        Assert.Equal(contents, fake.Contents);
+    }
+
     private static FakeStorageFileSystem CreateFake()
     {
         var fake = new FakeStorageFileSystem

@@ -1,10 +1,10 @@
 # Manual release checks (interactive Windows 11 x64 VM)
 
-These 93 checks need a Windows 11 x64 VM with an interactive desktop. **None of checks 1–93 has been run.** No manual check is passed. Automated CI is not a substitute for this runbook.
+These 97 checks need a Windows 11 x64 VM with an interactive desktop. **None of checks 1–97 has been run.** No manual check is passed. Automated CI is not a substitute for this runbook.
 
 ## Windows 11 VM Test-Pass Worksheet (copy-paste ready)
 
-All 93 checks below remain **Unrun / Blocked**. Copy this block into a GitHub issue or PR and fill Pass/Fail/Blocked per check. Do not mark any check as passed until a tester performs it on a disposable Windows 11 x64 VM with a standard account.
+All 97 checks below remain **Unrun / Blocked**. Copy this block into a GitHub issue or PR and fill Pass/Fail/Blocked per check. Do not mark any check as passed until a tester performs it on a disposable Windows 11 x64 VM with a standard account.
 
 ### Pass 1 (Release blockers — ~15 min): Installer & portable clean-VM checks
 
@@ -34,7 +34,7 @@ Status lines:
 
 ### Pass 2 (Keyboard, French, high contrast & summary — ~15 min)
 
-- Checks 75–79 and 89–93.
+- Checks 75–79 and 89–97.
 
 Status lines:
 - 75 Keyboard shortcuts: Pass / Fail / Blocked
@@ -47,6 +47,7 @@ Status lines:
 - 91 Folder usage summary high contrast: Pass / Fail / Blocked
 - 92 Folder usage summary French layout: Pass / Fail / Blocked
 - 93 Folder usage summary 200% scaling and narrow window: Pass / Fail / Blocked
+- 94–97 Outcome messages: Pass / Fail / Blocked
 
 ### Pass 3 (Core workflows & recovery — remaining checks 1–74)
 
@@ -63,7 +64,7 @@ Blank results template (paste into issue/PR):
 
 ```
 Pass 1 (80–88): 
-Pass 2 (75–79, 89–93): 
+Pass 2 (75–79, 89–97): 
 Pass 3 (1–74): 
 Notes/blockers: 
 ```
@@ -242,6 +243,17 @@ Use disposable folders with nested child folders, root-level files, empty files 
 | 92 | French layout and labels | Switch to French. Scan a folder with several child folders and root-level files. Review the heading, notes, total, rows, percentages, Other folders bucket and accessible names. | Heading, notes, labels, Other folders and root-level file labels, totals, percentages and accessible names switch to French. Decimal percentages use French formatting. Long folder names wrap without clipping. Detailed results and existing controls remain localised and usable. |
 | 93 | 200% scaling, narrow window and long names | Use a 1366 × 768 display at 200% scaling and shrink the window to its minimum. Scan a folder with more than eight child folders, root-level files, long or Unicode child folder names and zero-byte files. Review the summary and file results. | The summary shows at most eight largest child folders, an Other folders bucket for the remainder and root-level files separately. Rows and notes wrap and scroll without horizontal clipping or unreachable controls. Percentages sum to the represented logical bytes of the current result, not drive capacity. Values stay readable and no control overlaps. |
 
+### Outcome messages (checks 94–97)
+
+All checks below are **unrun**. Use a disposable Windows account and restore the changed permissions afterwards.
+
+| ID | Check | Steps | Pass criteria |
+|---|---|---|---|
+| 94 | Launch that cannot be recorded | Deny write access to `%LOCALAPPDATA%\LaptopCare`. Open a Settings page and Task Manager from LaptopCare. Block Task Manager by policy and try again. Restore access and repeat. | Each launch result is the same as with a working history. A separate warning says the result was not added to Activity history. It does not suggest repeating the launch or claim cleanup. It disappears after the next recorded launch. |
+| 95 | Clear history failure and retry | With entries shown, deny write access to the history file and press Clear history. Restore access and press it again. | The first attempt says history could not be cleared and keeps the entries. The second clears them and replaces the message. No path or exception text appears. |
+| 96 | Screen-reader announcements | With Narrator on, open a tool, copy a browser address twice, save and cancel a diagnostic report, change retention and use Show in Explorer. Switch language with a status visible. | Each outcome is read once without moving focus. The recording warning is read as well as the launch result. Progress updates are not read repeatedly. |
+| 97 | Manual browser fallback by keyboard | In English and French, make the clipboard unavailable. Press Copy on the last browser card with the keyboard, then follow the message. Repeat with high contrast, 200% scaling and the narrowest window. | The message appears on that card. Shift+Tab reaches the matching address, Ctrl+A selects it and Ctrl+C copies it once the clipboard is free. Text wraps without clipping. |
+
 ## 9. Dashboard, settings and general UI (checks 1–15)
 
 | ID | Check | Steps | Pass criteria |
@@ -311,6 +323,7 @@ Use disposable folders with nested child folders, root-level files, empty files 
 | 80–83 Portable package clean-VM checks | | |
 | 84–88 Installer release-blocker checks | | |
 | 89–93 Folder storage usage summary keyboard, screen reader, high contrast, French and scaling | | |
+| 94–97 Outcome messages, history failures, announcements and manual browser fallback | | |
 
 ### Failed or blocked checks
 

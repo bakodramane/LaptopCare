@@ -57,12 +57,14 @@ public sealed class AppsMemoryViewModel : PageViewModel
         _processes = processes;
         _software = software;
         _actions = ActionCatalog.ForCategory(MaintenanceCategory.AppsAndMemory)
-            .Select(action => new ActionItemViewModel(action.Id, service, localization, _ => onActionCompleted()))
+            .Select(action => new ActionItemViewModel(action.Id, service, localization, _ => onActionCompleted(), SetUnexpectedFailure))
             .ToList();
-        RefreshProcessesCommand = new AsyncRelayCommand(RefreshProcessesAsync, () => !IsDisposed && !IsLoadingProcesses);
+        RefreshProcessesCommand = new AsyncRelayCommand(
+            RefreshProcessesAsync, () => !IsDisposed && !IsLoadingProcesses, SetUnexpectedFailure);
         CancelProcessesCommand = new RelayCommand(CancelProcesses,
             () => !IsDisposed && _processCts is { IsCancellationRequested: false });
-        LoadSoftwareCommand = new AsyncRelayCommand(LoadInstalledSoftwareAsync, () => !IsLoadingSoftware && !IsDisposed);
+        LoadSoftwareCommand = new AsyncRelayCommand(
+            LoadInstalledSoftwareAsync, () => !IsLoadingSoftware && !IsDisposed, SetUnexpectedFailure);
         CancelSoftwareCommand = new RelayCommand(CancelInstalledSoftware, () => IsLoadingSoftware);
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _timer.Tick += OnTimerTick;

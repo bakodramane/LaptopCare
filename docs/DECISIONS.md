@@ -359,3 +359,11 @@ These safeguards are **not implemented** by this read-only plan. A future writin
 - **Typing is merged in the view.** The three text boxes use a 150 ms binding delay, so rows, counts and the Explorer command always match the applied filter. WPF does not deliver delayed text when focus leaves and overwrites it on a full refresh. The view therefore delivers pending text on focus loss, on navigation and when the view model raises `PendingInputRequested`. Clear filters discards it.
 - **Sorting uses a typed comparer.** The order matches the default grid sort, with ties in scan order. Text columns cache sort keys because comparing by culture each time was too slow. Leaving the Storage page still drops the sort, as before.
 - **No paging or scan limit.** The grid already realises only visible rows.
+
+## Outcome messages
+
+- **Recording warning**: `ActionItemViewModel` shows it when a catalogue action was attempted and `HistorySaved` is false. It sits beside the launch result and never replaces it. It gives no retry advice, because the launch may have succeeded. A request outside the catalogue never reaches the launcher, so it has nothing to record.
+- **Unexpected failures**: commands still handle their own errors. `AsyncRelayCommand` and `PageViewModel.RunGuardedAsync` catch what escapes and set one flag on the page. The banner in `MainWindow` shows fixed text without the exception, a path or a process name. Nothing is logged or added to history. Cancellation is not a failure. The notice clears when a command on that page next starts. Synchronous `RelayCommand` handlers are not covered.
+- **Clear history**: a failure keeps the displayed entries and has its own message. "History cleared" disappears once entries are shown again.
+- **Announcements**: `LiveAnnouncement.IsPolite` marks a short outcome text as a polite live region and raises `LiveRegionChanged` once per dispatcher turn. Empty, hidden and first-load values are skipped. Progress text is not announced. After a language switch, each visible status is announced once in the new language.
+- **Browser copy result**: shown on the card whose button was used, so that it stays near the address. The address box is the tab stop before its Copy button, so the failure message says Shift+Tab, Ctrl+A and Ctrl+C.

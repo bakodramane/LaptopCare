@@ -1,6 +1,7 @@
 <Window x:Class="LaptopCare.Desktop.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:LaptopCare.Desktop.Views"
         Title="{Binding T.AppWindowTitle}"
         Width="1100"
         Height="740"
@@ -56,13 +57,27 @@
       </DockPanel>
     </Border>
 
-    <ScrollViewer x:Name="ContentScroller"
-                  Grid.Column="1"
-                  VerticalScrollBarVisibility="Auto"
-                  HorizontalScrollBarVisibility="Disabled"
-                  Padding="24,16,24,24"
-                  Focusable="False">
-      <ContentControl Content="{Binding SelectedPage}" Focusable="False" />
-    </ScrollViewer>
+    <DockPanel Grid.Column="1">
+      <!-- Outside the scroller, so that it is seen wherever the page is scrolled to. -->
+      <Border x:Name="UnexpectedFailureBanner"
+              DockPanel.Dock="Top"
+              Style="{StaticResource Card}"
+              Padding="12"
+              Margin="24,16,24,0"
+              Visibility="{Binding SelectedPage.HasUnexpectedFailure, Converter={StaticResource BoolToVisibility}}">
+        <TextBlock x:Name="UnexpectedFailureText"
+                   Text="{Binding SelectedPage.UnexpectedFailureMessage, NotifyOnTargetUpdated=True}"
+                   views:LiveAnnouncement.IsPolite="True"
+                   Style="{StaticResource ErrorText}"
+                   Margin="0" />
+      </Border>
+      <ScrollViewer x:Name="ContentScroller"
+                    VerticalScrollBarVisibility="Auto"
+                    HorizontalScrollBarVisibility="Disabled"
+                    Padding="24,16,24,24"
+                    Focusable="False">
+        <ContentControl Content="{Binding SelectedPage}" Focusable="False" />
+      </ScrollViewer>
+    </DockPanel>
   </Grid>
 </Window>

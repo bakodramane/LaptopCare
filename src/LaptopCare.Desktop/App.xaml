@@ -83,7 +83,14 @@
           </WrapPanel>
           <StackPanel Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}"
                       Margin="0,8,0,0">
-            <TextBlock Text="{Binding ResultMessage}" Style="{StaticResource BodyText}" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding ResultMessage, NotifyOnTargetUpdated=True}"
+                       views:LiveAnnouncement.IsPolite="True"
+                       Style="{StaticResource BodyText}" FontWeight="SemiBold" />
+            <TextBlock x:Name="RecordingWarningText"
+                       Text="{Binding RecordingWarning, NotifyOnTargetUpdated=True}"
+                       views:LiveAnnouncement.IsPolite="True"
+                       Style="{StaticResource ErrorText}"
+                       Visibility="{Binding HasRecordingWarning, Converter={StaticResource BoolToVisibility}}" />
             <TextBlock Text="{Binding ManualStepsHeading}" Style="{StaticResource SmallText}" Margin="0,6,0,0"
                        Visibility="{Binding IsFailure, Converter={StaticResource BoolToVisibility}}" />
             <TextBlock Text="{Binding StepsText}" Style="{StaticResource BodyText}"
