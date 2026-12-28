@@ -352,3 +352,10 @@ These safeguards are **not implemented** by this read-only plan. A future writin
 - **No production defect fixed**: the audit found no mismatch or leak, so no production code change was made. No new tests were added (the existing privacy/redaction and localization coverage is sufficient).
 - **CI trigger cleanup**: `.github/workflows/ci.yml` push triggers now track only `main`; the merged `freebuff/phase6-release-prep` entry was removed. PR validation continues to run on `pull_request`, so per-branch push entries no longer accumulate.
 - **Closure**: automated Phase 6 engineering is closed. Remaining work is the maintainer's manual Windows 11 VM validation pass (Pass 1 → Pass 2 → Pass 3 in `docs/MANUAL_CHECKS.md`) and the signing decisions in `docs/SIGNING_PLAN.md`. No version bump, tag, signing, release or merge into `main` was performed by this branch.
+
+## Storage results responsiveness
+
+- **Filtering stays synchronous.** Filtering 50,000 rows is cheap. The cost was rebuilding rows and notifying the grid for each one. Reusing rows and raising one Reset removed it without background work or stale-result handling.
+- **Typing is merged in the view.** The three text boxes use a 150 ms binding delay, so rows, counts and the Explorer command always match the applied filter. WPF does not deliver delayed text when focus leaves and overwrites it on a full refresh. The view therefore delivers pending text on focus loss, on navigation and when the view model raises `PendingInputRequested`. Clear filters discards it.
+- **Sorting uses a typed comparer.** The order matches the default grid sort, with ties in scan order. Text columns cache sort keys because comparing by culture each time was too slow. Leaving the Storage page still drops the sort, as before.
+- **No paging or scan limit.** The grid already realises only visible rows.

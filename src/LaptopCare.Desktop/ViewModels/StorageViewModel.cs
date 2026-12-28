@@ -40,7 +40,8 @@ public sealed class StorageViewModel : PageViewModel
     private string? _scanNoticeKey;
     private StorageScanResult? _lastResult;
     private StorageFileFilter _activeFilter = StorageFileFilter.All;
-    private IReadOnlyList<ScannedFile> _filteredFiles = [];
+    // One row per scanned file for the current result and language, reused across filter edits.
+    private FileResultRow[]? _allRows;
     private FolderUsageSummary? _folderUsageSummary;
     private FileResultRow? _selectedFile;
     private string? _filterErrorKey;
@@ -113,7 +114,7 @@ public sealed class StorageViewModel : PageViewModel
 
     public IReadOnlyList<ActionItemViewModel> Actions => _actions;
 
-    public ObservableCollection<FileResultRow> FileRows { get; } = [];
+    public BulkObservableCollection<FileResultRow> FileRows { get; } = [];
 
     public ObservableCollection<FolderUsageRow> FolderUsageRows { get; } = [];
 
@@ -121,9 +122,9 @@ public sealed class StorageViewModel : PageViewModel
 
     public ObservableCollection<string> SkippedItemRows { get; } = [];
 
-    public ObservableCollection<string> DuplicateGroupHeaderRows { get; } = [];
+    public BulkObservableCollection<string> DuplicateGroupHeaderRows { get; } = [];
 
-    public ObservableCollection<DuplicateMemberRow> DuplicateRows { get; } = [];
+    public BulkObservableCollection<DuplicateMemberRow> DuplicateRows { get; } = [];
 
     public ObservableCollection<string> DuplicateSkippedSummaryRows { get; } = [];
 
@@ -152,6 +153,12 @@ public sealed class StorageViewModel : PageViewModel
     public AsyncRelayCommand ShowDuplicateInExplorerCommand { get; }
 
     public RelayCommand ClearFiltersCommand { get; }
+
+    /// <summary>
+    /// Raised before every binding is refreshed or the selected result is used, so a view can
+    /// deliver text it is still delaying. A refresh would otherwise overwrite that text.
+    /// </summary>
+    public event EventHandler? PendingInputRequested;
 
     public override ICommand? ActiveCancellationCommand =>
         IsScanning ? CancelScanCommand :
@@ -488,9 +495,9 @@ public sealed class StorageViewModel : PageViewModel
 
     public string FilterSummaryText => _lastResult is null ? string.Empty :
         HasFilterError ? T.Format("Folder.FilterInvalidSummaryFormat", _lastResult.Files.Count) :
-        T.FolderResultsSummary(_filteredFiles.Count, _lastResult.Files.Count);
+        T.FolderResultsSummary(FileRows.Count, _lastResult.Files.Count);
 
-    public bool ShowNoResults => ShowResultDetails && _filteredFiles.Count == 0;
+    public bool ShowNoResults => ShowResultDetails && FileRows.Count == 0;
 
     public FileResultRow? SelectedFile
     {
@@ -710,7 +717,7 @@ public sealed class StorageViewModel : PageViewModel
             RebuildFolderUsageRows();
             UpdateSkippedRows();
             ApplyFilters();
-            OnPropertyChanged(string.Empty);
+            RefreshAll();
             RaiseCommandStates();
         }
         catch (StorageScanInProgressException)
@@ -795,7 +802,7 @@ public sealed class StorageViewModel : PageViewModel
             UpdateDuplicateSkippedRows();
             ApplyFilters();
             RebuildDuplicateRows();
-            OnPropertyChanged(string.Empty);
+            RefreshAll();
             RaiseCommandStates();
         }
         catch (Exception ex) when (ex is DuplicateDiscoveryInProgressException or StorageScanInProgressException)
@@ -917,6 +924,8 @@ public sealed class StorageViewModel : PageViewModel
 
     public async Task ShowInExplorerAsync()
     {
+        // An access key runs this without moving focus; the pending filter may hide the selection.
+        PendingInputRequested?.Invoke(this, EventArgs.Empty);
         if (IsDisposed || SelectedFile is not { } selected)
         {
             return;
@@ -1072,14 +1081,14 @@ public sealed class StorageViewModel : PageViewModel
     private void ClearResult()
     {
         _lastResult = null;
-        _filteredFiles = [];
+        _allRows = null;
         _selectedFile = null;
         ResetExplorerStatus();
         SkippedSummaryRows.Clear();
         SkippedItemRows.Clear();
         RebuildFolderUsageRows();
-        RebuildFileRows();
-        OnPropertyChanged(string.Empty);
+        PublishFileRows();
+        RefreshAll();
         RaiseCommandStates();
     }
 
@@ -1222,17 +1231,17 @@ public sealed class StorageViewModel : PageViewModel
     private void RebuildDuplicateRows()
     {
         var selectedPath = _selectedDuplicateFile?.FullPath;
-        DuplicateGroupHeaderRows.Clear();
-        DuplicateRows.Clear();
+        var headers = new List<string>();
+        var rows = new List<DuplicateMemberRow>();
         if (_duplicateResult is not null)
         {
             var plan = _planSession.Current;
             foreach (var group in _duplicateResult.Groups)
             {
-                DuplicateGroupHeaderRows.Add(T.FolderDuplicateGroupText(group));
+                headers.Add(T.FolderDuplicateGroupText(group));
                 foreach (var file in group.Files)
                 {
-                    DuplicateRows.Add(new DuplicateMemberRow(
+                    rows.Add(new DuplicateMemberRow(
                         group,
                         file,
                         T,
@@ -1243,6 +1252,8 @@ public sealed class StorageViewModel : PageViewModel
             }
         }
 
+        DuplicateGroupHeaderRows.ReplaceAll(headers);
+        DuplicateRows.ReplaceAll(rows);
         _selectedDuplicateFile = selectedPath is null
             ? null
             : DuplicateRows.FirstOrDefault(row => string.Equals(row.FullPath, selectedPath, StringComparison.OrdinalIgnoreCase));
@@ -1255,6 +1266,11 @@ public sealed class StorageViewModel : PageViewModel
 
     private void ApplyFilters()
     {
+        if (IsDisposed)
+        {
+            return;
+        }
+
         _filterErrorKey = null;
         var filter = StorageFileFilter.All;
         if (TryBuildFilter(out var built, out var errorKey))
@@ -1267,10 +1283,7 @@ public sealed class StorageViewModel : PageViewModel
         }
 
         _activeFilter = filter;
-        _filteredFiles = _lastResult is null
-            ? []
-            : _lastResult.Files.Where(_activeFilter.Matches).ToArray();
-        RebuildFileRows();
+        PublishFileRows();
         OnPropertyChanged(nameof(FilterErrorText));
         OnPropertyChanged(nameof(HasFilterError));
         OnPropertyChanged(nameof(MinSizeFilterError));
@@ -1282,15 +1295,19 @@ public sealed class StorageViewModel : PageViewModel
         OnPropertyChanged(nameof(ShowSelectFileHint));
     }
 
-    private void RebuildFileRows()
+    private void PublishFileRows()
     {
+        // Read the selection first: the grid can write null back while it handles the Reset.
         var selectedPath = _selectedFile?.FullPath;
-        FileRows.Clear();
-        foreach (var file in _filteredFiles)
+        FileResultRow[] rows = [];
+        if (_lastResult is not null)
         {
-            FileRows.Add(new FileResultRow(file, T));
+            var catalog = T;
+            _allRows ??= _lastResult.Files.Select((file, index) => new FileResultRow(file, catalog, index)).ToArray();
+            rows = _allRows.Where(row => _activeFilter.Matches(row.File)).ToArray();
         }
 
+        FileRows.ReplaceAll(rows);
         _selectedFile = selectedPath is null
             ? null
             : FileRows.FirstOrDefault(row => string.Equals(row.FullPath, selectedPath, StringComparison.OrdinalIgnoreCase));
@@ -1396,7 +1413,17 @@ public sealed class StorageViewModel : PageViewModel
             _suppressFilterUpdates = false;
         }
 
+        // Raised even for values that were already empty, to replace text a view is still delaying.
+        OnPropertyChanged(nameof(FilterMinMiB));
+        OnPropertyChanged(nameof(FilterMaxMiB));
+        OnPropertyChanged(nameof(FilterExtensions));
         ApplyFilters();
+    }
+
+    private void RefreshAll()
+    {
+        PendingInputRequested?.Invoke(this, EventArgs.Empty);
+        OnPropertyChanged(string.Empty);
     }
 
     private bool TryBuildFilter(out StorageFileFilter filter, out string? errorKey)
@@ -1613,7 +1640,9 @@ public sealed class StorageViewModel : PageViewModel
         RebuildFolderUsageRows();
         UpdateSkippedRows();
         UpdateDuplicateSkippedRows();
-        RebuildFileRows();
+        var language = T;
+        _allRows = _allRows?.Select(row => row.WithCatalog(language)).ToArray();
+        PublishFileRows();
         RebuildDuplicateRows();
         RebuildRevalidationRows();
         OnPropertyChanged(nameof(DuplicateNoticeText));
@@ -1628,7 +1657,7 @@ public sealed class StorageViewModel : PageViewModel
         OnPropertyChanged(nameof(ExplorerStatusText));
         OnPropertyChanged(nameof(ExplorerFailureGuidanceText));
         OnPropertyChanged(nameof(DuplicateExplorerTargetText));
-        OnPropertyChanged(string.Empty);
+        RefreshAll();
     }
 
     public override void Dispose()
@@ -1647,6 +1676,7 @@ public sealed class StorageViewModel : PageViewModel
         _scanCts?.Cancel();
         _duplicateCts?.Cancel();
         _revalidationCts?.Cancel();
+        _allRows = null;
 
         foreach (var item in _actions)
         {

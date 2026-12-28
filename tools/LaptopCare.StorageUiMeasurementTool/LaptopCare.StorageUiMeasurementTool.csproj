@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>LaptopCare.StorageUiMeasurementTool</RootNamespace>
+    <AssemblyName>LaptopCare.StorageUiMeasurementTool</AssemblyName>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\LaptopCare.Core\LaptopCare.Core.csproj" />
+    <ProjectReference Include="..\..\src\LaptopCare.Application\LaptopCare.Application.csproj" />
+    <ProjectReference Include="..\..\src\LaptopCare.Desktop\LaptopCare.Desktop.csproj" />
+    <ProjectReference Include="..\LaptopCare.MeasurementTool\LaptopCare.MeasurementTool.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\tests\LaptopCare.UnitTests\Fakes\Fakes.cs" Link="Fakes\Fakes.cs" />
+    <Compile Include="..\..\tests\LaptopCare.UnitTests\Fakes\StorageFakes.cs" Link="Fakes\StorageFakes.cs" />
+  </ItemGroup>
+
+</Project>
