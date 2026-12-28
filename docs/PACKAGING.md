@@ -93,6 +93,7 @@ Updating Inno Setup is a deliberate build-tool change. Update the URL, version, 
 | `startup-idle-summary.txt` | `artifacts/performance/` and CI artefact `laptopcare-performance-measurements` | Concise human-readable summary of the startup and idle measurement result |
 | `package-manifest.json` | Inside the ZIP and the installation | Machine-readable build provenance |
 | `sbom-audit-summary.txt` | `artifacts/security/` and CI artefact `laptopcare-security-audit` | Sanitised dependency and SBOM security-audit summary (CI-only, not shipped) |
+| `LaptopCare-candidate-record.md` | `artifacts/candidate/` and CI artefact `laptopcare-candidate-record` | Build identity, checksums, automated results and a blank manual-check worksheet (CI-only, not shipped) |
 | `LaptopCare-win-x64.cdx.json` | Inside the ZIP and the installation | CycloneDX 1.6 JSON software bill of materials for the shipped payload |
 | `SHA256SUMS.txt` | Inside the ZIP and the installation | Per-file SHA-256 checksums of the package payload, SBOM and packaged documentation/licence files |
 
@@ -287,6 +288,16 @@ A separate Windows CI step runs `packaging/measure-startup-idle.ps1` after the s
 The harness measures startup time from process launch to the opt-in usable Home dashboard readiness event, settled private memory after 10 seconds, average idle CPU over 15 seconds and several fresh-process samples. Broken startup or measurement fails CI; roadmap target comparisons (2,000 ms startup, 120 MiB idle private memory, 1% idle CPU) are informational only. The runner was about 16 GiB and is not a documented 8 GB or 32 GB target configuration. Machine-readable `startup-idle-results.json` and human-readable `startup-idle-summary.txt` are uploaded as `laptopcare-performance-measurements`. Methodology, observed values, variability and limits are in [PERFORMANCE.md](PERFORMANCE.md). The measurement tool is not packaged and the payload allowlist is unchanged.
 
 Observed Windows CI run `50552522199` (run #135) on `a22daab08d4b26407b133296052e35f4ebf89eaa` passed both jobs and step 18: 3/3 samples on `Microsoft Windows 10.0.26100`, 4 logical processors, 17,174,360,064 bytes total memory, 11,761,872,896 bytes available at start, temporary standard account, startup median 659.754 ms (first 1,295.625 ms; repeats 629.027 and 659.754 ms), settled private memory median 36.68 MiB and average idle CPU 0%. Run #134 (`fcca2aa`) recorded first startup 1,620.849 ms and repeat median 569.150 ms on the same runner image. These observations do not satisfy the documented 8 GB/32 GB target configurations and do not replace clean-VM, interactive or manual checks.
+
+## Candidate record
+
+At the end of the Windows job, `LaptopCare.PackageTool candidate-record` reads the finished outputs and writes one Markdown record. The record is also shown in the job log and run summary. It is never added to the ZIP or installer.
+
+The step fails, and writes nothing, when an input is missing, a checksum or test result is bad, or a stated commit, version or installer hash disagrees. It also fails if the manual check IDs have a gap or a duplicate. If an installer or audit script changes the wording of its result lines, update the command too.
+
+Some reports do not state a commit. The record says which ones are tied to the revision directly and which only come from the same run.
+
+Use a record from a `main` run for acceptance testing. A pull request run builds a temporary merge commit, and its record says that it is not a release candidate. The worksheet starts with every check marked Unrun. The record authorises no signing, tag or release.
 
 ## Local validation
 

@@ -1020,9 +1020,11 @@ public static partial class PortablePackage
         return Path.GetRelativePath(root, fullPath).Replace('\\', '/');
     }
 
-    private static string ComputeFileSha256(string path)
+    internal static string ComputeFileSha256(string path)
     {
         using var stream = File.OpenRead(path);
         return Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
     }
+
+    internal static string ComputeSha256(byte[] content) => Convert.ToHexString(SHA256.HashData(content)).ToLowerInvariant();
 }

@@ -653,7 +653,7 @@ public sealed class PortablePackageTests
         throw new InvalidOperationException("Could not locate the repository root from the test output directory.");
     }
 
-    private sealed class PackageFixture : IDisposable
+    internal sealed class PackageFixture : IDisposable
     {
         private static readonly string[] RequiredPayloadFiles =
         [

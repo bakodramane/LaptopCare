@@ -1,5 +1,34 @@
 # Status
 
+## Current handover
+
+**A stable release is on hold.** None of the 97 manual checks has been run, and the build is unsigned.
+
+| Item | Value |
+|---|---|
+| Release candidate | None chosen yet. Use a passing `main` run that has a `laptopcare-candidate-record` artefact. The first is the run after Milestone F merges. |
+| Commit, checksums and test environment | Taken from that run's candidate record. They are not copied here, because they change with every merge. |
+| Last full Windows pass | [Run 52274141647](https://github.com/bakodramane/LaptopCare/actions/runs/52274141647) on `main` at `b2a938dfa415a11076622fc9b1de5b1755643444`: 453 portable and 104 native tests, packaging, installer, standard-account recovery, audit and measurements. ZIP SHA-256 `0147339a26e98a39c643327e4a0f9cfe16731c78c450a1a2337fb658b2396979`. Installer SHA-256 `95e7850a59745e91fe5a943f847e9dc8fb8a031312609c11f231e8a64d00b916`. It predates the candidate record. |
+| Manual checks | 0 of 97 run |
+| Signing | Unsigned. No provider or publisher name chosen. |
+
+Next steps for the maintainer:
+
+1. Pick the `main` run to test. Download its portable, installer and candidate record artefacts within 14 days.
+2. Confirm the two SHA-256 values in the record, then run the worksheet in its order on a disposable standard-account Windows 11 x64 VM. Follow [MANUAL_CHECKS](MANUAL_CHECKS.md).
+3. Record pass, fail or blocked for each ID with sanitised evidence. A result belongs to that build only. After a fix, take a new record and retest the affected IDs.
+4. Settle the open decisions in the [signing plan](SIGNING_PLAN.md#open-decisions-before-implementation).
+
+Unresolved risks: the unsigned build can trigger SmartScreen warnings. A bundled .NET runtime fix needs a new package, because there is no updater. Real high contrast, Narrator, 200% scaling and AZERTY behaviour are unobserved. Native [storage timings](PERFORMANCE.md#native-windows-procedure-pending) are unmeasured.
+
+## Milestone F · Windows acceptance and delivery
+
+Branch `claude/serene-dirac-b32bp7` restarted at `b2a938dfa415a11076622fc9b1de5b1755643444` after PR #46. The Windows CI job now checks that its finished outputs agree and writes one [candidate record](PACKAGING.md#candidate-record) with a blank worksheet for every manual check. The outdated handover, next task and branch notes below are marked as history.
+
+On Linux with SDK 10.0.405, `bash tools/check-improvement.sh all` passed all 505 portable tests with zero skips, against a baseline of 453. The Release build had zero warnings and errors. The workflow step's script also ran in PowerShell 7.6.11 on Linux, against a real cross-built package with stand-ins for the installer and some reports. It wrote all 97 checks as Unrun, and failed without writing a record when the installer was altered. Its first run on Windows is still pending.
+
+This milestone completes the automated part only. The manual checks and signing decisions above remain open. It authorises no signing, tag or release.
+
 ## Milestone E · Understandable outcomes
 
 Branch `claude/serene-dirac-b32bp7` restarted at `0028eecb8d56c9f51b4d0cb2374cce0ad7279bc6` after PR #45. A launch that could not be added to Activity history now keeps its own result and shows a separate warning. A failure that no handler reported shows one generic notice on its page. A failed Clear history says so and keeps the entries. Short outcome messages are polite live regions. The browser copy result appears on the card that was used, with keyboard steps for copying the address by hand. See [design decisions](DECISIONS.md#outcome-messages).
@@ -8,11 +37,10 @@ The process error category was already retained in Milestone B, so this mileston
 
 On Linux with SDK 10.0.405, the baseline passed 450 portable tests. The final `bash tools/check-improvement.sh all` run passed all 453 with zero skips. The Release build had zero warnings and errors. With the recording warning, fallback notice and clear-failure message disabled, 9 of the 12 WPF tests written at that point failed.
 
-The WPF test project also ran under Wine as a supplementary check. Two final runs had 94 and 93 passes out of 104. Every failure was among the known Wine failures for junctions, Unicode paths and keyboard input.
+The WPF test project also ran under Wine as a supplementary check. Two final runs had 94 and 93 passes out of 104. Every failure was among the known Wine failures for junctions, Unicode paths and keyboard input. PR #46 merged at `b2a938dfa415a11076622fc9b1de5b1755643444`. Its Windows CI job passed all 104 native tests.
 
 Still pending:
 
-- Windows CI, including the full native test project.
 - [Manual checks 94–97](MANUAL_CHECKS.md#outcome-messages-checks-9497), including Narrator, high contrast and scaling.
 - Watching people use the storage and browser pages. Record any confusion before redesigning them.
 
@@ -575,13 +603,15 @@ The Linux portable baseline passed all 425 tests with .NET SDK 10.0.405. The pre
 - `gh` is not available in this environment and branch pushes use the connected Git integration; no PR was opened by the agent. Compare URL: `https://github.com/bakodramane/LaptopCare/compare/main...freebuff/phase6-layout-contrast-checks?expand=1`.
 - The 200% scaling layout changes and newer cards passed automated WPF layout tests in Windows CI at minimum, scaled and desktop sizes in English and French, but no human viewed the pages at 200% scaling, high contrast or in French. Automated sizing is not a substitute for the interactive checks in items 12, 24, 33, 38, 42, 49, 55, 79 and 89–93.
 
-## Next concrete task
+## Historical next task (before Milestone A)
+
+Superseded by [Current handover](#current-handover).
 
 Maintainer reviews the packaged recovery and single-instance smoke branch (`freebuff/phase6-packaged-recovery-smoke`), which checks the real staged `LaptopCare.exe` under a temporary standard account for first run, corrupt-settings startup behaviour, French/English settings persistence and second-instance exit, and which adds the single-instance fix and CI trigger cleanup. PR #32 (layout and contrast-readiness checks) is merged at `3fdf1a9`; its `main` CI run `50676715469` passed on Linux (job `156372821434`) and Windows (job `156372821263`). PR #31 (dependency and SBOM security audit) is merged at `64687a5`; its `main` CI run `50664369226` passed on Linux and Windows. PR #30 (keyboard navigation and accessibility verification) is merged at `0cbc47c`; PR #29 (CycloneDX 1.6 SBOM) is merged at `5c82455`.
 
 Maintainer also reviews the folder storage usage summary PR (`freebuff/phase6-scan-summary`), which builds an accessible summary from the current in-memory scan result with top-eight immediate child-folder groups, Other folders, separate root-level files, observed logical-size labels, defined percentages and honest result states. Run the five new summary checks 89–93 on a disposable Windows 11 x64 VM together with the existing runbook, starting with installer checks 84–88. The previous folder-scan measurement PR #27 is merged at `f2f0bc1`; its service-level observations and synthetic-fixture limits remain in [PERFORMANCE.md](PERFORMANCE.md). To evaluate scan behaviour beyond the synthetic fixture, repeat the harness on documented 8 GB and 32 GB Windows 11 x64 configurations and on a clean VM with controlled cache/load policy, or approve a manual measurement procedure; do not present the ~16 GiB CI runner observations as satisfying those targets or as GUI performance. The previous startup and idle measurement PR was merged at `b954388`; its uploaded artifact remains in the same `laptopcare-performance-measurements` artefact. To evaluate the roadmap performance targets, repeat the harness on documented 8 GB and 32 GB Windows 11 x64 test configurations with a clean VM and controlled cache/load policy, or approve a manual measurement procedure; do not present the ~16 GiB CI runner observations as satisfying those targets. Then run the prioritised runbook in [MANUAL_CHECKS.md](MANUAL_CHECKS.md) on a disposable clean Windows 11 x64 VM with a standard account. Start with checks 84–88 (install, upgrade, running-app prompt, uninstall ownership and data preservation, non-ASCII paths, unsigned/SmartScreen and runtime-update responsibility), then 80–83 (portable clean-VM checks). Paste the results template into the PR or an issue and record each check as Pass, Fail or Blocked. Do not create a release, tag or signed build until those priority checks pass and the signing decisions in [SIGNING_PLAN.md](SIGNING_PLAN.md) are approved. Do not start leftover detection or custom cache cleanup until ownership evidence, exact tested product rules and verified uninstall prerequisites are established; do not implement a pathname-based Shell writer, permanent-delete fallback, production recycling or direct uninstall execution while the current guarantees stand. Record the product decision on the Windows API incompatibility in `docs/PHASE4_RECYCLING_EXECUTION_DESIGN.md` and `docs/DECISIONS.md` before any recycling writer work.
 
-## Git and persistence
+## Historical branches and CI runs
 
 - **Current branch** `freebuff/phase6-packaged-recovery-smoke` is based on `main` (`3fdf1a9`, PR #32 merge). Code/script commit `c05b965ba85dfac7e6b4d232aeae250c6670ec22` was pushed; CI run `50686080609` passed on Linux and Windows (Linux job `156402381411`, 9 steps; Windows job `156402381186`, 27 steps), including the packaged recovery/single-instance smoke in standard-account step 20 (`packaged recovery smoke passed: True`) and all preserved package/SBOM/audit/installer/performance steps. The final documentation commit changes documentation only and its CI result is recorded in the handover. `main` is not changed; no merge, tag, signing or release is performed. Compare URL: `https://github.com/bakodramane/LaptopCare/compare/main...freebuff/phase6-packaged-recovery-smoke?expand=1`.
 - **Previous branch** `freebuff/phase6-layout-contrast-checks` was merged through PR #32 at `3fdf1a9`. Code/test commit `c8280091a2146c9c72230f20e232da6567b6d651` passed CI run `50668734736`; the final `main` CI run `50676715469` on `3fdf1a9` passed on Linux (job `156372821434`) and Windows (job `156372821263`).
@@ -601,4 +631,4 @@ Maintainer also reviews the folder storage usage summary PR (`freebuff/phase6-sc
 1. Read this file, `docs/DECISIONS.md` and `README.md`.
 2. Verify the checkout and branch, then run the Release build and portable tests (commands in README).
 3. Check CI on the latest head and record the result; run `docs/MANUAL_CHECKS.md` on a Windows VM when available.
-4. Continue with the next concrete task above; keep `docs/STATUS.md` current after each milestone.
+4. Continue with [Current handover](#current-handover); keep `docs/STATUS.md` current after each milestone.
