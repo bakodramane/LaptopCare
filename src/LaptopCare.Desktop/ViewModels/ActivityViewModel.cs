@@ -133,10 +133,11 @@ public sealed class ActivityViewModel : PageViewModel
             new ActivityRetentionOption(90, t => t.ActivityRetention90Days, localization),
         ];
         _selectedRetention = _retentionOptions[0];
-        ClearHistoryCommand = new AsyncRelayCommand(ClearHistoryAsync, () => HasEntries);
+        ClearHistoryCommand = new AsyncRelayCommand(ClearHistoryAsync, () => HasEntries, SetUnexpectedFailure);
         SaveDiagnosticReportCommand = new AsyncRelayCommand(
             ExportDiagnosticReportAsync,
-            () => !_isExportingReport && !IsDisposed);
+            () => !_isExportingReport && !IsDisposed,
+            SetUnexpectedFailure);
     }
 
     public override string NavTitleKey => "Nav.ActivitySettings";
@@ -157,7 +158,7 @@ public sealed class ActivityViewModel : PageViewModel
                 return;
             }
 
-            _ = ChangeRetentionAsync(value);
+            _ = RunGuardedAsync(() => ChangeRetentionAsync(value));
         }
     }
 
@@ -171,7 +172,7 @@ public sealed class ActivityViewModel : PageViewModel
                 return;
             }
 
-            _ = ChangeLanguageAsync(value);
+            _ = RunGuardedAsync(() => ChangeLanguageAsync(value));
         }
     }
 
@@ -205,7 +206,9 @@ public sealed class ActivityViewModel : PageViewModel
         _ = LoadAsync();
     }
 
-    public async Task LoadAsync()
+    public Task LoadAsync() => RunGuardedAsync(LoadCoreAsync);
+
+    private async Task LoadCoreAsync()
     {
         var loadVersion = ++_loadVersion;
         var historyVersion = ++_historyVersion;
@@ -499,6 +502,8 @@ public sealed class ActivityViewModel : PageViewModel
     {
         var clearVersion = ++_historyVersion;
         ++_loadVersion;
+        _statusKey = null;
+        OnPropertyChanged(nameof(StatusMessage));
         try
         {
             await _activityStore.ClearAsync(CancellationToken.None);
@@ -513,13 +518,29 @@ public sealed class ActivityViewModel : PageViewModel
             _statusKey = "Activity.HistoryCleared";
             OnPropertyChanged(nameof(StatusMessage));
         }
+        catch (OperationCanceledException)
+        {
+        }
         catch (Exception)
         {
+            // Keep the displayed entries; nothing was confirmed as removed.
+            if (!IsDisposed)
+            {
+                _statusKey = "Activity.HistoryClearFailed";
+                OnPropertyChanged(nameof(StatusMessage));
+            }
         }
     }
 
     private void RebuildEntries()
     {
+        // "History cleared" no longer describes the list once it has entries again.
+        if (_records.Count > 0 && _statusKey == "Activity.HistoryCleared")
+        {
+            _statusKey = null;
+            OnPropertyChanged(nameof(StatusMessage));
+        }
+
         Entries.Clear();
         foreach (var record in _records.OrderByDescending(item => item.TimestampUtc).ThenByDescending(item => item.Id))
         {

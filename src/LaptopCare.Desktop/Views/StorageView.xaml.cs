@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
@@ -64,15 +63,6 @@ public partial class StorageView : UserControl
         if (box.GetBindingExpression(TextBox.TextProperty) is { IsDirty: true } binding)
         {
             binding.UpdateSource();
-        }
-    }
-
-    private void OnFilterSummaryUpdated(object sender, System.Windows.Data.DataTransferEventArgs e)
-    {
-        if (sender is TextBlock { IsVisible: true } summary &&
-            AutomationPeer.ListenerExists(AutomationEvents.LiveRegionChanged))
-        {
-            UIElementAutomationPeer.CreatePeerForElement(summary)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
         }
     }
 

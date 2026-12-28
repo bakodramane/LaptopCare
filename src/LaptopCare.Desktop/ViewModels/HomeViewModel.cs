@@ -30,11 +30,11 @@ public sealed class HomeViewModel : PageViewModel
     {
         _dashboard = dashboard;
         _actionItems = ActionCatalog.All
-            .Select(action => new ActionItemViewModel(action.Id, actions, localization, _ => onActionCompleted()))
+            .Select(action => new ActionItemViewModel(action.Id, actions, localization, _ => onActionCompleted(), SetUnexpectedFailure))
             .ToList();
-        QuickScanCommand = new AsyncRelayCommand(ScanAsync, () => !IsDisposed && !IsScanning);
+        QuickScanCommand = new AsyncRelayCommand(ScanAsync, () => !IsDisposed && !IsScanning, SetUnexpectedFailure);
         CancelCommand = new RelayCommand(Cancel, () => !IsDisposed && _scanCts is { IsCancellationRequested: false });
-        RetryCommand = new AsyncRelayCommand(ScanAsync, () => !IsDisposed && ShowRetry);
+        RetryCommand = new AsyncRelayCommand(ScanAsync, () => !IsDisposed && ShowRetry, SetUnexpectedFailure);
     }
 
     public override string NavTitleKey => "Nav.Home";
@@ -107,7 +107,7 @@ public sealed class HomeViewModel : PageViewModel
             ? T.FormatMemoryUsed(memory)
             : string.Empty;
 
-    public Task ScanOnLaunchAsync() => ScanAsync();
+    public Task ScanOnLaunchAsync() => RunGuardedAsync(ScanAsync);
 
     public DiagnosticReportDashboard CaptureReportDashboard() =>
         DiagnosticReportSnapshotFactory.CaptureDashboard(_snapshot, _wasCancelled);

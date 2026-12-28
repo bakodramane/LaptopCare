@@ -7,6 +7,7 @@ public abstract class PageViewModel : ObservableObject, IDisposable
 {
     private readonly LocalizationService _localization;
     private bool _disposed;
+    private bool _hasUnexpectedFailure;
 
     protected PageViewModel(LocalizationService localization)
     {
@@ -23,6 +24,10 @@ public abstract class PageViewModel : ObservableObject, IDisposable
     public string NavTitle => T.Get(NavTitleKey);
 
     public override string ToString() => NavTitle;
+
+    public bool HasUnexpectedFailure => _hasUnexpectedFailure;
+
+    public string UnexpectedFailureMessage => _hasUnexpectedFailure ? T.CommonUnexpectedFailure : string.Empty;
 
     /// <summary>
     /// The existing cancel command for an active read-only operation on this page,
@@ -44,10 +49,36 @@ public abstract class PageViewModel : ObservableObject, IDisposable
     {
     }
 
+    /// <summary>Shows or clears the generic notice for a failure nothing else reported.</summary>
+    protected void SetUnexpectedFailure(bool failed)
+    {
+        if (!_disposed && SetProperty(ref _hasUnexpectedFailure, failed, nameof(HasUnexpectedFailure)))
+        {
+            OnPropertyChanged(nameof(UnexpectedFailureMessage));
+        }
+    }
+
+    /// <summary>For work that runs outside a command, so that nothing is lost or left unobserved.</summary>
+    protected async Task RunGuardedAsync(Func<Task> work)
+    {
+        try
+        {
+            await work();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception)
+        {
+            SetUnexpectedFailure(true);
+        }
+    }
+
     private void OnLocalizationChanged(object? sender, EventArgs e)
     {
         OnPropertyChanged(nameof(T));
         OnPropertyChanged(nameof(NavTitle));
+        OnPropertyChanged(nameof(UnexpectedFailureMessage));
         OnLanguageChanged();
     }
 

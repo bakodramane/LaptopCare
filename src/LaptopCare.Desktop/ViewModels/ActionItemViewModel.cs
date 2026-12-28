@@ -18,6 +18,7 @@ public sealed class ActionItemViewModel : ObservableObject, IDisposable
     private readonly Action<ActionInvocationResult>? _onCompleted;
     private bool _isBusy;
     private bool _hasResult;
+    private bool _hasRecordingWarning;
     private ActivityOutcome _outcome;
     private ErrorCategory _errorCategory = ErrorCategory.None;
 
@@ -25,13 +26,14 @@ public sealed class ActionItemViewModel : ObservableObject, IDisposable
         MaintenanceActionId actionId,
         MaintenanceActionService service,
         LocalizationService localization,
-        Action<ActionInvocationResult>? onCompleted = null)
+        Action<ActionInvocationResult>? onCompleted = null,
+        Action<bool>? setUnexpectedFailure = null)
     {
         ActionId = actionId;
         _service = service;
         _localization = localization;
         _onCompleted = onCompleted;
-        ExecuteCommand = new AsyncRelayCommand(ExecuteAsync);
+        ExecuteCommand = new AsyncRelayCommand(ExecuteAsync, setUnexpectedFailure: setUnexpectedFailure);
         _localization.Changed += OnLocalizationChanged;
     }
 
@@ -61,6 +63,22 @@ public sealed class ActionItemViewModel : ObservableObject, IDisposable
         private set => SetProperty(ref _hasResult, value);
     }
 
+    /// <summary>A launch was attempted but Activity history did not keep it.</summary>
+    public bool HasRecordingWarning
+    {
+        get => _hasRecordingWarning;
+        private set
+        {
+            if (SetProperty(ref _hasRecordingWarning, value))
+            {
+                OnPropertyChanged(nameof(RecordingWarning));
+            }
+        }
+    }
+
+    public string RecordingWarning =>
+        _hasRecordingWarning ? _localization.Current.ActionNotRecorded : string.Empty;
+
     public bool IsFailure => _hasResult && _outcome is not (ActivityOutcome.OpenedSettings or ActivityOutcome.OpenedTool or ActivityOutcome.OpenedFolder);
 
     public string ResultMessage =>
@@ -79,6 +97,7 @@ public sealed class ActionItemViewModel : ObservableObject, IDisposable
 
         IsBusy = true;
         HasResult = false;
+        HasRecordingWarning = false;
         try
         {
             var result = await _service.InvokeAsync(ActionId);
@@ -87,6 +106,8 @@ public sealed class ActionItemViewModel : ObservableObject, IDisposable
             HasResult = true;
             OnPropertyChanged(nameof(IsFailure));
             OnPropertyChanged(nameof(ResultMessage));
+            // A request outside the catalogue never reaches the launcher, so has nothing to record.
+            HasRecordingWarning = !result.HistorySaved && LaunchPolicy.TryResolveAction(ActionId, out _);
             _onCompleted?.Invoke(result);
         }
         finally
@@ -103,6 +124,7 @@ public sealed class ActionItemViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(StepsText));
         OnPropertyChanged(nameof(ManualStepsHeading));
         OnPropertyChanged(nameof(ResultMessage));
+        OnPropertyChanged(nameof(RecordingWarning));
     }
 
     public void Dispose()

@@ -49,6 +49,8 @@ public sealed class StringsCatalog
     public string CommonCopy => Get("Common.Copy");
     public string CommonCopied => Get("Common.Copied");
     public string CommonCopyFailed => Get("Common.CopyFailed");
+    public string CommonUnexpectedFailure => Get("Common.UnexpectedFailure");
+    public string ActionNotRecorded => Get("Action.NotRecorded");
 
     public string HomeTitle => Get("Home.Title");
     public string HomeNeverRefreshed => Get("Home.NeverRefreshed");

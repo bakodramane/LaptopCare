@@ -90,23 +90,26 @@ public sealed class StorageViewModel : PageViewModel
         _folderPicker = folderPicker;
         _folderPresenter = folderPresenter;
         _actions = ActionCatalog.ForCategory(MaintenanceCategory.Storage)
-            .Select(action => new ActionItemViewModel(action.Id, service, localization, _ => onActionCompleted()))
+            .Select(action => new ActionItemViewModel(action.Id, service, localization, _ => onActionCompleted(), SetUnexpectedFailure))
             .ToList();
 
-        PickFolderCommand = new AsyncRelayCommand(PickFolderAsync, () => !IsBusy && !_isValidatingScope);
-        StartScanCommand = new AsyncRelayCommand(StartScanAsync, () => CanStartScan);
+        PickFolderCommand = new AsyncRelayCommand(
+            PickFolderAsync, () => !IsBusy && !_isValidatingScope, SetUnexpectedFailure);
+        StartScanCommand = new AsyncRelayCommand(StartScanAsync, () => CanStartScan, SetUnexpectedFailure);
         CancelScanCommand = new RelayCommand(CancelScan, () => IsScanning);
-        FindDuplicatesCommand = new AsyncRelayCommand(FindDuplicatesAsync, () => CanFindDuplicates);
+        FindDuplicatesCommand = new AsyncRelayCommand(FindDuplicatesAsync, () => CanFindDuplicates, SetUnexpectedFailure);
         CancelDuplicatesCommand = new RelayCommand(CancelDuplicates, () => IsDiscoveringDuplicates);
         ClearProposedCommand = new RelayCommand(ClearProposedCandidates, () => CanClearProposals);
-        CheckProposalCommand = new AsyncRelayCommand(CheckProposalAsync, () => CanCheckProposal);
+        CheckProposalCommand = new AsyncRelayCommand(CheckProposalAsync, () => CanCheckProposal, SetUnexpectedFailure);
         CancelRevalidationCommand = new RelayCommand(CancelRevalidation, () => IsRevalidating);
         ShowInExplorerCommand = new AsyncRelayCommand(
             ShowInExplorerAsync,
-            () => !IsDisposed && SelectedFile is not null && !IsBusy && !_isShowingInExplorer);
+            () => !IsDisposed && SelectedFile is not null && !IsBusy && !_isShowingInExplorer,
+            SetUnexpectedFailure);
         ShowDuplicateInExplorerCommand = new AsyncRelayCommand(
             ShowDuplicateInExplorerAsync,
-            () => !IsDisposed && SelectedDuplicateFile is not null && !IsBusy && !_isShowingInExplorer);
+            () => !IsDisposed && SelectedDuplicateFile is not null && !IsBusy && !_isShowingInExplorer,
+            SetUnexpectedFailure);
         ClearFiltersCommand = new RelayCommand(ClearFilters);
     }
 
@@ -184,7 +187,7 @@ public sealed class StorageViewModel : PageViewModel
                     ResetExplorerStatus();
                 }
 
-                _ = ValidateScopeAsync();
+                _ = RunGuardedAsync(ValidateScopeAsync);
             }
         }
     }

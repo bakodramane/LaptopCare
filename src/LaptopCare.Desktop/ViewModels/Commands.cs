@@ -29,18 +29,25 @@ public sealed class RelayCommand : ICommand
 }
 
 /// <summary>
-/// Runs one asynchronous operation at a time. The wrapped method must handle its own errors.
+/// Runs one asynchronous operation at a time. The wrapped method should handle its own errors.
+/// Anything that still escapes is reported through <c>setUnexpectedFailure</c> without details;
+/// the same callback is reset when the command next starts. Cancellation is not a failure.
 /// </summary>
 public sealed class AsyncRelayCommand : ICommand
 {
     private readonly Func<Task> _execute;
     private readonly Func<bool>? _canExecute;
+    private readonly Action<bool>? _setUnexpectedFailure;
     private bool _isRunning;
 
-    public AsyncRelayCommand(Func<Task> execute, Func<bool>? canExecute = null)
+    public AsyncRelayCommand(
+        Func<Task> execute,
+        Func<bool>? canExecute = null,
+        Action<bool>? setUnexpectedFailure = null)
     {
         _execute = execute;
         _canExecute = canExecute;
+        _setUnexpectedFailure = setUnexpectedFailure;
     }
 
     public event EventHandler? CanExecuteChanged;
@@ -60,11 +67,16 @@ public sealed class AsyncRelayCommand : ICommand
         RaiseCanExecuteChanged();
         try
         {
+            _setUnexpectedFailure?.Invoke(false);
             await _execute();
+        }
+        catch (OperationCanceledException)
+        {
         }
         catch (Exception)
         {
-            // Command implementations catch and report their own errors.
+            // The exception is deliberately not shown or recorded.
+            _setUnexpectedFailure?.Invoke(true);
         }
         finally
         {
