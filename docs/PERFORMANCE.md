@@ -1,6 +1,6 @@
 # Startup and idle performance measurements (Phase 6)
 
-This document records two opt-in Phase 6 measurement harnesses: the packaged Windows application startup and idle harness, and the service-level folder-scan harness on a synthetic Windows fixture. It records their methodology, observed Windows CI results, variability and limitations. It does not add telemetry, a background service, network calls or a release. The application remains an **unsigned development build**, and **all 93 manual checks in [MANUAL_CHECKS.md](MANUAL_CHECKS.md) are still unrun**.
+This document records two opt-in Phase 6 measurement harnesses: the packaged Windows application startup and idle harness, and the service-level folder-scan harness on a synthetic Windows fixture. It also records Milestone D measurements of the storage results page. It records their methodology, observed Windows CI results, variability and limitations. It does not add telemetry, a background service, network calls or a release. The application remains an **unsigned development build**, and **all 93 manual checks in [MANUAL_CHECKS.md](MANUAL_CHECKS.md) are still unrun**.
 
 ## What the harness measures
 
@@ -200,6 +200,66 @@ Only one Windows CI run of the folder-scan harness is recorded here. The fixture
 Windows CI run `50562713444` uploaded artefact `laptopcare-performance-measurements` id `17340335972`, 10,803 bytes, API digest `sha256:0d5b403300ae2551aaff1ba3e4576db7737c158e5916d2d2ad404e77832500cb`, expires 2027-01-03, containing both startup/idle and folder-scan JSON results and summaries; `laptopcare-win-x64-portable` id `17340251035`, 62,059,688 bytes, digest `sha256:38b975972278082b58628d6772330a794a38eb6d436b2dc05d74ed634c3f75b7`; `laptopcare-win-x64-installer` id `17340082340`, 45,204,295 bytes, digest `sha256:919ae40266afe5d3d6d1931255f477c358c60c33c3b3598688ca1030f73f1fcf`. API size/digest cover artefact archives, not standalone files. The step also emits a concise summary annotation with runner resources, fixture metadata, summary statistics, individual samples and the service-level scope note, without paths, account names or machine names.
 
 The portable measurement core and Windows scan console tool are build/test tools only (`tools/LaptopCare.MeasurementTool`, `tools/LaptopCare.ScanMeasurementTool`). They are not bundled in the portable package or installer, and the packaging allowlist is unchanged. Focused portable tests cover deterministic fixture layout and limits, summary statistics, invalid and incomplete full scans, invalid and too-late cancellation samples, timeouts, cleanup failure, failure reporting, memory sampling and report formatting; a Windows test verifies the physical fixture, production adapter, expected scan result and owned-directory cleanup. Build/test validation runs before the measurement stages; performance measurements do not replace build or test checks.
+
+## Storage results UI measurements (Milestone D)
+
+This opt-in tool measures the **storage results page after a scan has finished**: display, typing in filters, sorting, language switching, duplicate display and clearing. It is separate from the folder-scan service timing above. `tools/LaptopCare.StorageUiMeasurementTool` hosts the real `StorageView` with a deterministic in-memory fixture. It reads no real folders, is a build/test tool only and is not bundled in the packages.
+
+**These numbers come from Wine 9.0 on Linux. They are not native Windows results.** Use them to compare the two versions on one machine. Native figures are pending.
+
+### Method
+
+- Machine: cloud Linux VM, 4 logical CPUs (Intel Xeon 2.10 GHz), 16 GB class memory, Wine 9.0, Xvfb, .NET 10.0.16, self-contained Release win-x64 builds with substitute fonts.
+- Baseline: product source at `dc460cf46d302d6f448bc54cc93a79bb1c6938bc`. Candidate: `d216f603c0d1f181f6425f533e5e06ff79d101c3`. Both used the same tool, publish command and machine, one after the other.
+- Runs: five at 6,020 and 50,000 rows, three at 100,000 rows. Each run has 40 edits per typing scenario. Each process measures one row count and its first run is cold.
+- Typing posts text to the real filter boxes at a fixed 50 ms interval, even when the UI falls behind. Input delay runs from the scheduled moment until the box has accepted the text. Final latency runs from the last edit's scheduled moment until the expected rows are shown and the dispatcher is idle.
+- Every scenario compares the ordered result paths with the reference filter and fails on any difference. Sorted scenarios also check the grid order.
+
+### Typing results
+
+Input delay is pooled over all runs. Final latency is median (minimum–maximum).
+
+| Rows | Scenario | Input delay p95, before | Input delay p95, after | Final latency, before | Final latency, after |
+|---|---|---|---|---|---|
+| 6,020 | Unsorted | 1,332 ms | 11 ms | 111 (102–1,124) ms | 218 (203–537) ms |
+| 6,020 | Sorted by name | 3,208 ms | 14 ms | 1,437 (1,248–3,502) ms | 228 (208–295) ms |
+| 50,000 | Unsorted | 4,399 ms | 13 ms | 1,157 (985–5,007) ms | 224 (207–414) ms |
+| 50,000 | Sorted by name | 24,961 ms | 10 ms | 23,612 (23,133–28,885) ms | 215 (209–241) ms |
+| 100,000 | Unsorted | 4,537 ms | 13 ms | 2,698 (2,692–4,783) ms | 233 (225–485) ms |
+| 100,000 | Sorted by name | 56,842 ms | 13 ms | 54,534 (53,466–59,135) ms | 266 (247–288) ms |
+
+The 50,000-row targets are p95 input delay below 100 ms and final results within 500 ms of the last edit. Both were met at this cadence in every run. The final latency includes a deliberate 150 ms typing pause. This makes a warm unsorted edit at 6,020 rows slower than before (218 ms against 111 ms).
+
+A 50 ms interval is always merged by the 150 ms pause. A further candidate-only check at 50,000 rows used 200 ms between edits, so most edits refreshed the grid (three runs). Input delay p95 was **103 ms unsorted, just above the target**, and 65 ms sorted. The per-run unsorted values were 119, 45 and 50 ms, so the cold run caused the miss. The slowest final latency was 349 ms.
+
+### Other scenarios
+
+Median milliseconds until settled, before → after.
+
+| Scenario | 6,020 rows | 50,000 rows | 100,000 rows |
+|---|---|---|---|
+| Initial display after the scan | 81 → 80 | 336 → 78 | 561 → 151 |
+| Sort by name | 97 → 79 | 572 → 201 | 1,236 → 374 |
+| Switch to French, unsorted | 122 → 84 | 290 → 158 | 460 → 201 |
+| Switch to French, sorted | 246 → 88 | 2,435 → 121 | 5,109 → 260 |
+| Clear filters | 92 → 56 | 290 → 59 | 400 → 61 |
+| Display duplicate results | 432 → 420 | 1,959 → 1,645 | 3,552 → 3,108 |
+| Clear results | 37 → 34 | 42 → 44 | 73 → 62 |
+| Peak working set, whole process (MiB) | 588 → 547 | 718 → 710 | 841 → 870 |
+
+At 50,000 rows, 40 unsorted edits raised 617,178 collection notifications before and 2 after. The grid realised 18 row containers at every size in both versions, so it was already virtualised and paging was not needed.
+
+Displaying duplicate results remains slow. The fixture has 1,000 groups at 50,000 rows. The group summary list is not virtualised and is the likely cause, but it has not been profiled.
+
+### Native Windows procedure (pending)
+
+Run from the repository root in PowerShell on an otherwise idle Windows 11 x64 machine with the .NET 10 SDK. The window must stay visible. Repeat with 6020 and 100000 rows, and with `--interval-ms 200`.
+
+```powershell
+dotnet run --project tools/LaptopCare.StorageUiMeasurementTool -c Release -- --rows 50000 --runs 5 --label candidate --output candidate-50000.json
+```
+
+For a baseline, check out `dc460cf` in a separate clone, copy `tools/LaptopCare.StorageUiMeasurementTool` into it and run the same command. The header must say `Windows (Wine not detected)`. Do not turn these timings into CI assertions.
 
 ## Limitations
 

@@ -1,5 +1,20 @@
 # Status
 
+## Milestone D · Storage results performance
+
+Branch `claude/serene-dirac-b32bp7` started at `dc460cf46d302d6f448bc54cc93a79bb1c6938bc` after PR #44. Each filter edit used to rebuild every matching row and notify the grid once per row. Rows are now built once per result and language, reused between edits and published in one update. Display text is formatted only for rows that are shown, and sorting uses cached keys. Text filters apply after a 150 ms typing pause, or at once when focus leaves the box. See [design decisions](DECISIONS.md#storage-results-responsiveness) and [measurements](PERFORMANCE.md#storage-results-ui-measurements-milestone-d).
+
+On Linux with SDK 10.0.405, the baseline and final `bash tools/check-improvement.sh all` runs each passed all 450 portable tests with zero skips. The Release build had zero warnings and errors.
+
+The WPF test project also ran under Wine as a supplementary check. The baseline had 63 passes and 11 failures. The final code had 82 passes and 10 failures, all of them among the 11 baseline failures. They cover junctions, Unicode paths and keyboard input that Wine does not deliver reliably, so they verify nothing here. In Wine measurements at 50,000 rows, p95 input delay fell from 4.4 s to 13 ms unsorted and from 25 s to 10 ms sorted during fast typing. At 200 ms between edits the unsorted p95 was 103 ms, just above the 100 ms target.
+
+Still pending:
+
+- Windows CI, including the full native test project.
+- Native Windows timings using the [recorded procedure](PERFORMANCE.md#native-windows-procedure-pending).
+- [Manual checks 22–24](MANUAL_CHECKS.md) for sorting, filters, selection, keyboard use and Narrator. Confirm that Narrator announces the result count after a typing pause.
+- Displaying duplicate results still took about 1.6 s at 50,000 rows with 1,000 groups.
+
 ## Milestone C · Storage filters
 
 Branch `codex/storage-filter-dates` started at `80a7e80a850f5541d6ddffb2c2fcccf7a73b0958` after PR #42. Date filters use inclusive local days with an open upper bound for 31 December 9999. Out-of-range sizes are rejected. The English and French result summaries explain when all scanned files are shown because a filter is invalid. The relevant controls expose the validation reason through UI Automation.

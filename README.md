@@ -118,6 +118,7 @@ The Windows CI job also builds `artifacts/LaptopCare-win-x64-setup.exe` and `art
 | `src/LaptopCare.Desktop` | WPF views, view models, folder picker, resources and composition root |
 | `tools/LaptopCare.PackageTool` | Portable package builder and verifier for manifest, CycloneDX 1.6 SBOM, checksums, fresh-extraction checks, installer checksum and installed-payload verification |
 | `tools/LaptopCare.AuditTool` | CI-only dependency and SBOM security audit tool (NuGet vulnerability/deprecation scan plus CycloneDX 1.6 SBOM integrity and OSV.dev advisory lookup) |
+| `tools/LaptopCare.StorageUiMeasurementTool` | Opt-in measurement of the storage results page with an in-memory fixture (not bundled) |
 | `packaging` | Portable README included in the package, Inno Setup installer script, pinned Inno Setup download/verification script and Windows installer tests (administrative-runner and temporary standard-account stages) |
 | `tests/LaptopCare.UnitTests` | Portable tests with filesystem fakes and deterministic clocks, including package verification tests |
 | `tests/LaptopCare.WindowsTests` | Windows adapter and disposable filesystem fixture tests plus STA view smoke test |
