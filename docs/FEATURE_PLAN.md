@@ -33,7 +33,7 @@ The four features are recycling chosen duplicates, uninstalling apps, reporting 
 
 **Milestones**
 
-1. Experiment on the Windows CI runner with disposable files: a normal file, one too large for the Recycle Bin, and a drive with the bin turned off. Record what the callback receives. If permanent deletion cannot be vetoed, stop and keep the Explorer handoff.
+1. Experiment on the Windows CI runner with disposable files: a normal file, one too large for the Recycle Bin, and a drive with the bin turned off. Record what the callback receives. If permanent deletion cannot be vetoed, stop and keep the Explorer handoff. **Run:** see the [results](RECYCLE_EXPERIMENT.md). Cancelling works, but the callback did not identify the permanent deletion of an oversized file.
 2. Record the owner's decision on file replacement and have the new guarantee reviewed.
 3. Write the adapter, the cross-process single-writer lock and native tests.
 4. Add the confirmation screen, results and manual checks.
