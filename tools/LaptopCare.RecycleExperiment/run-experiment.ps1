@@ -37,7 +37,7 @@ $scenarios = @(
 $rows = foreach ($scenario in $scenarios) {
     Set-ItemProperty -Path $key -Name NukeOnDelete -Type DWord -Value $scenario.Nuke
     Set-ItemProperty -Path $key -Name MaxCapacity -Type DWord -Value $scenario.MaxMB
-    foreach ($mode in 'observe', 'veto', 'veto-unless-recycle') {
+    foreach ($mode in 'observe', 'veto', 'veto-unless-recycle', 'nuke-warning') {
         $output = & dotnet $Tool $scenario.Directory $mode $scenario.Size $root
         if ($LASTEXITCODE -ne 0) { throw "Trial failed: $($scenario.Name) / $mode" }
         $trial = $output | Select-Object -Last 1 | ConvertFrom-Json

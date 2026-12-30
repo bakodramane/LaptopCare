@@ -14,9 +14,9 @@ if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true")
     return 2;
 }
 
-if (args.Length != 4 || !int.TryParse(args[2], out var sizeBytes) || args[1] is not ("observe" or "veto" or "veto-unless-recycle"))
+if (args.Length != 4 || !int.TryParse(args[2], out var sizeBytes) || args[1] is not ("observe" or "veto" or "veto-unless-recycle" or "nuke-warning"))
 {
-    Console.Error.WriteLine("Usage: <directory> <observe|veto|veto-unless-recycle> <size-bytes> <volume-root>");
+    Console.Error.WriteLine("Usage: <directory> <observe|veto|veto-unless-recycle|nuke-warning> <size-bytes> <volume-root>");
     return 2;
 }
 
@@ -36,7 +36,7 @@ var thread = new Thread(() =>
 {
     try
     {
-        (performResult, aborted) = Shell.Recycle(path, sink);
+        (performResult, aborted) = Shell.Recycle(path, sink, mode == "nuke-warning");
     }
     catch (Exception exception)
     {
@@ -82,7 +82,10 @@ internal static class Shell
     // FOF_SILENT | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOFX_RECYCLEONDELETE | FOFX_EARLYFAILURE
     private const uint Flags = 0x4 | 0x10 | 0x400 | 0x00080000 | 0x00100000;
 
-    public static (int PerformResult, bool Aborted) Recycle(string path, Sink sink)
+    // FOF_WANTNUKEWARNING: ask before destroying a file instead of recycling it.
+    private const uint WantNukeWarning = 0x4000;
+
+    public static (int PerformResult, bool Aborted) Recycle(string path, Sink sink, bool warnBeforeNuke)
     {
         var operationType = Type.GetTypeFromCLSID(new Guid("3ad05575-8857-4850-9277-11b85bdb8e09"), true)!;
         var operation = (IFileOperation)Activator.CreateInstance(operationType)!;
@@ -90,7 +93,7 @@ internal static class Shell
         Marshal.ThrowExceptionForHR(SHCreateItemFromParsingName(path, IntPtr.Zero, ref itemId, out var item));
         try
         {
-            Marshal.ThrowExceptionForHR(operation.SetOperationFlags(Flags));
+            Marshal.ThrowExceptionForHR(operation.SetOperationFlags(warnBeforeNuke ? Flags | WantNukeWarning : Flags));
             Marshal.ThrowExceptionForHR(operation.DeleteItem(item, sink));
             var result = operation.PerformOperations();
             operation.GetAnyOperationsAborted(out var aborted);
