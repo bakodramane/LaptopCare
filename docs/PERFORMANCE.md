@@ -1,6 +1,6 @@
 # Startup and idle performance measurements (Phase 6)
 
-This document records two opt-in Phase 6 measurement harnesses: the packaged Windows application startup and idle harness, and the service-level folder-scan harness on a synthetic Windows fixture. It also records Milestone D measurements of the storage results page. It records their methodology, observed Windows CI results, variability and limitations. It does not add telemetry, a background service, network calls or a release. The application remains an **unsigned development build**, and **all 93 manual checks in [MANUAL_CHECKS.md](MANUAL_CHECKS.md) are still unrun**.
+This document records two opt-in Phase 6 measurement harnesses: the packaged Windows application startup and idle harness, and the service-level folder-scan harness on a synthetic Windows fixture. It also records Milestone D measurements of the storage results page. It records their methodology, observed Windows CI results, variability and limitations. It does not add telemetry, a background service, network calls or a release. The application remains an **unsigned development build**, and manual checks apply only to the build tested (see the [manual results](MANUAL_RESULTS_F0BCFAA.md)).
 
 ## What the harness measures
 
@@ -269,4 +269,4 @@ For a baseline, check out `dc460cf` in a separate clone, copy `tools/LaptopCare.
 - The scan fixture is deterministic and bounded (6,020 files, 129 directories, about 12.12 MiB). It does not cover hard links, sparse files, Unicode or long paths, reparse points, offline placeholders, permission errors, changing files or large trees. Sampled peak memory can miss spikes between 20 ms samples and includes benchmark process runtime/tool overhead. Scan results come from one CI run and are not a repeatability study.
 - The idle CPU value is quantised by Windows process CPU accounting and can report 0% over a 15-second window. It is not a high-resolution profiler.
 - The measurements use the bundled unsigned portable ZIP and service build. Checksums prove integrity only; no signing or release is added.
-- All 93 interactive manual checks in [MANUAL_CHECKS.md](MANUAL_CHECKS.md) remain unrun.
+- The interactive manual checks in [MANUAL_CHECKS.md](MANUAL_CHECKS.md) are not performance measurements; see the [manual results](MANUAL_RESULTS_F0BCFAA.md).
