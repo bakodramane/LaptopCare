@@ -14,7 +14,7 @@
 
 Next steps for the maintainer:
 
-1. Read the limits in the [manual results](MANUAL_RESULTS_F0BCFAA.md#limits). Confirm the check 6 French-Windows step and record the Windows build number.
+1. Read the limits in the [manual results](MANUAL_RESULTS_F0BCFAA.md#limits). Confirm the check 6 French-Windows step.
 2. Decide whether blocked checks 5 and 17 are acceptable, or retest 17 with a removable drive and a real cloud folder.
 3. A result belongs to that build only. For a later build, take its candidate record and retest the affected IDs, following [MANUAL_CHECKS](MANUAL_CHECKS.md).
 4. Settle the open decisions in the [signing plan](SIGNING_PLAN.md#open-decisions-before-implementation).

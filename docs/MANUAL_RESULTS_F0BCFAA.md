@@ -10,7 +10,7 @@ Results of the [manual release checks](MANUAL_CHECKS.md) for one build. They do 
 | Portable ZIP SHA-256 | `61279e7a5139358cdd79d655c63a9ef432f0a6de2a99f7195e7cd0d221151a43` |
 | Installer SHA-256 | `21ef8dc0922d065a9b43d9630e73c64e312c59bcbb607eb974e674f560312f07` |
 | Date | 2026-12-30 |
-| Test machine | Windows 11 Pro in a Hyper-V generation 2 VM; Windows build number not recorded |
+| Test machine | Windows 11 Pro 26H2 (OS build 26300.10251) in a Hyper-V generation 2 VM |
 | Account | Standard local user |
 | Network | Offline, except to install Chrome and Firefox |
 | Result | 95 Pass, 2 Blocked, 0 Fail |
