@@ -1,18 +1,31 @@
-# LaptopCare continuation prompt — Windows acceptance
+# LaptopCare continuation prompt — after Windows acceptance
 
 Use the [short starter prompt](STARTER_PROMPT.md) to begin a new session. The current assignment ends at the history heading below.
 
-## Assignment
+## Where things stand
 
-Continue [LaptopCare](https://github.com/bakodramane/LaptopCare) from the [current handover](STATUS.md#current-handover). Milestones A–E and the automated part of F have merged. The remaining work is to verify a single Windows build, record manual evidence and identify release blockers. Work solo and keep the report concise. Preserve existing edits and follow [repository instructions](../instructions/AGENTS.md).
+Verified on 2026-12-31. Check for newer evidence before relying on it.
 
-1. Verify the checkout, branch, HEAD and latest main. Read the current sections of [packaging](PACKAGING.md#candidate-record), [manual checks](MANUAL_CHECKS.md) and [signing decisions](SIGNING_PLAN.md#open-decisions-before-implementation). Check for newer evidence before repeating work.
-2. Use the maintainer's selected build if available. Otherwise propose a successful main run with an unexpired candidate record. At handover, [run 52292188813](https://github.com/bakodramane/LaptopCare/actions/runs/52292188813) passed on `f0bcfaa234e41803ebb5e61d3754ffd7f381c67e` and listed all three required artefacts. This is a starting point, not a release approval.
-3. Download `laptopcare-candidate-record`, `laptopcare-win-x64-portable` and `laptopcare-win-x64-installer` from that same run into a fresh directory outside the checkout. Verify the record's commit and both SHA-256 values against the downloaded files and sidecars. Stop using the files on any mismatch. Never combine builds. If access fails, report the exact missing file or permission.
-4. On an authorised disposable Windows 11 x64 VM with an interactive desktop and standard account, follow the worksheet in its documented order. Start with checks 84–88 and 80–83. Record observed outcomes by ID and sanitise evidence. At handover all 97 checks were unrun. Leave unperformed checks unrun or blocked. If limited to Linux, complete the available artefact checks and prepare a VM handoff. Do not claim desktop results from CI or a simulation.
-5. Report the exact run, SHA, checksum verification, pass/fail/blocked/unrun counts, outstanding [native performance measurements](PERFORMANCE.md#native-windows-procedure-pending) and the next concrete action. Keep binaries, private logs and personal data out of Git. For confirmed defects, provide reproduction steps and a focused regression plan. Keep results tied to the tested build and retest after fixes.
+- Milestones A–F are complete as far as automation and one manual pass can take them.
+- The 97 [manual checks](MANUAL_CHECKS.md) have been run once, against `f0bcfaa234e41803ebb5e61d3754ffd7f381c67e` ([run 52292188813](https://github.com/bakodramane/LaptopCare/actions/runs/52292188813)): 95 Pass, 2 Blocked (5 and 17), 0 Fail. The record is in [PR #49](https://github.com/bakodramane/LaptopCare/pull/49). Until it merges, [STATUS](STATUS.md#current-handover), the README and the runbook on `main` still say the checks are unrun. Do not run the pass again for that build.
+- The candidate record printed in that run's job log confirms both SHA-256 values in PR #49, 505 portable tests, and 104 Windows tests. The binaries themselves were not downloaded for this comparison.
+- `ec64009f5aca5cf5b2d7d8bac4eb01d625661125` differs from the tested commit only in two handoff documents. It passed [run 52874666604](https://github.com/bakodramane/LaptopCare/actions/runs/52874666604) with the same test counts. It is a new build with new checksums, so the manual results do not carry over to it.
 
-Preserve offline, standard-user, read-only behaviour. Leave signing choices and release approval to the maintainer. Do not sign, publish, tag, merge or enable destructive features.
+## Remaining decisions and work
+
+These need the maintainer or a Windows machine:
+
+1. Review and merge PR #49.
+2. Check 5: decide whether automated evidence is enough. The worksheet says the check is covered by automated tests, and `LaunchTests.InvokeAsync_InvalidActionNeverCallsLauncherOrHistory` passed in the tested build: no launch and no history record.
+3. Check 17: test a removable drive and a real cloud-only folder, or accept the gap.
+4. Check 6 is recorded as Pass, although the French-Windows profile step is unconfirmed. Confirm the step or mark the check Blocked.
+5. Also review the other limits in PR #49. For example, Esc was not exercised on two short operations in check 76, and SmartScreen's online check was not observed in check 88.
+6. Take the [native performance measurements](PERFORMANCE.md#native-windows-procedure-pending).
+7. Settle the open [signing decisions](SIGNING_PLAN.md#open-decisions-before-implementation).
+
+[PR #48](https://github.com/bakodramane/LaptopCare/pull/48) proposes deleting this file, the starter prompt's target. It now conflicts with `main`, so settle it together with the starter prompt.
+
+Work solo, keep reports concise, and follow [repository instructions](../instructions/AGENTS.md). Preserve offline, standard-user, read-only behaviour. Do not sign, publish, tag, merge, or enable destructive features without approval.
 
 ---
 
