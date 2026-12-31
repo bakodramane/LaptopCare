@@ -35,4 +35,4 @@ The app only copies these addresses as text. Browser-internal addresses may requ
 - Microsoft Edge Learning Center and Google/Chromium sources use different capitalisation of the internal cache address; browser-internal addresses are treated as case-insensitive. Tests assert the exact fixed constants copied by the app.
 - Firefox quick-clear history and privacy settings both reach the cache controls; the exact title of the dialog depends on the Firefox version.
 - Synchronisation behaviour and sign-out effects depend on the browser account and sync settings; the guidance warns about them and does not recommend clearing cookies, site data, history, passwords, downloads or form data for cache cleanup.
-- Interactive Windows/browser checks are listed in [MANUAL_CHECKS.md](MANUAL_CHECKS.md) items 62–65 and remain **blocked/unrun** unless performed on a Windows desktop or VM.
+- Interactive Windows/browser checks are listed in [MANUAL_CHECKS.md](MANUAL_CHECKS.md) items 62–65. The [results for build `f0bcfaa`](MANUAL_RESULTS_F0BCFAA.md) apply to that build only.

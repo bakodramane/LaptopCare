@@ -22,14 +22,22 @@ Results of the [manual release checks](MANUAL_CHECKS.md) for one build. They do 
 - The French AZERTY layout was used on a QWERTY keyboard.
 - The VM was offline for check 88, so SmartScreen's online check was not observed.
 - The cloud placeholder and the blocked tools were imitated.
-- Check 6 is marked Pass, but it was not confirmed that the French-Windows profile step was done.
-- Checks 5 and 17 are Blocked.
+- Checks 5 and 17 are Blocked. Check 5 has no manual route and relies on automated tests. The maintainer will retest check 17.
+
+## Check 17 retest
+
+Use the same build and confirm its SHA-256 first. Two cases remain:
+
+- **Removable drive:** a USB flash drive. Windows can report an external hard disk as a fixed drive, which does not test this case. A Hyper-V VM cannot normally show a flash drive as removable, so use a spare Windows 11 x64 PC with a standard account.
+- **Cloud-only folder:** a real cloud folder that has not been downloaded, using a throwaway account in the VM. Reconnect the network for this case only.
+
+For each case, record the exact message, whether Start scan stayed unavailable, and whether the cloud files stayed cloud-only.
 
 ## Results
 
 | ID | Check | Result | Evidence |
 |---|---|---|---|
-| 84 | Clean standard-account per-user installation offline | Pass | Installed as standard user tester, offline, under C:\Users\tester. UAC/warning and hash result assumed from tester report. An earlier run as administrator was discarded. |
+| 84 | Clean standard-account per-user installation offline | Pass | Installed as standard user tester, offline, under C:\Users\tester. The maintainer confirmed on 2026-12-31 that the SHA-256 matched and no UAC prompt appeared. No screenshot. An earlier run as administrator was discarded. |
 | 85 | Upgrade and reinstallation | Pass | Marker removed, data hashes unchanged, version 0.1.0, commit f0bcfaa, one uninstall entry and one shortcut (screenshot). No-auto-start process check reported by tester, not in screenshot. |
 | 86 | Running-app prompt during install and uninstall | Pass | Marker survived attempts while app open; unattended exit 0 after close (screenshot). Prompts and non-zero exit while open reported by tester, not in screenshot. |
 | 87 | Uninstall ownership and data preservation | Pass | After uninstall: folder, shortcut and entry gone (False False 0); settings, history and report hashes unchanged; no other files changed in Documents, Desktop, Downloads (screenshot). |
@@ -57,7 +65,7 @@ Results of the [manual release checks](MANUAL_CHECKS.md) for one build. They do 
 | 3 | Repeated refresh, cancel and close | Pass | Tester reported pass. No screenshot. |
 | 4 | Missing or policy-blocked tool | Pass | Tester reported pass. Policy block imitated with an IFEO debugger entry, then removed. No screenshot. |
 | 5 | Unsupported target or bad input | Blocked | No manual way to inject an invalid action. Covered by automated tests, which passed in the candidate record. |
-| 6 | French locale | Pass | Tester reported pass. The French-Windows profile step was not confirmed. No screenshot. |
+| 6 | French locale | Pass | Tester reported pass. The maintainer confirmed on 2026-12-31 that LaptopCare was also started under French Windows on a fresh profile. No screenshot. |
 | 7 | Corrupt preferences | Pass | Tester reported pass. No screenshot. |
 | 8 | Settings window opens | Pass | Tester reported pass. No screenshot. |
 | 9 | Recycle Bin and Disk Cleanup | Pass | Tester reported pass. No screenshot. |

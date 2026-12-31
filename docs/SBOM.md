@@ -140,7 +140,7 @@ The summary is UTF-8 without BOM with LF line endings. It states the projects an
 - It does not audit individual native DLLs inside `Microsoft.NETCore.App.Runtime.win-x64` or `Microsoft.WindowsDesktop.App.Runtime.win-x64`, Windows OS components, drivers, the Inno Setup installer engine, the .NET SDK, the apphost template or build tools, or packages outside the solution and declared SBOM.
 - It does not perform a legal/licence audit, secret scan, malware scan, code-signing or Authenticode verification, or publisher identity verification. Supplied runtime notices remain in `THIRD-PARTY-NOTICES.txt`.
 - It does not cover runtime behaviour, dynamic testing, unpublished or 0-day advisories, or the installer engine's own dependencies. Test-only packages are scanned in the solution graph but are not shipped components.
-- All manual checks 1–93 in [MANUAL_CHECKS.md](MANUAL_CHECKS.md) remain unrun; this automated audit does not complete them.
+- This automated audit does not complete any check in [MANUAL_CHECKS.md](MANUAL_CHECKS.md). The [results for build `f0bcfaa`](MANUAL_RESULTS_F0BCFAA.md) apply to that build only.
 
 ## Known gaps and limitations
 
