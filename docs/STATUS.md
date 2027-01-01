@@ -2,32 +2,32 @@
 
 ## Current handover
 
-**A stable release is on hold.** None of the 97 manual checks has been run, and the build is unsigned.
+**A stable release is on hold.** Manual checks 5 and 17 are blocked for the tested build, and the build is unsigned.
 
 | Item | Value |
 |---|---|
-| Release candidate | None chosen yet. Use a passing `main` run that has a `laptopcare-candidate-record` artefact. The first is the run after Milestone F merges. |
-| Commit, checksums and test environment | Taken from that run's candidate record. They are not copied here, because they change with every merge. |
-| Last full Windows pass | [Run 52274141647](https://github.com/bakodramane/LaptopCare/actions/runs/52274141647) on `main` at `b2a938dfa415a11076622fc9b1de5b1755643444`: 453 portable and 104 native tests, packaging, installer, standard-account recovery, audit and measurements. ZIP SHA-256 `0147339a26e98a39c643327e4a0f9cfe16731c78c450a1a2337fb658b2396979`. Installer SHA-256 `95e7850a59745e91fe5a943f847e9dc8fb8a031312609c11f231e8a64d00b916`. It predates the candidate record. |
-| Manual checks | 0 of 97 run |
+| Release candidate | Tested: [run 52292188813](https://github.com/bakodramane/LaptopCare/actions/runs/52292188813) on `main` at `f0bcfaa234e41803ebb5e61d3754ffd7f381c67e`. It is not approved for release. |
+| Commit, checksums and test environment | Taken from that run's candidate record and copied into the [manual results](MANUAL_RESULTS_F0BCFAA.md). |
+| Last full Windows pass | [Run 52292188813](https://github.com/bakodramane/LaptopCare/actions/runs/52292188813) on `main` at `f0bcfaa234e41803ebb5e61d3754ffd7f381c67e`: 505 portable and 104 Windows tests, packaging, installer, standard-account recovery, audit, measurements and candidate record. |
+| Manual checks | 95 pass, 2 blocked, 0 fail, recorded 2026-12-30 in the [manual results](MANUAL_RESULTS_F0BCFAA.md) |
 | Signing | Unsigned. No provider or publisher name chosen. |
 
 Next steps for the maintainer:
 
-1. Pick the `main` run to test. Download its portable, installer and candidate record artefacts within 14 days.
-2. Confirm the two SHA-256 values in the record, then run the worksheet in its order on a disposable standard-account Windows 11 x64 VM. Follow [MANUAL_CHECKS](MANUAL_CHECKS.md).
-3. Record pass, fail or blocked for each ID with sanitised evidence. A result belongs to that build only. After a fix, take a new record and retest the affected IDs.
-4. Settle the open decisions in the [signing plan](SIGNING_PLAN.md#open-decisions-before-implementation).
+1. Retest [check 17](MANUAL_RESULTS_F0BCFAA.md#check-17-retest) with a removable drive and a real cloud-only folder.
+2. Take the native [storage timings](PERFORMANCE.md#native-windows-procedure-pending) on an idle Windows 11 machine.
+3. A result belongs to that build only. For a later build, take its candidate record and retest the affected IDs, following [MANUAL_CHECKS](MANUAL_CHECKS.md).
+4. When ready to leave the hold, settle the open decisions in the [signing plan](SIGNING_PLAN.md#open-decisions-before-implementation). On 2026-12-31 the maintainer chose to stay on hold.
 
-Unresolved risks: the unsigned build can trigger SmartScreen warnings. A bundled .NET runtime fix needs a new package, because there is no updater. Real high contrast, Narrator, 200% scaling and AZERTY behaviour are unobserved. Native [storage timings](PERFORMANCE.md#native-windows-procedure-pending) are unmeasured.
+Unresolved risks: the unsigned build can trigger SmartScreen warnings, and its online check was not observed. A bundled .NET runtime fix needs a new package, because there is no updater. Narrator was checked from speech history without audio, and no physical AZERTY keyboard was used. Native [storage timings](PERFORMANCE.md#native-windows-procedure-pending) are unmeasured.
 
 ## Milestone F · Windows acceptance and delivery
 
 Branch `claude/serene-dirac-b32bp7` restarted at `b2a938dfa415a11076622fc9b1de5b1755643444` after PR #46. The Windows CI job now checks that its finished outputs agree and writes one [candidate record](PACKAGING.md#candidate-record) with a blank worksheet for every manual check. The outdated handover, next task and branch notes below are marked as history.
 
-On Linux with SDK 10.0.405, `bash tools/check-improvement.sh all` passed all 505 portable tests with zero skips, against a baseline of 453. The Release build had zero warnings and errors. The workflow step's script also ran in PowerShell 7.6.11 on Linux, against a real cross-built package with stand-ins for the installer and some reports. It wrote all 97 checks as Unrun, and failed without writing a record when the installer was altered. Its first run on Windows is still pending.
+On Linux with SDK 10.0.405, `bash tools/check-improvement.sh all` passed all 505 portable tests with zero skips, against a baseline of 453. The Release build had zero warnings and errors. The workflow step's script also ran in PowerShell 7.6.11 on Linux, against a real cross-built package with stand-ins for the installer and some reports. It wrote all 97 checks as Unrun, and failed without writing a record when the installer was altered. It then passed on Windows in PR #47 and on `main`.
 
-This milestone completes the automated part only. The manual checks and signing decisions above remain open. It authorises no signing, tag or release.
+This milestone completes the automated part only. The open items are listed above. It authorises no signing, tag or release.
 
 ## Milestone E · Understandable outcomes
 

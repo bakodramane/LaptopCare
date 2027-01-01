@@ -57,7 +57,7 @@ The summary exists only in memory and is derived from the current scan result. N
 - The summary cannot recover sizes for skipped, excluded, changed, unreadable, placeholder or unvisited items; it never estimates them.
 - The summary reflects one point-in-time scan result held in memory. It does not update when files change afterwards.
 - Folder names are shown as untrusted text from the local filesystem. No new file or folder detail is persisted.
-- Automated WPF smoke tests run in Windows CI but do not replace interactive checks for keyboard access, screen-reader output, high contrast, French layout and 200% scaling (manual checks 89–93). Those checks remain unrun.
+- Automated WPF smoke tests run in Windows CI but do not replace interactive checks for keyboard access, screen-reader output, high contrast, French layout and 200% scaling (manual checks 89–93). The [results for build `f0bcfaa`](MANUAL_RESULTS_F0BCFAA.md) apply to that build only.
 
 ## Validation
 

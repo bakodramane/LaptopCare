@@ -1,10 +1,10 @@
 # Manual release checks (interactive Windows 11 x64 VM)
 
-These 97 checks need a Windows 11 x64 VM with an interactive desktop. **None of checks 1–97 has been run.** No manual check is passed. Automated CI is not a substitute for this runbook.
+These 97 checks need a Windows 11 x64 VM with an interactive desktop. For build `f0bcfaa` on 2026-12-30, 95 passed, 2 were blocked (5 and 17) and none failed; see the [manual results](MANUAL_RESULTS_F0BCFAA.md). Those results apply to that build only. Automated CI is not a substitute for this runbook.
 
 ## Windows 11 VM Test-Pass Worksheet (copy-paste ready)
 
-All 97 checks below remain **Unrun / Blocked**. Copy this block into a GitHub issue or PR and fill Pass/Fail/Blocked per check. Do not mark any check as passed until a tester performs it on a disposable Windows 11 x64 VM with a standard account.
+For a new build, every check below starts **Unrun**. Copy this block into a GitHub issue or PR and fill Pass/Fail/Blocked per check. Do not mark any check as passed until a tester performs it on a disposable Windows 11 x64 VM with a standard account.
 
 ### Pass 1 (Release blockers — ~15 min): Installer & portable clean-VM checks
 
@@ -80,7 +80,7 @@ Notes/blockers:
 | Installer | Build from the verified payload, checksum, admin-runner test (`installer-validation.txt`), separate temporary standard-account stage (`installer-standard-account-validation.txt`) with token/privilege proof, startup/graceful-exit smoke launch and packaged recovery/single-instance smoke (first run, corrupt-settings startup preservation, French/English settings-file preservation, second-instance exit on an isolated temporary profile) | Clean-VM interactive install, upgrade prompt, running-app prompt, interactive GUI dialogs, error-banner visuals, real user profiles, UAC/SmartScreen, organisation policy and full GUI (checks 84–88) |
 | Safety and read-only rules | Portable/Windows tests and static payload checks | Real tool launches, Explorer handoff, registry and browser behaviour in the sections below |
 
-Current CI evidence and limitations are in [STATUS.md](STATUS.md) and [PACKAGING.md](PACKAGING.md). The standard-account stage uses a generated local account on a disposable GitHub-hosted runner with an administrative caller. It is not a clean VM, a normal user logon desktop, a UAC or SmartScreen test, or a full GUI test. The automated Windows keyboard/accessibility checks inject key messages into the real WPF window with isolated fake services and synthetic data; they do not complete manual checks 75–79 or any other item below, and all 97 checks remain unrun. The automated layout and contrast-readiness checks measure window bounds, rendered sizes, viewport fit, vertical/horizontal scroll reachability, French folder-usage-summary rows and newer cards, and system focus/brush resource wiring in the same fake-service WPF host. They do not replace real Windows high-contrast rendering, actual 200% DPI bitmap/font rendering, screen-reader output, interactive desktop checks or human visual sign-off, and all 97 checks remain unrun. The packaged recovery and single-instance smoke runs the real staged `LaptopCare.exe` under the generated temporary standard account against its isolated fresh profile: it checks first-run files, corrupt `settings.json` startup preservation, valid French/English settings files remaining unchanged and second-instance exit through `LaptopCare.AppMutex`. It does not replace interactive GUI dialogs, error-banner visuals, a real user profile, a clean Windows 11 VM, UAC/SmartScreen, screen-reader output, a settings save through the GUI or manual checks 1–93, which all remain unrun.
+Current CI evidence and limitations are in [STATUS.md](STATUS.md) and [PACKAGING.md](PACKAGING.md). The standard-account stage uses a generated local account on a disposable GitHub-hosted runner with an administrative caller. It is not a clean VM, a normal user logon desktop, a UAC or SmartScreen test, or a full GUI test. The automated Windows keyboard/accessibility checks inject key messages into the real WPF window with isolated fake services and synthetic data; they do not complete manual checks 75–79 or any other item below. The automated layout and contrast-readiness checks measure window bounds, rendered sizes, viewport fit, vertical/horizontal scroll reachability, French folder-usage-summary rows and newer cards, and system focus/brush resource wiring in the same fake-service WPF host. They do not replace real Windows high-contrast rendering, actual 200% DPI bitmap/font rendering, screen-reader output, interactive desktop checks or human visual sign-off. The packaged recovery and single-instance smoke runs the real staged `LaptopCare.exe` under the generated temporary standard account against its isolated fresh profile: it checks first-run files, corrupt `settings.json` startup preservation, valid French/English settings files remaining unchanged and second-instance exit through `LaptopCare.AppMutex`. It does not replace interactive GUI dialogs, error-banner visuals, a real user profile, a clean Windows 11 VM, UAC/SmartScreen, screen-reader output, a settings save through the GUI or manual checks 1–97.
 
 ## VM setup
 
@@ -233,7 +233,7 @@ Use disposable folders and synthetic files only.
 
 ### Folder storage usage summary (checks 89–93)
 
-Use disposable folders with nested child folders, root-level files, empty files and enough child folders to exceed the top-eight display. All checks below are **unrun**.
+Use disposable folders with nested child folders, root-level files, empty files and enough child folders to exceed the top-eight display.
 
 | ID | Check | Steps | Pass criteria |
 |---|---|---|---|
@@ -245,7 +245,7 @@ Use disposable folders with nested child folders, root-level files, empty files 
 
 ### Outcome messages (checks 94–97)
 
-All checks below are **unrun**. Use a disposable Windows account and restore the changed permissions afterwards.
+Use a disposable Windows account and restore the changed permissions afterwards.
 
 | ID | Check | Steps | Pass criteria |
 |---|---|---|---|
