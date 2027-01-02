@@ -24,11 +24,21 @@ Results of the [manual release checks](MANUAL_CHECKS.md) for one build. They do 
 - The cloud placeholder and the blocked tools were imitated.
 - Checks 5 and 17 are Blocked. Check 5 has no manual route and relies on automated tests. The maintainer will retest check 17.
 
+## Antivirus finding: McAfee blocks the installer
+
+**Open.** On 2027-01-02, McAfee on the maintainer's own Windows laptop blocked and quarantined `LaptopCare-win-x64-setup.exe` when it was opened. LaptopCare was not installed.
+
+- McAfee named the threat `ti!21EF8DC0922D`. Those 12 characters match the start of the installer's SHA-256 above, so the file was almost certainly the original CI output.
+- The name gives no malware family. User reports describe `ti!` names as hash-based. McAfee's reason is unknown.
+- A false alarm is likely for a new, unsigned installer, but it is not confirmed. CI runs no antivirus scan.
+- Keep McAfee on. Do not restore the file or add an exclusion. Ask McAfee to [review the file](https://www.mcafee.com/support/s/article/000001921?language=en_US).
+- The block may affect other McAfee users, so resolve it before any release. No check result changes, because the manual pass used a different machine.
+
 ## Check 17 retest
 
 Use the same build and confirm its SHA-256 first. Two cases remain:
 
-- **Removable drive:** a USB flash drive. Windows can report an external hard disk as a fixed drive, which does not test this case. A Hyper-V VM cannot normally show a flash drive as removable, so use a spare Windows 11 x64 PC with a standard account.
+- **Removable drive:** a USB flash drive. Windows can report an external hard disk as a fixed drive, which does not test this case. A Hyper-V VM cannot normally show a flash drive as removable, so use a spare Windows 11 x64 PC with a standard account. Wait until the antivirus finding above is explained.
 - **Cloud-only folder:** a real cloud folder that has not been downloaded, using a throwaway account in the VM. Reconnect the network for this case only.
 
 For each case, record the exact message, whether Start scan stayed unavailable, and whether the cloud files stayed cloud-only.
