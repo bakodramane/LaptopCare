@@ -2,7 +2,7 @@
 
 ## Current handover
 
-**A stable release is on hold.** Manual checks 5 and 17 are blocked for the tested build, and the build is unsigned.
+**A stable release is on hold.** Manual checks 5 and 17 are blocked for the tested build, the build is unsigned, and McAfee blocks its installer.
 
 | Item | Value |
 |---|---|
@@ -14,12 +14,13 @@
 
 Next steps for the maintainer:
 
-1. Retest [check 17](MANUAL_RESULTS_F0BCFAA.md#check-17-retest) with a removable drive and a real cloud-only folder.
-2. Take the native [storage timings](PERFORMANCE.md#native-windows-procedure-pending) on an idle Windows 11 machine.
-3. A result belongs to that build only. For a later build, take its candidate record and retest the affected IDs, following [MANUAL_CHECKS](MANUAL_CHECKS.md).
-4. When ready to leave the hold, settle the open decisions in the [signing plan](SIGNING_PLAN.md#open-decisions-before-implementation). On 2026-12-31 the maintainer chose to stay on hold.
+1. Ask McAfee to review the [blocked installer](MANUAL_RESULTS_F0BCFAA.md#antivirus-finding-mcafee-blocks-the-installer) and record its answer.
+2. Retest [check 17](MANUAL_RESULTS_F0BCFAA.md#check-17-retest) with a removable drive and a real cloud-only folder.
+3. Take the native [storage timings](PERFORMANCE.md#native-windows-procedure-pending) on an idle Windows 11 machine.
+4. A result belongs to that build only. For a later build, take its candidate record and retest the affected IDs, following [MANUAL_CHECKS](MANUAL_CHECKS.md).
+5. When ready to leave the hold, settle the open decisions in the [signing plan](SIGNING_PLAN.md#open-decisions-before-implementation). On 2026-12-31 the maintainer chose to stay on hold.
 
-Unresolved risks: the unsigned build can trigger SmartScreen warnings, and its online check was not observed. A bundled .NET runtime fix needs a new package, because there is no updater. Narrator was checked from speech history without audio, and no physical AZERTY keyboard was used. Native [storage timings](PERFORMANCE.md#native-windows-procedure-pending) are unmeasured.
+Unresolved risks: McAfee quarantined the installer, and the reason is unknown. The unsigned build can also trigger SmartScreen warnings, and its online check was not observed. A bundled .NET runtime fix needs a new package, because there is no updater. Narrator was checked from speech history without audio, and no physical AZERTY keyboard was used. Native [storage timings](PERFORMANCE.md#native-windows-procedure-pending) are unmeasured.
 
 ## Milestone F · Windows acceptance and delivery
 
